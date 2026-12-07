@@ -1,0 +1,2 @@
+[dependencies]
+option-probe = { package = "jayess-option-probe", path = "native" }

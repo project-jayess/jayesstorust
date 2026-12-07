@@ -1,0 +1,2 @@
+[dependencies]
+native-text = { package = "jayess-c-string-probe", path = "native" }

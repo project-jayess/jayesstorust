@@ -1,0 +1,2 @@
+[dependencies]
+enum-probe = { package = "jayess-payload-enum-probe", path = "native" }

@@ -1,0 +1,2 @@
+[dependencies]
+pointer-probe = { package = "jayess-shared-pointer-probe", path = "native" }

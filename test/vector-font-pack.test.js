@@ -1,0 +1,32 @@
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { dirname, extname, join } from "node:path";
+import { test } from "node:test";
+import { compileFile, transpileFile } from "jayesstorust";
+import { findVectorFont } from "../custom-test/vector-font/fixture.js";
+import { cargoAvailable, fixture } from "./helpers/fixture.js";
+
+const font = findVectorFont();
+test("vector font packaging copies exact bytes once and embeds them in the executable", { skip: !font }, async (t) => {
+  const asset = `fixture${extname(font).toLowerCase()}`;
+  const source = readFileSync(new URL("../custom-test/vector-font-pack/src/main.js", import.meta.url), "utf8");
+  const { entry, output, write } = fixture(t, source.replaceAll("fixture.ttf", asset));
+  const bytes = readFileSync(font);
+  write(asset, bytes);
+  const sourceOnly = join(dirname(output), "source-only");
+  const generated = transpileFile(entry, sourceOnly);
+  assert.equal(existsSync(join(sourceOnly, "target")), false);
+  const assets = readdirSync(dirname(generated.entryPath)).filter((name) => name.startsWith("jayess_asset_"));
+  assert.equal(assets.length, 1);
+  assert.deepEqual(readFileSync(join(dirname(generated.entryPath), assets[0])), bytes);
+  if (!cargoAvailable) return;
+  const compiled = await compileFile(entry, output);
+  assert.deepEqual(readFileSync(compiled.entryPath), readFileSync(generated.entryPath));
+  assert.deepEqual(readFileSync(join(dirname(compiled.entryPath), assets[0])), bytes);
+  const cwd = dirname(write("runtime/.keep", ""));
+  const run = spawnSync(compiled.executablePath, [], { cwd, encoding: "utf8", timeout: 10000 });
+  assert.ifError(run.error);
+  assert.equal(run.status, 42, run.stderr);
+  assert.equal(run.stdout.trim(), "42");
+});

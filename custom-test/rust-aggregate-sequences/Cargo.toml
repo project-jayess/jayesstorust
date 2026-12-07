@@ -1,0 +1,2 @@
+[dependencies]
+aggregate-probe = { package = "jayess-aggregate-probe", path = "native" }

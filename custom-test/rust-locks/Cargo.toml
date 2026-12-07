@@ -1,0 +1,2 @@
+[dependencies]
+lock-probe = { package = "jayess-locks-probe", path = "native" }

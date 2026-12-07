@@ -1,0 +1,40 @@
+import { checkExpression, requireType } from "./check-expression.js";
+import { canAssign, containsFunction, joinTypes, valueAlternatives } from "./value-types.js";
+
+export function checkAssignedValue(target, actual, value, { type, subject, fields }, fail) {
+  if (fields) {
+    const alternatives = valueAlternatives(actual);
+    const possible = fields.filter((field) => alternatives.some((option) => canAssign(option, field.slotType)));
+    if (!possible.length) requireType(actual, type, value, subject, fail);
+    if (possible.every((field) => containsFunction(field.slotType))) {
+      fail(target, "Assigning a field that can hold a closure may create an ownership cycle");
+    }
+    target.assignmentConversion = { actual };
+    return;
+  }
+  if (!canAssign(actual, type)) requireType(actual, type, value, subject, fail);
+  target.assignmentConversion = { actual, expected: type };
+}
+
+export function checkAssignmentTarget(target, context) {
+  const { fail } = context;
+  if (target.kind === "identifier") {
+    const binding = context.read(target);
+    if (binding.imported) fail(target, `Cannot assign to import '${target.name}'`);
+    if (!binding.mutable) fail(target, `Cannot assign to const '${target.name}'`);
+    binding.reassigned = true;
+    return { type: binding.type, subject: "Assignments to this binding" };
+  }
+
+  checkExpression(target, { ...context, memberRefinement: undefined });
+  if (target.staticBinding) fail(target, "Cannot assign a namespace import");
+  const { member } = target;
+  if (member.index < 0) fail(target, member.subscript.kind === "string"
+    ? "Assigning a new object field is unsupported" : "Assigning beyond the fixed array length is unsupported");
+  if (member.dynamicFields?.length === 0) fail(target, "There is no existing slot to assign in this aggregate");
+  const fields = member.dynamicFields;
+  const type = fields ? joinTypes(fields.map((field) => field.slotType)) : member.slotType;
+  if (fields) return { type, fields, subject: "Assignments to this field" };
+  if (containsFunction(type)) fail(target, "Assigning a field that can hold a closure may create an ownership cycle");
+  return { type, subject: "Assignments to this field" };
+}

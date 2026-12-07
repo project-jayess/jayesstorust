@@ -1,0 +1,2 @@
+[dependencies]
+defaults-probe = { package = "jayess-defaults-probe", path = "native" }

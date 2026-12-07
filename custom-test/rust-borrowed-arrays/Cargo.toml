@@ -1,0 +1,2 @@
+[dependencies]
+borrowed-probe = { package = "jayess-borrowed-probe", path = "native" }

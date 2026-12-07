@@ -1,0 +1,2 @@
+[dependencies]
+scalar-probe = { package = "jayess-borrowed-scalar-probe", path = "native" }

@@ -1,0 +1,2 @@
+[dependencies]
+fixed-probe = { package = "jayess-fixed-probe", path = "native" }

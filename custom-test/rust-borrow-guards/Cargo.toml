@@ -1,0 +1,2 @@
+[dependencies]
+guard-probe = { package = "jayess-guard-probe", path = "native" }

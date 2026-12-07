@@ -1,0 +1,2 @@
+[dependencies]
+poll-probe = { package = "jayess-poll-probe", path = "native" }

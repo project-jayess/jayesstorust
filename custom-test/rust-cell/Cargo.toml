@@ -1,0 +1,2 @@
+[dependencies]
+copy-cell-probe = { package = "jayess-copy-cell-probe", path = "native" }

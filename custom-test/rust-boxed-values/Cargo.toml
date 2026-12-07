@@ -1,0 +1,2 @@
+[dependencies]
+box-probe = { package = "jayess-box-probe", path = "native" }

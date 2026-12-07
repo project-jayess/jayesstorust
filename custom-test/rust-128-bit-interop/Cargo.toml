@@ -1,0 +1,2 @@
+[dependencies]
+integer-probe = { package = "jayess-128-bit-probe", path = "native" }

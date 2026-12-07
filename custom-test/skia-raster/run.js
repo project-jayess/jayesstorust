@@ -1,0 +1,20 @@
+import { strictEqual } from "node:assert";
+import { spawnSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { runProbe } from "../run-probe.js";
+
+const native = fileURLToPath(new URL("./native/", import.meta.url));
+const options = { rustCrates: { "jayess-skia-probe": { path: native, functions: { render_scene: 2 } } } };
+await runProbe(import.meta.url, 42, { project: true, options });
+const filename = process.platform === "win32" ? "jayess_program.exe" : "jayess_program";
+const executable = fileURLToPath(new URL(`./dist/${filename}`, import.meta.url));
+const run = spawnSync(executable, { stdio: "inherit" });
+if (run.error) throw run.error;
+strictEqual(run.status, 42);
+const png = new URL("./dist/skia-scene.png", import.meta.url);
+const bytes = readFileSync(png);
+strictEqual(bytes.subarray(0, 8).toString("hex"), "89504e470d0a1a0a");
+strictEqual(bytes.readUInt32BE(16), 320);
+strictEqual(bytes.readUInt32BE(20), 180);
+console.log(`Verified the Skia image at ${fileURLToPath(png)}`);

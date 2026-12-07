@@ -1,0 +1,2 @@
+[dependencies]
+unit-probe = { package = "jayess-unit-probe", path = "native" }

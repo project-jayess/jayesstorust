@@ -1,0 +1,8 @@
+[package]
+name = "jayess-probe-math-wrapper"
+version = "1.0.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+math = { package = "jayess-probe-math", path = "native" }

@@ -1,0 +1,2 @@
+[dependencies]
+static-iterators = { package = "jayess-static-iterator-probe", path = "native" }

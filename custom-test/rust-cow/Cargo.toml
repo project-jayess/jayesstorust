@@ -1,0 +1,2 @@
+[dependencies]
+cow-probe = { package = "jayess-cow-probe", path = "native" }

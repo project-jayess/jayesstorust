@@ -1,0 +1,17 @@
+# Generated Rust project
+
+```js
+import { compileFile, transpile, transpileFile } from "jayesstorust";
+
+const rust = transpile("function main() { return 6 * 7; }");
+const project = transpileFile("src/main.js", "out/source");
+const build = await compileFile("src/main.js", "out/native");
+```
+
+- `transpile()` returns a Rust string and performs no file I/O. Pass `{ filename }` to set the name in syntax diagnostics.
+- `transpileFile()` writes `Cargo.toml`, an entry source file, and separate Rust files for selected dependencies. It returns absolute `manifestPath` and `entryPath` values.
+- `compileFile()` also invokes Cargo, writes build output under the project's `target/` directory, and returns the reported `executablePath` or `libraryPath`. The generated source remains available if Cargo fails.
+
+Use a new or empty output directory for each file API call. To build an existing generated project, run `cargo build --manifest-path out/source/Cargo.toml`.
+
+Automatic project selection emits `src/main.rs` when the entry module declares a valid `main()`. Otherwise it emits `src/lib.rs` for source generation. Use the explicit shared-library project kind to generate callable native exports. [Native interop](native-interop.md)

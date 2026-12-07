@@ -1,0 +1,2 @@
+[dependencies]
+cell-probe = { package = "jayess-refcell-probe", path = "native" }

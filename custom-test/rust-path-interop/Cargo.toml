@@ -1,0 +1,2 @@
+[dependencies]
+native-paths = { package = "jayess-native-paths", path = "native" }

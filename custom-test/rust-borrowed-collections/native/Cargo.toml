@@ -1,0 +1,6 @@
+[package]
+name = "jayess-borrowed-collections"
+version = "1.0.0"
+edition = "2021"
+
+[workspace]

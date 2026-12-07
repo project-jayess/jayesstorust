@@ -1,0 +1,2 @@
+[dependencies]
+once-probe = { package = "jayess-once-cells-probe", path = "native" }

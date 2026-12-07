@@ -1,0 +1,5 @@
+{
+  "name": "@jayess-probe/registry-math",
+  "version": "1.0.0",
+  "exports": { ".": { "jayess": "./index.jayess" } }
+}

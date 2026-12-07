@@ -1,0 +1,2 @@
+[dependencies]
+stdout-probe = { package = "jayess-subprocess-stdout-probe", path = "native" }

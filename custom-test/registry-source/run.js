@@ -1,0 +1,23 @@
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { copyFileSync, mkdirSync, mkdtempSync } from "node:fs";
+import { basename, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { compileFile, transpileFile } from "jayesstorust";
+import { stageRegistryProbe } from "./stage.js";
+
+const temp = fileURLToPath(new URL("../../temp/", import.meta.url));
+mkdirSync(temp, { recursive: true });
+const scratch = mkdtempSync(join(temp, "registry-source-"));
+const { entry, cargoHome } = stageRegistryProbe(scratch);
+process.env.CARGO_HOME = cargoHome;
+assert.throws(() => transpileFile(entry, join(scratch, "source")), /needs an exact version or unambiguous Cargo.lock/u);
+const { executablePath } = await compileFile(entry, join(scratch, "build"));
+const run = spawnSync(executablePath, [], { stdio: "inherit" });
+assert.ifError(run.error);
+assert.equal(run.status, 42);
+const dist = fileURLToPath(new URL("./dist/", import.meta.url));
+mkdirSync(dist, { recursive: true });
+const executable = join(dist, basename(executablePath));
+copyFileSync(executablePath, executable);
+console.log(`Executable at ${executable} (verified exit code 42).`);

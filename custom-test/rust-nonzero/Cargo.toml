@@ -1,0 +1,2 @@
+[dependencies]
+nonzero-probe = { package = "jayess-nonzero-probe", path = "native" }

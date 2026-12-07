@@ -1,0 +1,2 @@
+[dependencies]
+borrowed-options = { package = "jayess-borrowed-options-probe", path = "native" }

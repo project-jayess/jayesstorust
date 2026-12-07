@@ -1,0 +1,2 @@
+[dependencies]
+probe-math = { package = "jayess-registry-probe-math", version = "^1" }

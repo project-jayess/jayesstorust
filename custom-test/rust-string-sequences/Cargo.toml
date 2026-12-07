@@ -1,0 +1,2 @@
+[dependencies]
+text-probe = { package = "jayess-text-probe", path = "native" }

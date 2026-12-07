@@ -1,0 +1,35 @@
+import { emitEntry, emitModuleFunctions } from "./emit-entry.js";
+import { emitNativeExports } from "./emit-native-exports.js";
+import { readRuntime } from "./read-runtime.js";
+import { entrySupport } from "./entry-support.js";
+
+export function emitProject(graph, main, reachable, sharedLibrary, catchExportErrors) {
+  const dependencies = new Set([...reachable].flatMap((fn) => fn.dependencies ?? (fn.dependency ? [fn.dependency] : [])));
+  const additional = [...reachable].flatMap((fn) => fn.runtimeSupport ?? []);
+  const runtime = readRuntime(dependencies, additional);
+  const modules = [...runtime.keys()];
+  const initializers = [];
+  const sources = new Map([...runtime].map(([name, code]) => [`${name}.rs`, code]));
+  for (const module of graph.ordered) {
+    if (module === graph.entry) continue;
+    const functions = module.functions.flatMap((fn) => fn.variants).filter((fn) => reachable.has(fn));
+    if (!functions.length && !module.initializer) continue;
+    const name = `jayess_module_${module.id}`;
+    modules.push(name);
+    sources.set(`${name}.rs`, emitModuleFunctions(functions, module.initializer).join("\n\n") + "\n");
+    if (module.initializer) initializers.push(`${name}::jayess_init_module`);
+  }
+  const entryFile = main ? "main.rs" : "lib.rs";
+  if (graph.entry.initializer) initializers.push("jayess_init_module");
+  const moduleIterators = [...sources.values()].some((source) => source.includes("crate::JayessIterator"));
+  const support = entrySupport(graph.ordered, reachable);
+  let entrySource = emitEntry(graph.entry, main, { modules, initializers, support, moduleIterators });
+  let header;
+  if (sharedLibrary) {
+    const native = emitNativeExports(graph.entry, initializers.length > 0, catchExportErrors);
+    entrySource += "\n" + native.rust;
+    header = native.header;
+  }
+  sources.set(entryFile, entrySource);
+  return { entryFile, sources, dependencies, sharedLibrary, header };
+}

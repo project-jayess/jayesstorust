@@ -1,0 +1,2 @@
+[dependencies]
+flatten-iterators = { package = "jayess-flatten-iterator-probe", path = "native" }

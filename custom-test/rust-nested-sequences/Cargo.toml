@@ -1,0 +1,2 @@
+[dependencies]
+nested-probe = { package = "jayess-nested-sequence-probe", path = "native" }

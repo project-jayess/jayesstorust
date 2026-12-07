@@ -1,0 +1,8 @@
+{
+  "name": "@jayess-probe/math",
+  "version": "1.0.0",
+  "exports": {
+    ".": { "jayess": "./src/index.jayess" }
+  },
+  "files": ["src", "native", "Cargo.toml"]
+}

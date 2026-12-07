@@ -1,0 +1,10 @@
+[package]
+name = "jayess-skia-window-probe"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+jayess-skia-probe = { path = "../../skia-raster/native" }
+skia-safe = "=0.158.0"
+softbuffer = "=0.4.8"
+winit = "=0.30.13"

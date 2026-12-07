@@ -1,0 +1,2 @@
+[dependencies]
+borrowed-collections = { package = "jayess-borrowed-collections", path = "native" }

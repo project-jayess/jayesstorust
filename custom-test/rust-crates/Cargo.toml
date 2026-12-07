@@ -1,0 +1,10 @@
+[package]
+name = "jayess-crate-probe"
+version = "0.0.0"
+edition = "2021"
+
+[lib]
+path = "native/src/lib.rs"
+
+[dependencies]
+probe-math = { path = "./native" }

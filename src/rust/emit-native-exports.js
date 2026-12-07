@@ -1,0 +1,64 @@
+import { isNativeExportAggregate, nativeExportShape } from "./native-export-aggregate.js";
+import { emitNativeHeader, nativeExportName } from "./emit-native-header.js";
+import { nativeBufferSupport } from "./native-export-buffers.js";
+import { nativeSequenceSupport } from "./native-export-sequence-support.js";
+import { nativeExportStatus } from "./native-export-status.js";
+import { nativeRelease } from "./native-export-release.js";
+import { isNativeExportUnion } from "./native-export-union.js";
+
+export function emitNativeExports(module, initialize, catchExportErrors = false) {
+  if (!module.exportsByName.size) module.fail({ offset: 0 }, "A shared library requires at least one function export");
+  const wrappers = [];
+  const declarations = new Map();
+  const signatures = [];
+  const resultReleases = [];
+  const declare = ({ declaration, declarations: nested }) => {
+    for (const type of nested ?? (declaration ? [declaration] : [])) declarations.set(type.name, type);
+  };
+  for (const [name, fn] of module.nativeExports) {
+    const parameters = fn.argumentTypes.map((type, index) => nativeExportShape(type, `arg_${index}`, name, index));
+    parameters.forEach(declare);
+    const inputs = parameters.map(({ input }) => input);
+    const init = initialize ? "    jayess_initialize();\n" : "";
+    const call = `${fn.rustPath}(${inputs.join(", ")})`;
+    const value = nativeExportShape(fn.returnType, call, name);
+    if (!nativeExportName(name) || !value || fn.dependency) {
+      module.fail(fn.name ?? { offset: 0 }, `Export '${name}' requires a C identifier and a supported scalar, nullable scalar return, or fixed aggregate of ABI scalars`);
+    }
+    const abi = catchExportErrors ? nativeExportStatus(name, value, init) : value;
+    const release = catchExportErrors ? nativeRelease(`jayess_free_status_${name}`, abi)
+      : (isNativeExportAggregate(fn.returnType) || isNativeExportUnion(fn.returnType)) &&
+        nativeRelease(`jayess_free_return_${name}`, value);
+    if (release) resultReleases.push(release);
+    declare(abi);
+    signatures.push({ name, parameters: parameters.map(({ abiType }) => abiType), result: abi.abiType });
+    const unsafeABI = parameters.some(({ declarations = [] }) =>
+      declarations.some(({ fields }) => fields.some(([, type]) => type.startsWith("*const "))));
+    wrappers.push(`#[export_name = "${name}"]\npub ${unsafeABI ? "unsafe " : ""}extern "C" fn jayess_export_${wrappers.length}(${parameters.map(({ parameter }) => parameter).join(", ")})${abi.suffix} {
+${catchExportErrors ? "" : init}    ${abi.result}
+}`);
+  }
+  const buffers = nativeBufferSupport(declarations);
+  const sequences = nativeSequenceSupport(declarations);
+  const releases = [...buffers.signatures, ...sequences.signatures, ...resultReleases.map(({ signature }) => signature)];
+  for (const { name } of releases) {
+    if (module.nativeExports.has(name)) {
+      module.fail({ offset: 0 }, `Export '${name}' is reserved when returning native buffers or sequences`);
+    }
+  }
+  const layouts = [...declarations.values()];
+  const callableNames = new Set([...signatures, ...releases].map(({ name }) => name));
+  for (const { tags = [] } of layouts) {
+    for (const { name } of tags) {
+      if (callableNames.has(name)) module.fail({ offset: 0 }, `Export '${name}' is reserved for a native union tag`);
+    }
+  }
+  const structs = layouts.map(({ name, fields }) => {
+    const members = fields.map(([field, type]) => `pub ${field}: ${type}`).join(", ");
+    return `#[repr(C)]\n#[derive(Default)]\npub struct ${name} { ${members} }`;
+  });
+  return {
+    rust: [...structs, ...buffers.rust, ...sequences.rust, ...resultReleases.map(({ rust }) => rust), ...wrappers].join("\n\n") + "\n",
+    header: emitNativeHeader(layouts, [...signatures, ...releases]),
+  };
+}

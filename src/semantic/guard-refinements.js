@@ -1,0 +1,94 @@
+import { isNullableType, sameType } from "./value-types.js";
+import { predicateRefinement } from "./type-predicate.js";
+
+function collectTargets(target, names) {
+  if (target.kind === "identifier") names.add(target.name);
+  for (const entry of target.entries ?? []) collectTargets(entry.target, names);
+}
+
+export function scanRefinementWrites(body) {
+  const byNode = new WeakMap();
+  const closureWrites = new Set();
+  function visit(node, insideClosure) {
+    const names = new Set();
+    if (!node || typeof node !== "object") return names;
+    if (node.kind === "assignment" || node.kind === "patternAssignment") {
+      collectTargets(node.target, names);
+      if (insideClosure) for (const name of names) closureWrites.add(name);
+    }
+    for (const child of Object.values(node)) {
+      for (const name of visit(child, insideClosure || node.kind === "closure")) names.add(name);
+    }
+    if (names.size) byNode.set(node, names);
+    return names;
+  }
+  visit(body, false);
+  return { byNode, closureWrites };
+}
+
+function entry(identifier, refinement, writes) {
+  const { binding, name } = identifier;
+  if (!binding || binding.staticName) return undefined;
+  if (binding.mutable && writes.closureWrites.has(name)) return undefined;
+  return { binding, name, refinement };
+}
+
+function comparisonFact(condition, truth, writes) {
+  if (condition.kind !== "binary" || !["===", "==", "!==", "!="].includes(condition.operator)) return undefined;
+  const node = condition.left.kind === "null" ? condition.right : condition.left;
+  const other = node === condition.left ? condition.right : condition.left;
+  if (other.kind !== "null" || node.kind !== "identifier" || node.member) return undefined;
+  if (!isNullableType(node.type)) return undefined;
+  const equal = condition.operator.startsWith("=");
+  return entry(node, truth === equal ? "null" : node.type.inner, writes);
+}
+
+export function refineGuardBranch(condition, truth, writes) {
+  const outcomes = guardOutcomes(condition, writes);
+  return truth ? outcomes.truthy : outcomes.falsy;
+}
+
+function guardOutcomes(condition, writes) {
+  if (condition.kind === "unary" && condition.operator === "!") {
+    const { truthy, falsy } = guardOutcomes(condition.operand, writes);
+    return { truthy: falsy, falsy: truthy };
+  }
+  if (condition.kind === "binary" && ["&&", "||"].includes(condition.operator)) {
+    const left = guardOutcomes(condition.left, writes);
+    const right = guardOutcomes(condition.right, writes);
+    if (condition.operator === "&&") {
+      return {
+        truthy: new Map([...left.truthy, ...right.truthy]),
+        falsy: new Map(intersectRefinements([left.falsy, new Map([...left.truthy, ...right.falsy])])),
+      };
+    }
+    return {
+      truthy: new Map(intersectRefinements([left.truthy, new Map([...left.falsy, ...right.truthy])])),
+      falsy: new Map([...left.falsy, ...right.falsy]),
+    };
+  }
+  const facts = (truth) => {
+    const predicate = predicateRefinement(condition, truth);
+    const fact = predicate ? entry(predicate.argument, predicate.type, writes) : comparisonFact(condition, truth, writes);
+    return new Map(fact ? [[fact.binding, fact]] : []);
+  };
+  return { truthy: facts(true), falsy: facts(false) };
+}
+
+export function refineNullAssignment(target, type, writes) {
+  if (isNullableType(type) || !isNullableType(target.binding?.type)) return undefined;
+  return entry(target, type === "null" ? "null" : target.binding.type.inner, writes);
+}
+
+export function intersectRefinements(paths) {
+  const [first, ...others] = paths;
+  return [...(first ?? [])].filter(([binding, fact]) =>
+    others.every((path) => sameType(path.get(binding)?.refinement, fact.refinement)));
+}
+
+export function clearWrittenRefinements(refinements, written) {
+  if (!written) return;
+  for (const [binding, { name }] of refinements ?? []) {
+    if (binding.mutable && written.has(name)) refinements.delete(binding);
+  }
+}

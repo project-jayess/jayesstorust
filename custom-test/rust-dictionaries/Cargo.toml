@@ -1,0 +1,2 @@
+[dependencies]
+dictionary-probe = { package = "jayess-dictionary-probe", path = "native" }

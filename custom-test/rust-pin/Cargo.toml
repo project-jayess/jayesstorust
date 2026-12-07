@@ -1,0 +1,2 @@
+[dependencies]
+pin-probe = { package = "jayess-pin-probe", path = "native" }

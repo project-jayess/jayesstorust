@@ -1,0 +1,2 @@
+[dependencies]
+slice-probe = { package = "jayess-boxed-slice-probe", path = "native" }

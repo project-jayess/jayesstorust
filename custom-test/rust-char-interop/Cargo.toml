@@ -1,0 +1,2 @@
+[dependencies]
+char-probe = { package = "jayess-char-probe", path = "native" }

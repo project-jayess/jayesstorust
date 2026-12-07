@@ -1,0 +1,2 @@
+[dependencies]
+matrix-probe = { package = "jayess-matrix-probe", path = "native" }

@@ -1,0 +1,2 @@
+[dependencies]
+wide-probe = { package = "jayess-wide-probe", path = "native" }

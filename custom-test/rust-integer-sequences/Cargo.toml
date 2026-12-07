@@ -1,0 +1,2 @@
+[dependencies]
+int-sequence = { package = "jayess-int-sequence-probe", path = "native" }

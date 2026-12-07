@@ -1,0 +1,2 @@
+[dependencies]
+errors-probe = { package = "jayess-errors-probe", path = "native" }

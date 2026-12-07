@@ -1,0 +1,2 @@
+[dependencies]
+wrapper-probe = { package = "jayess-integer-wrapper-probe", path = "native" }

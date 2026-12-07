@@ -1,0 +1,2 @@
+[dependencies]
+float-probe = { package = "jayess-float-probe", path = "native" }

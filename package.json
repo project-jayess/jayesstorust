@@ -1,0 +1,28 @@
+{
+  "name": "jayesstorust",
+  "version": "0.0.0",
+  "description": "Jayess-to-Rust compiler and native build tooling",
+  "homepage": "https://github.com/project-jayess/jayesstorust#readme",
+  "bugs": {
+    "url": "https://github.com/project-jayess/jayesstorust/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/project-jayess/jayesstorust.git"
+  },
+  "license": "MIT",
+  "author": "Victor Chanil Park",
+  "type": "module",
+  "exports": "./src/index.js",
+  "files": [
+    "src/",
+    "scripts/dev.js"
+  ],
+  "scripts": {
+    "dev": "node scripts/dev.js",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "smol-toml": "1.9.1"
+  }
+}

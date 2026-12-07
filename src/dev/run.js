@@ -1,0 +1,74 @@
+import { spawn } from "node:child_process";
+import { copyFileSync, mkdirSync, mkdtempSync } from "node:fs";
+import { once } from "node:events";
+import { basename, join, resolve } from "node:path";
+import { buildProject } from "../api/compile-file.js";
+import { transpileFile } from "../api/transpile-file.js";
+import { projectSnapshot } from "./project-changes.js";
+
+export function watchProject(entry, root) {
+  root = resolve(root);
+  entry = resolve(entry);
+  const scratch = resolve("temp");
+  mkdirSync(scratch, { recursive: true });
+  const session = mkdtempSync(join(scratch, "dev-"));
+  const target = join(session, "target");
+  let snapshot = projectSnapshot(root);
+  let pending = true;
+  let building = false;
+  let stopped = false;
+  let child;
+
+  const timer = setInterval(() => {
+    try {
+      const current = projectSnapshot(root);
+      if (current !== snapshot) {
+        snapshot = current;
+        pending = true;
+      }
+    } catch (error) {
+      if (error.code !== "ENOENT") console.error(error.message);
+    }
+    void rebuild();
+  }, 350);
+  void rebuild();
+  return async function stop() {
+    stopped = true;
+    clearInterval(timer);
+    await stopProgram();
+  };
+
+  async function rebuild() {
+    if (building || !pending || stopped) return;
+    building = true;
+    pending = false;
+    try {
+      console.log("[jayess] Building");
+      const output = mkdtempSync(join(session, "revision-"));
+      const project = transpileFile(entry, output);
+      const { executablePath } = await buildProject(project, target);
+      if (pending || stopped) return;
+      const executable = join(output, basename(executablePath));
+      copyFileSync(executablePath, executable);
+      await stopProgram();
+      if (stopped) return;
+      child = spawn(executable, [], { cwd: root, stdio: "inherit" });
+      child.once("error", (error) => console.error(`[jayess] ${error.message}`));
+      child.once("exit", (code, signal) => console.log(`[jayess] Exited (${signal ?? code})`));
+      console.log("[jayess] Running");
+    } catch (error) {
+      console.error(`[jayess] ${error.message}`);
+    } finally {
+      building = false;
+    }
+  }
+
+  async function stopProgram() {
+    const running = child;
+    child = undefined;
+    if (!running?.pid || running.exitCode !== null || running.signalCode !== null) return;
+    const exited = once(running, "exit");
+    running.kill();
+    await exited;
+  }
+}

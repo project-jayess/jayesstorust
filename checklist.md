@@ -1,0 +1,549 @@
+# Rust compiler implementation checklist
+
+- [x] Create the JavaScript ESM package entry and source diagnostics with locations.
+- [x] Parse an entry function with a numeric return expression and emit Rust with source-generation tests.
+- [x] Emit a Cargo project and native entry wrapper for a Jayess `main()`. Verify a minimal executable builds and runs.
+- [x] Implement explicit `compileFile()` with executable path reporting and tests for Cargo failures.
+- [x] Show Rust installation guidance when native builds or dev mode lack a usable toolchain.
+- [x] Implement initialized numeric `var` and `const`, assignment, nested blocks, and lexical binding resolution.
+- [x] Implement top-level function declarations, numeric parameters, direct calls, and checked returns.
+- [x] Implement booleans, null, exact-type equality, numeric comparisons, conditionals, short-circuit operators, and while loops.
+- [x] Resolve relative modules and npm packages containing function imports and exports, with cycle diagnostics and reachable-function emission.
+- [x] Lower returned strings, escaping closures, and references stored in fixed-shape objects. Verify capture mutation and identity across scope exits.
+- [x] Add explicit numeric Rust crate imports and shared-library exports. Build and invoke the resulting native artifacts in tests.
+- [x] Discover Rust crate declarations from `jayess.json` for transpile-only and native builds.
+- [x] Read existing Cargo manifests and infer direct numeric Rust signatures without a Jayess manifest.
+- [x] Resolve [Rust dependencies from installed Jayess npm packages](docs/npm-native-packages.md) and diagnose conflicting Cargo sources.
+- [x] Resolve missing registry crate sources during explicit compilation while keeping transpile-only generation Cargo-free.
+- [x] Resolve unlocked registry version ranges with Cargo during native compilation and pin the selected source in generated projects.
+- [x] Implement top-level bindings, live value imports, ordered module initialization, side-effect imports, and initializer reachability.
+- [x] Implement fixed-shape arrays, existing-field mutation through aliases, and ownership checks for aggregate writes.
+- [x] Support [fixed array and object literal spread](docs/aggregate-spread.md) with ordered evaluation and shallow copying.
+- [x] Preserve [field presence during object spread](docs/aggregate-spread.md), including computed keys and object rest.
+- [x] Support [object property shorthand](docs/aggregates.md) with lexical binding resolution and spread.
+- [x] Support [computed object literal keys](docs/computed-object-keys.md) with finite string choices and field-presence tracking.
+- [x] Support [fixed-array call spread](docs/call-spread.md), including optional calls.
+- [x] Support [backtick template literals](docs/template-literals.md) with ordered scalar interpolation.
+- [x] Port [numeric exponentiation](docs/exponentiation.md) with right-associative parsing and shared numeric lowering.
+- [x] Implement nested array and object declaration patterns, including aliases, elisions, and missing-value handling.
+- [x] Specialize direct functions for inferred argument types and support omitted arguments, null defaults, rest parameters, and parameter patterns.
+- [x] Support null defaults, final rest bindings, and assignments to existing identifiers in destructuring patterns.
+- [x] Implement nullable values and lazy nullish coalescing for dynamic reads, defaults, and terminal EOF.
+- [x] Implement dynamic reads for homogeneous arrays and objects, and computed object keys in declaration and assignment patterns.
+- [x] Port `jayess:console` for stdout, stderr, prompts, line input, and full stdin reads. Verify the manual executables display their results.
+- [x] Implement mixed types for conditional expressions, function returns, heterogeneous dynamic reads, and assignments within an inferred mixed type.
+- [x] Implement computed writes to existing slots and member targets in destructuring assignments.
+- [x] Implement arrow functions, mixed callable returns, named function values, and callback passing with signature and identity checks.
+- [x] Implement optional property, index, and callable access with lazy evaluation, and null results for bare returns and implicit completion.
+- [x] Implement scoped classic `for` loops, destructured loop initializers, `do...while`, and exact-kind `switch` with non-fallthrough cases.
+- [x] Infer recursive nonnumeric results from an earlier base case and specialize named callbacks in typed positions.
+- [x] Infer direct self-recursive return types from non-recursive paths regardless of source order.
+- [x] Infer self-recursive returns inside nested conditional expressions and preserve nullable results.
+- [x] Widen mutable local scalar storage from syntax-known assignments across blocks and captures.
+- [x] Propagate scalar assignment types through local aliases to a fixed point, including captured writes.
+- [x] Widen mutable locals using declared scalar return types of imported functions.
+- [x] Widen mutable locals from inferred scalar returns of simple Jayess functions, including imported functions and transitive calls.
+- [x] Infer scalar call results through immutable locals, nested lexical scopes, and scalar parameter defaults.
+- [x] Infer scalar call results through mutable callee locals using the same storage widening rules as direct analysis.
+- [x] Follow loop and switch control flow when inferring scalar call results for local widening.
+- [x] Infer scalar call results through protected blocks, catch bindings, and overriding returns from cleanup.
+- [x] Infer scalar call results from iteration bindings when iterable shapes are known.
+- [x] Infer scalar call results through destructured declarations and parameters with known input shapes.
+- [x] Infer scalar call results through fixed-shape member reads, computed indices and keys, and optional member access.
+- [x] Infer dynamic container and snapshot shapes through typed built-in result rules.
+- [x] Widen locals from scalar results of first-class callables with inferable signatures.
+- [x] Narrow stable nullable local bindings inside branches guarded by equality checks against null.
+- [x] Preserve null refinements after a branch exits early and clear them at possible writes.
+- [x] Track nullability after direct assignments and preserve facts shared by every surviving if branch.
+- [x] Narrow nullable locals through short-circuit guards and propagate facts common to their evaluation paths.
+- [x] Narrow nullable locals in pre-tested loops and after exits that must pass through the condition.
+- [x] Merge null facts across condition exits and explicit breaks, accounting for protected transfers.
+- [x] Narrow mixed local bindings through resolved type predicates, starting with `bytes.isBytes`.
+- [x] Add `array.isArray` and narrow fixed or resizable arrays through its guard.
+- [x] Narrow through numeric predicates whose results depend on the value as well as its type.
+- [x] Extend [flow-sensitive types to fixed aggregate writes](docs/aggregate-write-refinements.md).
+- [x] Narrow [fixed aggregate slots after definite writes](docs/aggregate-write-refinements.md) in straight-line code, with conservative alias and call invalidation.
+- [x] Preserve [aggregate write facts](docs/aggregate-write-refinements.md) across nested blocks and agreeing branches that reach the next statement.
+- [x] Preserve [aggregate write facts at loop exits](docs/aggregate-write-refinements.md#loop-exits) when breaking and post-test paths agree.
+- [x] Preserve [aggregate write facts at loop headers](docs/aggregate-write-refinements.md#loop-exits) when the loop cannot invalidate them.
+- [x] Infer [recursive scalar results](docs/recursive-returns.md) from later return paths for non-tail calls and mutually recursive functions with stable results.
+- [x] Infer [fixed aggregate results](docs/recursive-returns.md) from later base returns and propagate evidence across direct calls in a recursive group.
+- [ ] Infer recursive result shapes that depend on unresolved recursive calls.
+- [x] Infer [recursive results through direct Jayess helpers](docs/recursive-helper-evidence.md) when known arguments and helper return paths establish a shape.
+- [x] Preserve [known aggregate fields during recursive return inference](docs/recursive-aggregate-evidence.md) when another field has an unresolved type.
+- [x] Retain [known nested pattern bindings during recursive return inference](docs/recursive-pattern-evidence.md) while deferring unresolved projections.
+- [x] Preserve [recursive return evidence across computed keys and defaults](docs/recursive-pattern-keys.md), with conservative object rest shapes and final pattern checks.
+- [x] Combine [complementary recursive return evidence](docs/recursive-complementary-evidence.md) across matching fixed aggregate layouts, including nested fields.
+- [x] Infer [nested conditional return fields](docs/recursive-conditional-evidence.md) from complementary evidence while a recursive call is unresolved.
+- [x] Use [namespace value exports as type evidence](docs/recursive-namespace-evidence.md) for recursive results, callable defaults, and local assignments while preserving live reads and shadowing.
+- [x] Infer [stable recursive record fields](docs/recursive-returns.md) that require several inference passes.
+- [x] Infer [conditional base cases inside recursive aggregate fields](docs/recursive-returns.md).
+- [x] Infer [recursive async results](docs/recursive-returns.md) from task bodies and awaited calls.
+- [x] Infer [recursive results from a known short-circuit operand](docs/recursive-returns.md).
+- [x] Infer [recursive record fields from a known nullable coalescing operand](docs/recursive-returns.md).
+- [x] Infer [recursive result fields from a known coalescing fallback](docs/recursive-coalesce-fallback.md) while the left operand is unresolved.
+- [x] Infer [recursive result fields from known callable results](docs/recursive-callable-evidence.md) while argument types are unresolved.
+- [x] Infer [recursive aggregate results containing named callables](docs/recursive-returns.md) with known signatures.
+- [x] Infer [stable derived recursive results](docs/recursive-returns.md) by replaying returns from independent evidence, including nullable records and mixed scalar returns.
+- [x] Infer [recursive container and native handle results](docs/recursive-returns.md) from known field, element, and payload shapes.
+- [x] Infer [standalone callable parameter types](docs/callable-parameter-uses.md) from direct typed calls and numeric operators.
+- [x] Implement checked dynamic writes to heterogeneous slots, preserving slot types and rejecting unsafe closure writes.
+- [x] Implement object rest with dynamically selected keys, preserving key presence, alias behavior, and single evaluation.
+- [x] Support shared resizable scalar arrays with push, pop, resize, and snapshot iteration.
+- [x] Add [exact-equality array searches](docs/array-search.md) for fixed arrays, resizable arrays, and immutable sequences.
+- [x] Add [slicing, concatenation, and reversal](docs/array-copies.md) with typed immutable results and shallow copies.
+- [x] Add [callback-based array traversal](docs/array-callbacks.md) with typed arguments, snapshot iteration, and short-circuit results.
+- [x] Add [array joining and stable sorting](docs/array-ordering.md) with scalar formatting and typed comparators.
+- [x] Support insertion and removal of scalar object fields with shared aliases and snapshot key iteration.
+- [x] Add [ordered object enumeration](docs/object-enumeration.md) with present-field snapshots and shared value identity.
+- [x] Add [object construction from entries and field assignment](docs/object-updates.md) with storage checks and alias-safe snapshots.
+- [x] Retain fixed-shape aggregate values in resizable arrays and mutable objects using recursive acyclic type checks.
+- [x] Support nested dynamic containers whose value types descend through an acyclic type structure.
+- [x] Store named callbacks and closures with scalar captures in mutable containers.
+- [x] Store callbacks that capture fixed-shape scalar aggregates or other verified callbacks.
+- [x] Allow stored callbacks to retain dynamic containers whose nested types exclude owning edges back to callbacks.
+- [x] Capture verified callbacks through fixed aggregates and immutable snapshots of resizable arrays.
+- [ ] Support safe captures of live dynamic containers whose element types can themselves hold callbacks.
+- [x] Support fixed array and object destructuring in first-class named functions, anonymous functions, and arrows.
+- [x] Support callable defaults, rest bindings, and computed keys when the callback has an expected signature.
+- [x] Infer first-class parameter types from standalone default expressions without an expected signature.
+- [x] Infer first-class defaults from earlier parameters, including destructured bindings and initialized defaults.
+- [x] Infer closure defaults from captured lexical bindings and their fixed fields.
+- [x] Infer callable defaults from declaration-module bindings and calls with inferable results.
+- [x] Infer first-class callable object shapes from finite conditional choices between literal keys.
+- [x] Infer [finite short-circuit keys and fixed-shape destructuring rest](docs/callable-computed-keys.md) without an expected signature.
+- [x] Infer [additional fixed rest fields and positions](docs/callable-computed-keys.md) from object reads and numeric array uses.
+- [x] Infer [fixed signatures for standalone rest parameters](docs/callable-computed-keys.md) from required numeric indices.
+- [ ] Allow a single first-class variadic callable to accept different argument counts.
+- [x] Implement `for...of` for fixed arrays and strings and `for...in` for fixed arrays and objects. Verify destructured bindings, evaluation order, and alias writes.
+- [x] Extend `for...of` to lazy Rust iterator handles with shared cursor ownership.
+- [x] Import [qualified Rust iterator traits and thread-safety bounds](docs/rust-iterator-bounds.md) while preserving lazy forward iteration.
+- [x] Import [concrete Rust iterator return types](docs/rust-iterator-bounds.md) through the existing lazy iterator adapter.
+- [x] Infer items from [composed concrete Rust iterator adapters](docs/rust-iterator-bounds.md), including nested zip and enumeration.
+- [x] Infer [Rust function-pointer iterator adapter items](docs/rust-iterator-callbacks.md) through callback signatures and aliases, with lazy mapping and filtering.
+- [x] Import [Rust flattening iterator adapters](docs/rust-flatten-iterators.md) with shared item inference and validation of retained lifetimes.
+- [x] Import [concrete Rust range iterators](docs/rust-range-iterators.md) with lazy numeric and character item conversion.
+- [x] Import [Rust iterators over static path text](docs/rust-path-iterators.md) with lazy UTF-8 validation and preserved cursor identity.
+- [x] Bridge [Rust iterators over static slices and strings](docs/rust-iterator-bounds.md), including copied and cloned item adapters.
+- [x] Bridge [owned Rust collection iterators](docs/rust-iterator-bounds.md), including map entries, keys, and values.
+- [x] Bridge [Rust iterators over static collections](docs/rust-static-collection-iterators.md) with lazy copied items and shared cursor ownership.
+- [x] Extend `for...of` to Jayess generator declarations with direct yields.
+- [x] Support direct `yield*` delegation to generator and iterator handles.
+- [x] Reuse `for...of` iteration for `yield*` delegation to arrays, sequences, and strings.
+- [x] Support anonymous generator expressions and lazy final return evaluation.
+- [x] Preserve lazy generator locals across direct yields and run assignments and calls between suspensions.
+- [x] Allow nested yields inside lazy generator `if`, `else if`, and `else` branches.
+- [x] Support suspension and resumption inside braced generator `while` loops.
+- [x] Support braced generator `do...while` and counted `for` loops with lazy condition and update execution.
+- [x] Support braced generator `for...of` and `for...in` with fresh iteration bindings across suspension.
+- [x] Support standalone lexical blocks with nested yields and block locals.
+- [x] Support direct string throws in suspended generators and propagate them through delegation.
+- [x] Support suspension and resumption inside generator `try/catch` bodies and handlers.
+- [x] Support yielding generator `finally` blocks that replay or replace pending exceptions.
+- [x] Support unlabeled `break` and `continue` inside generator loops, including through yielding cleanup.
+- [x] Support generator returns from nested scopes, including yielding cleanup and overriding a pending throw.
+- [x] Expose single-step iteration with a completion flag for Jayess generators and Rust iterator handles.
+- [x] Support generator locals declared between yields in the same lexical scope.
+- [x] Support [generator switches](docs/generator-yields.md) with lazy arm selection and scoped transfers.
+- [x] Expose [scalar generator completion values](docs/iterator-next.md) without changing yielded items.
+- [x] Preserve [byte-buffer completion values](docs/iterator-next.md) by identity across yielding cleanup.
+- [x] Expose [fixed object and array completion values](docs/iterator-next.md) through shape-checked reads that preserve identity.
+- [x] Expose [mutable container and immutable sequence completion values](docs/iterator-next.md) with recursively checked element types.
+- [x] Preserve [map, set, and parsed JSON completion handles](docs/iterator-next.md) through shape-checked reads.
+- [x] Preserve [callable completion values](docs/iterator-next.md) with safe captures and matching signatures.
+- [x] Preserve [cycle-safe native handles](docs/iterator-next.md) directly and in nested generator completion values.
+- [x] Support [labeled generator blocks](docs/generator-yields.md) with breaks that wait for yielding cleanup.
+- [x] Support [generator statement labels](docs/generator-yields.md) on conditionals and try statements, and allow multiple labels on one target.
+- [x] Support [bare generator yields](docs/generator-yields.md) as null items distinct from exhaustion.
+- [x] Support [direct yield expressions](docs/generator-yield-values.md) in initializers, identifier assignments, and returns.
+- [x] Suspend [generator branch and switch operands](docs/generator-yield-controls.md) before evaluating their resumed control flow.
+- [x] Suspend [generator loop tests](docs/generator-yield-loop-tests.md) in while, do-while, and counted for loops, including post-test transfers through cleanup.
+- [x] Suspend [counted generator loop initializers and updates](docs/generator-yield-loop-headers.md) while preserving loop bindings and transfer order.
+- [x] Support [delegated generator returns](docs/generator-delegated-return.md) with shared completion values and yielding cleanup.
+- [x] Preserve [Skia raster surface and scene identity](docs/iterator-next.md) in generator completion values.
+- [x] Preserve [native channel and thread handle identity](docs/iterator-next.md) in generator completion values.
+- [x] Preserve [callback-based TCP listener identity and scheduled dispatch](docs/iterator-next.md) in generator completion values.
+- [x] Preserve [HTTP server identity and request dispatch](docs/iterator-next.md) in generator completion values.
+- [x] Preserve [HTTP reply and native window identity](docs/generator-response-window-completion.md) across yielding generator cleanup and subsequent dispatch.
+- [x] Preserve [typed event emitter identity and listeners](docs/iterator-next.md) in generator completion values.
+- [x] Preserve [font handle identity](docs/iterator-next.md) in generator completion values.
+- [ ] Extend Jayess generators to remaining nested control flow and additional completion value types.
+- [x] Resume [generator expressions that start with a yield](docs/generator-yield-operands.md), including loop tests and iteration sources.
+- [x] Save [earlier operands across generator yields](docs/generator-saved-operands.md) in eager right operands, template interpolations, and loop tests.
+- [x] Suspend the first evaluated part of [generator literals](docs/generator-yield-literals.md), including spread entries, computed keys, and template interpolations.
+- [x] Suspend [later generator literal entries](docs/generator-literal-entries.md) with shallow spread snapshots and saved computed keys.
+- [x] Suspend [generator scene markup interpolations](docs/generator-scene-markup.md) while preserving evaluation order and component selection.
+- [x] Preserve the receiver of [suspending generator subscripts](docs/generator-saved-operands.md) and read the selected slot on resume.
+- [x] Suspend selected [lazy generator expression branches](docs/generator-lazy-operands.md) in short-circuit operands, conditional arms, and optional subscripts.
+- [x] Suspend [generator call arguments](docs/generator-call-arguments.md) while preserving callable selection, evaluation order, spread slots, and callback typing.
+- [x] Suspend [generator assignments](docs/generator-assignment-targets.md) in member subscripts and right-hand values, including in counted loop headers and destructuring right-hand values.
+- [x] Suspend [generator switch case labels](docs/generator-yield-case-labels.md) while preserving the discriminant, lazy matching, and transfers from the selected arm.
+- [x] Resume suspended operands before [yielding, delegating, or throwing from a generator](docs/generator-yield-literals.md).
+- [x] Allow [early generator transfers](docs/generator-yields.md) before the end of a block and exclude unreachable yields from the inferred element type.
+- [x] Support [typed scalar, nullable, and mixed generator completions](docs/iterator-next.md) through an inferred shape example.
+- [x] Route [labeled generator transfers](docs/generator-yields.md) to enclosing loops and switches across yielding cleanup.
+- [x] Support [single-statement generator branches and loops](docs/generator-yields.md), including nested conditionals and empty bodies.
+- [ ] Implement the remaining language features in the [development roadmap](roadmap/README.md), including classes, generators, and async functions.
+- [x] Implement string `throw` messages and `try`/`catch` with returns and rethrows.
+- [x] Allow [catch handlers without an error binding](docs/catch-without-binding.md) in ordinary functions and generators.
+- [x] Run `finally` on normal completion, return, and throw. Preserve pending completion unless cleanup overrides it.
+- [x] Replay loop and switch control transfers across protected blocks after running any intervening cleanup.
+- [ ] Support non-string thrown values.
+- [x] Port the archived numeric operations and strict number helpers in [jayess:math](docs/math.md) and [jayess:number](docs/number.md).
+- [ ] Port the remaining modules in the [standard-library inventory](docs/standard-library-matrix.md) as verified language support becomes available.
+- [x] Port [custom bitmap font construction, metrics, and drawing](docs/bitmap-font.md) through Skia.
+- [x] Bundle a [deterministic default bitmap font and named registry](docs/font-registry.md) with runtime default selection.
+- [x] Draw [aligned multiline bitmap text](docs/bitmap-font-alignment.md) with per-line horizontal alignment and clipping.
+- [x] Load and register [validated JSON bitmap font assets](docs/bitmap-font-files.md) at runtime.
+- [x] Embed [JSON bitmap font assets](docs/bitmap-font-files.md#pack-a-font-into-the-project) from source-relative literals in generated Rust.
+- [x] Measure [individual bitmap glyphs](docs/bitmap-font.md), including fallback glyphs and newline metrics.
+- [x] Load, measure, and render [TTF and OTF font files](docs/vector-font-files.md) through Skia at runtime.
+- [x] Embed [TTF and OTF font assets](docs/vector-font-files.md) into native builds with content-based deduplication.
+- [x] Discover and register [host system fonts](docs/system-fonts.md) with a deterministic bundled bitmap fallback.
+- [x] Measure and draw [canvas text and wrapped text boxes](docs/canvas-text.md) with registered or explicit fonts.
+- [x] Report [wrapped text-box lines and dimensions](docs/canvas-text.md) using the same layout as canvas drawing.
+- [x] Render [XML scene text and labels](docs/skia-scene-fonts.md) with registered fonts, sizing, and default fallback.
+- [x] Port [runtime schema validation](docs/validate.md) for JSON-compatible values, including strict configuration schemas and path diagnostics.
+- [x] Port [synchronous event emitters](docs/events.md) with cycle-safe zero-argument listeners and identity-based removal.
+- [x] Forward typed event payloads to Jayess listeners using a fixed payload signature per emitter.
+- [x] Port [CLI argument parsing](docs/cli.md) for explicit string arrays and native process arguments.
+- [x] Port [path globbing](docs/glob.md) and reuse the filesystem walker for sorted relative results.
+- [x] Port [TOML configuration parsing and formatting](docs/toml.md) with native diagnostics.
+- [x] Port [configuration loaders and shallow overlays](docs/config.md) using the existing format parsers.
+- [x] Port [Markdown tokenization and subset HTML rendering](docs/markdown.md).
+- [x] Port [YAML configuration parsing and formatting](docs/yaml.md) for shallow mappings and scalar arrays.
+- [x] Port [XML data parsing and formatting](docs/xml.md) with ordered mixed content and escaped output.
+- [x] Port [stored DEFLATE and gzip](docs/compress.md) with byte buffers and trailer validation.
+- [x] Port [digest primitives and hash helpers](docs/hash.md) for byte buffers, text, files, and streams.
+- [x] Port [HMAC, HKDF-SHA256, and random bytes](docs/crypto.md).
+- [x] Port [incremental hash handles](docs/crypto-hash-handles.md) with reusable snapshots.
+- [x] Port [PEM containers and fingerprints](docs/crypto-pem.md) for certificates, trust-anchor bundles, and private keys.
+- [x] Port [trust-anchor container validation and fingerprint lookup](docs/crypto-trust-anchors.md).
+- [x] Port [X.509 certificate fields and explicit-time validity checks](docs/crypto-x509.md).
+- [x] Port [certificate verification metadata and metadata-only chain summaries](docs/crypto-x509-chain.md).
+- [x] Port [filesystem polling handles](docs/watch.md) with deterministic change events.
+- [x] Port [file-backed JSON key/value storage](docs/kv.md) with staged replacement and task-based operations.
+- [x] Port [in-memory tar creation and extraction and archive file I/O](docs/archive.md).
+- [x] Pack and extract [tar directory trees](docs/archive-directory.md) with filesystem containment checks.
+- [x] Port [scalar sets](docs/collections-set.md) with insertion-order snapshots and set algebra.
+- [x] Port [scalar maps](docs/collections-map.md) with bulk operations and insertion-order snapshots.
+- [x] Port [native worker batches](docs/workqueue.md) with typed jobs and ordered joins.
+- [x] Port [native clipboard text operations](docs/clipboard.md) through an isolated platform adapter.
+- [x] Port [native dialogs](docs/dialog.md) for Windows and macOS with typed options and deferred tasks.
+- [x] Port [Skia raster pixel access, metadata, copying, and alpha fills](docs/skia-image-pixels.md).
+- [x] Port [Skia image transforms and region transfers](docs/skia-image-transforms.md), including overlap-safe copies.
+- [x] Port [Skia static image codecs](docs/skia-image-codecs.md) for byte and file decoding, PNG encoding, and header metadata.
+- [x] Port [ASCII PPM and PGM](docs/skia-image-netpbm.md) encoding, decoding, file helpers, and metadata.
+- [x] Port [24-bit BMP and TGA file output and TGA loading](docs/skia-image-bitmap-files.md).
+- [x] Port [lossless static WebP](docs/skia-image-webp.md) encoding, decoding, and metadata with alpha preservation.
+- [x] Port [animated WebP frame decoding and lossless encoding](docs/skia-webp-animation.md) through the image API.
+- [x] Add the [Linux XDG Desktop Portal dialog adapter](docs/dialog.md) and cross-check the generated dialog project for the Linux target.
+- [x] Support [byte-buffer map keys and values](docs/collections-map.md) with identity-based key equality.
+- [x] Extend map keys and values to [dictionaries and snapshots of shared data](docs/collection-data-containers.md).
+- [x] Support [byte-buffer set membership](docs/collections-set.md) with identity-based equality.
+- [x] Support [parsed JSON identities in maps and sets](docs/collections-map.md), including narrowing for values read back from either collection.
+- [x] Support [cancellation tokens and filesystem watchers](docs/collection-handle-identity.md) as map keys, map values, and set members.
+- [x] Preserve [file reader and writer identities](docs/collection-handle-identity.md#file-streams) as map keys, map values, and set members, with direction-specific type guards.
+- [x] Preserve [TCP socket and polling listener identities](docs/collection-handle-identity.md#tcp-handles) as map keys, map values, and set members.
+- [x] Preserve [subprocess handles and output readers](docs/collection-handle-identity.md#subprocess-handles) as map keys, map values, and set members.
+- [x] Preserve [timer token identity](docs/collection-handle-identity.md#timer-tokens) as map keys, map values, and set members.
+- [x] Preserve [scene markup values](docs/collections-markup.md) in maps, sets, and generator completions.
+- [x] Preserve [validation schema identity](docs/collection-handle-identity.md#validation-schemas) as map keys, map values, and set members without adding Cargo dependencies.
+- [x] Preserve [UTC date identity](docs/collection-handle-identity.md#utc-dates) in maps and sets without adding Chrono to collection-only builds.
+- [x] Preserve [regular expression and incremental hash identity](docs/collection-handle-identity.md#regular-expressions-and-incremental-hashes) in maps and sets while keeping native dependencies local to operations.
+- [x] Preserve [key-value store handle identity and directory access](docs/collection-handle-identity.md#key-value-stores) through map and set operations.
+- [x] Preserve [Skia animation handle identity and playback](docs/collection-handle-identity.md#skia-animations) through map and set operations.
+- [x] Preserve [parsed Skia scene identity and rendering](docs/collection-handle-identity.md#parsed-skia-scenes) through map and set operations.
+- [x] Preserve [mutable string dictionary and resizable numeric array identity](docs/collections-mutable-values.md) through map and set operations.
+- [x] Preserve [mutable numeric and boolean dictionary identity](docs/collections-mutable-values.md) and narrow retrieved values using typed examples.
+- [x] Preserve [byte-buffer dictionaries and dictionaries with nullable entries](docs/collections-mutable-values.md) in maps and sets.
+- [x] Preserve [immutable string, numeric, and boolean sequence identity](docs/collections-sequences.md) in maps and sets with typed narrowing.
+- [x] Preserve [byte-buffer sequences and sequences with nullable entries](docs/collections-sequences.md) in maps and sets with typed narrowing.
+- [x] Extend set membership to [dictionaries and snapshots of shared data](docs/collection-data-containers.md).
+- [x] Port monotonic time, duration helpers, and awaitable timer sleep. See [time and timers](docs/time.md).
+- [x] Port [operating-system metadata](docs/os.md) through Rust target and environment APIs.
+- [x] Port [plain-text string helpers](docs/string.md), including Unicode character indexing and padding.
+- [x] Port [query-string parsing, serialization, and mutation](docs/querystring.md).
+- [x] Port [system process metadata and deferred exit status](docs/system.md).
+- [x] Port [terminal escape helpers and dimension fallback](docs/terminal.md).
+- [x] Port [text and binary codecs](docs/encoding.md) for Base64, hex, ASCII, UTF-16LE, and URI percent encoding.
+- [x] Support [Unicode UTF-16LE](docs/encoding.md), including surrogate pairs and strict malformed-input checks.
+- [x] Port the [Jayess-native test runner](docs/native-test-runner.md) for synchronous and task-returning callbacks.
+- [x] Port [CSV parsing and serialization](docs/csv.md) with quoted fields and multiline records.
+- [x] Port [sectioned INI parsing and serialization](docs/ini.md) with typed root and section lookup.
+- [x] Port [dotenv parsing and serialization](docs/dotenv.md) for string-valued objects.
+- [x] Port [URL-encoded form helpers](docs/form.md) over the query-string implementation.
+- [x] Port [byte buffer helpers](docs/buffer.md) with shared backing and checked reads and writes.
+- [x] Port [MIME lookup and media type helpers](docs/mime.md).
+- [x] Port [rectangle geometry and grid subdivision](docs/layout.md).
+- [x] Port [color construction, parsing, and blending](docs/color.md).
+- [x] Port [URL parts, path joining, and raw query helpers](docs/url.md).
+- [x] Port [compact JSON serialization and structured logging](docs/json-log.md).
+- [x] Port [pretty JSON serialization](docs/json-pretty.md) through the compact serializer.
+- [x] Port [JSON validation and source diagnostics](docs/json-validation.md).
+- [x] Port [JSON parsing with typed accessors](docs/json-parse.md) and serialization of parsed values.
+- [x] Port [HTML escaping and fragment construction](docs/html.md).
+- [x] Port and verify the [HTML subset sanitizer](docs/html-sanitize.md).
+- [x] Port [UUID v4 generation and shape checking](docs/uuid.md).
+- [x] Port [UTC date values, ISO formatting, and timestamp arithmetic](docs/date.md).
+- [x] Port [Cookie header parsing and Set-Cookie serialization](docs/cookie.md).
+- [x] Add [cookie request and response helpers](docs/cookie.md#using-cookies-in-http-handlers).
+- [x] Port [iterator consumption, concatenation, and numeric ranges](docs/iter.md).
+- [x] Port [callback-based iterator helpers](docs/iter.md) `map`, `filter`, `forEach`, `reduce`, `some`, `every`, and `find`.
+- [x] Port [regex helpers and regex-backed string replacement](docs/regex.md).
+- [x] Add [callback timeouts and intervals](docs/timer-callbacks.md) with cancellation, completion tasks, and explicit same-thread dispatch.
+- [x] Pass [typed timer callback arguments](docs/timer-callbacks.md) with fixed-array snapshots for timeouts and intervals.
+- [x] Port [`jayess:assert`](docs/assertions.md) with truthiness, exact equality, and catchable failures.
+- [x] Port [lexical path helpers](docs/path.md) with target-native component and separator rules.
+- [x] Port [`jayess:path` parsing and formatting](docs/path.md) with typed path records.
+- [x] Port [`jayess:path` resolution and relative path generation](docs/path.md).
+- [x] Verify file I/O, TCP networking, subprocesses, and async helpers together in an [end-to-end native app](docs/native-app.md).
+- [x] Add [binary file append](docs/filesystem-append-bytes.md) across synchronous, deferred, and background filesystem APIs.
+- [x] Add [filesystem link metadata and target reads](docs/filesystem-links.md) across synchronous, deferred, and background APIs.
+- [x] Resolve [canonical filesystem paths](docs/filesystem-real-path.md) across synchronous, deferred, and background APIs.
+- [x] Port [temporary file and directory creation](docs/filesystem-temp.md) through synchronous, deferred, and background filesystem APIs.
+- [x] Port [JSON file reads and writes](docs/filesystem-json.md) through synchronous, deferred, and background filesystem APIs.
+- [x] Port [plain HTTP client requests and response body helpers](docs/http-client.md).
+- [x] Port [HTTP client request timeouts and cancellation](docs/http-client-controls.md).
+- [x] Port [plain HTTP server dispatch and buffered responses](docs/http-server.md).
+- [x] Port [HTTP server request metadata, queries, and body helpers](docs/http-request-fields.md).
+- [x] Port [buffered HTTP response helpers](docs/http-send.md) for text, bytes, and JSON.
+- [x] Port [HTTP file responses, redirects, and 404 shortcuts](docs/http-response-shortcuts.md).
+- [x] Enable [HTTPS client transport with certificate and hostname verification](docs/https-client.md).
+- [x] Enable [HTTPS server transport with PEM certificates and keys](docs/https-server.md).
+- [x] Port [ordered HTTP routing and path parameters](docs/http-routing.md).
+- [x] Port [sequential HTTP handler composition](docs/http-compose.md).
+- [x] Port [chunked HTTP responses from file streams](docs/http-streaming.md).
+- [x] Port [root-contained HTTP static-directory helpers](docs/http-static.md).
+- [x] Stream in-memory text and byte buffers through the HTTP response reader.
+- [x] Stream asynchronously produced subprocess output through [HTTP responses](docs/http-streaming.md).
+- [x] Pull HTTP body chunks from Jayess async producers and run queued timer callbacks during producer sleeps. See [async producers](docs/http-streaming.md#async-producers).
+- [ ] Integrate HTTP producers with the shared scheduler for concurrent async bodies.
+- [x] Port [TCP connections, explicit accepts, byte I/O, and endpoint inspection](docs/tcp.md).
+- [x] Add [cancellable TCP reads and writes](docs/tcp-cancellation.md).
+- [x] Add [TCP connection timeouts and cancellable connection waits](docs/tcp-connect-control.md).
+- [x] Register [TCP listener callbacks](docs/tcp-listener.md) and dispatch accepted sockets explicitly.
+- [x] Schedule [TCP listener callbacks](docs/tcp-listener.md) through the shared timer queue when enabled.
+- [x] Implement [synchronous subprocess execution](docs/subprocess.md) with argument passing and captured output.
+- [x] Feed text or binary subprocess stdin while collecting both output streams.
+- [x] Check subprocess completion with `ok` and propagate stderr with `requireSuccess`.
+- [x] Collect [successful subprocess stdout](docs/subprocess-stdout.md) as text, raw bytes, or JSON in synchronous and task APIs.
+- [x] Support direct-child [subprocess timeouts](docs/subprocess.md) and preserve captured output.
+- [x] Port [subprocess handles](docs/subprocess.md) with spawn, single-use join, and explicit termination.
+- [x] Port shared cancellation tokens and use them to stop subprocesses.
+- [x] Transfer shared cancellation tokens through native worker arguments and results, including cancellation of blocking subprocess calls.
+- [x] Port live subprocess stdout and stderr byte streams with synchronous chunk reads.
+- [x] Start subprocesses as typed async tasks with explicit synchronous result collection.
+- [x] Await subprocess tasks and named async functions inside async function declarations.
+- [x] Support [async function expressions and async arrows](docs/async-expressions.md) with lexical captures, deferred execution, and typed await results.
+- [x] Port [ready tasks, recovery, and cleanup](docs/async-composition.md) to `jayess:async`, including task detection and typed callback settlement.
+- [x] Add [async sleep and delay](docs/async-timing.md) to `jayess:async` using the existing timer queue, with runtime emission for reachable timed tasks.
+- [x] Add [task-based cancellation waits and cancellable sleep](docs/async-cancellation.md) using the timer queue and native worker wakeups.
+- [x] Port [async retry](docs/async-composition.md) for callbacks returning values or tasks, preserving the final exception when attempts are exhausted.
+- [x] Port [`all` and `allSettled`](docs/async-batch.md) for ordered collection of typed task results and rejection records.
+- [x] Add task-returning file and subprocess stream reads, file writes, and stream piping. See [stream tasks](docs/async-streams.md).
+- [x] Run explicitly spawned [Jayess async bodies](docs/async-spawn.md) concurrently on native workers.
+- [ ] Add a shared scheduler for concurrent Jayess async bodies and scheduled callbacks.
+- [x] Share the [timer deadline queue](docs/timer-callbacks.md) with awaited sleeps and the native window loop.
+- [x] Run [async timer callbacks](docs/timer-callbacks.md) to completion, keeping awaited results and propagating callback errors.
+- [x] Port [`jayess:process`](docs/process.md) arguments, working directory, environment inspection, and explicit exit.
+- [x] Port synchronous UTF-8 reads, writes, appends, and existence checks in [jayess:fs](docs/filesystem-text.md).
+- [x] Create directory trees, list sorted entries, rename paths, and remove files with synchronous [filesystem operations](docs/filesystem-directory.md).
+- [x] Port synchronous [filesystem metadata and single-file copying](docs/filesystem-metadata.md).
+- [x] Port deterministic recursive directory walking with `walkSync` and typed entry records.
+- [x] Port synchronous [binary file reads and writes](docs/filesystem-binary.md) with a distinct byte handle.
+- [x] Port [byte fill, slicing, concatenation, ordering, and prefix and suffix checks](docs/byte-operations.md).
+- [x] Port [byte array conversions and `isBytes`](docs/byte-operations.md).
+- [x] Port [`secureEquals`](docs/byte-operations.md) using a Cargo dependency for constant-time content comparisons.
+- [x] Port synchronous recursive filesystem copying and removal with explicit paths and entry counts.
+- [x] Port task-returning variants of the supported filesystem APIs with deferred execution and ordinary await diagnostics.
+- [x] Schedule [background filesystem tasks](docs/background-filesystem.md) independently of the consuming thread.
+- [x] Port synchronous file stream opening, binary chunk reads and writes, and explicit close.
+- [x] Pipe binary chunks synchronously from file and subprocess readers to file writers.
+- [x] Read [complete and bounded stream contents](docs/stream-collection.md) as bytes or UTF-8 text in synchronous and task APIs.
+- [x] Spawn and join native numeric workers with explicit thread handles and checked worker call graphs.
+- [x] Transfer scalar and fixed aggregate worker values by copy, including nullable and mixed results.
+- [x] Share typed FIFO channels across native workers with nonblocking receives and close semantics.
+- [x] Support blocking channel receives that wake on sends and when the channel closes.
+- [x] Support timed channel receives with a checked duration and a zero-timeout poll.
+- [x] Copy byte buffers and immutable sequences across worker and typed channel boundaries.
+- [x] Return worker panic diagnostics to the caller through checked joins.
+- [x] Report Jayess string exceptions from workers through checked joins.
+- [x] Rethrow Jayess string exceptions from workers through ordinary joins.
+- [ ] Propagate non-string thrown values from workers.
+- [x] Import direct Rust boolean, string, and unit signatures with explicit argument and return conversions.
+- [x] Convert Rust `Option<T>` scalar arguments and results to Jayess nullable values.
+- [x] Import Rust byte vectors and slices with explicit ownership, including optional byte buffers.
+- [x] Convert Rust `Result<T, String>` and string-slice errors into Jayess values and catchable exceptions.
+- [x] Convert Rust tuple returns to fixed Jayess arrays, including nested, nullable, and fallible tuples.
+- [x] Import Rust tuple parameters from fixed Jayess arrays, preserving borrows through the call.
+- [x] Convert optional Rust tuple parameters, preserving nested field presence and borrows.
+- [x] Export booleans and null through the shared-library ABI as `uint8_t` and `void`.
+- [x] Declare boolean shared-library parameters explicitly while preserving numeric defaults.
+- [x] Export nullable number and boolean results through C-compatible presence-tagged structs.
+- [x] Accept nullable number and boolean parameters through the same C-compatible structs.
+- [x] Export fixed scalar arrays as C-compatible structs with positional fields.
+- [x] Export nested fixed arrays and records using nested C-compatible structs.
+- [x] Accept declared fixed-array and record parameter shapes through C-compatible structs.
+- [x] Pass nullable fixed arrays and records across the shared-library ABI in both directions.
+- [x] Emit a C and C++ header from the same ABI layouts as the Rust shared-library wrappers.
+- [x] Import Rust number and boolean vectors and slices as immutable Jayess sequences.
+- [x] Accept matching fixed and resizable Jayess arrays directly as Rust number and boolean vector or slice arguments.
+- [x] Bridge Rust string vectors and slices with UTF-8 copies and call-scoped storage.
+- [x] Import Rust vectors and slices of borrowed strings, including optional inputs and static returns.
+- [x] Import fixed-size Rust scalar arrays as fixed Jayess arrays, including inside tuples and optional and fallible calls.
+- [x] Import shared references to fixed-size Rust scalar arrays, including nullable arguments and borrowed returns.
+- [x] Import nested fixed-size Rust arrays by value or through a shared reference to the outer array.
+- [x] Import [fixed Rust arrays with tuple and optional elements](docs/rust-fixed-array-elements.md) with bounded layout expansion.
+- [x] Normalize [Rust integer literals used for fixed lengths](docs/rust-fixed-array-elements.md) in arrays and concrete array iterators.
+- [x] Resolve [bounded literal arithmetic in fixed Rust array lengths](docs/rust-fixed-array-elements.md) during transpilation.
+- [x] Resolve [crate-root Rust length constants](docs/rust-fixed-array-elements.md) for fixed array signatures without invoking Cargo.
+- [x] Resolve [crate-root Rust type aliases](docs/rust-type-aliases.md) in supported argument and result shapes.
+- [x] Substitute [lifetime arguments in Rust type aliases](docs/rust-type-aliases.md) while preserving static borrows.
+- [x] Substitute [type arguments in Rust type aliases](docs/rust-type-aliases.md), including nested applications and mixed lifetime and type parameters.
+- [x] Substitute [usize const arguments in Rust type aliases](docs/rust-type-aliases.md), including fixed lengths from crate-root constants.
+- [x] Evaluate [braced usize const arguments](docs/rust-type-aliases.md) in Rust aliases and fixed-array lengths using bounded arithmetic.
+- [x] Resolve [generic crate-root Rust type aliases](docs/rust-type-aliases.md) from re-exported signatures while preserving the scope of supplied arguments.
+- [x] Resolve [Rust aliases and length constants across declared module paths](docs/rust-type-aliases.md) with `self::`, `super::`, and `crate::`.
+- [x] Resolve [named Rust type and length-constant imports](docs/rust-type-aliases.md), including grouped imports and rename chains.
+- [x] Resolve [renamed Rust modules in signatures](docs/rust-type-aliases.md) for type aliases and length constants.
+- [x] Resolve [default type and usize arguments on Rust aliases](docs/rust-alias-defaults.md) in their declaring scope.
+- [x] Resolve [Rust standard-library type and module imports](docs/rust-standard-imports.md) before checking the imported signature ABI.
+- [x] Resolve [qualified Rust prelude types](docs/rust-prelude-paths.md) inside supported aliases and nested signatures.
+- [x] Discover [Rust function re-exports at the crate root](docs/rust-function-reexports.md), including grouped renames and alias chains.
+- [x] Discover [Rust function re-exports from inline modules](docs/rust-function-reexports.md) with module-scoped signature resolution.
+- [x] Discover [Rust function re-exports from module files](docs/rust-function-reexports.md) in transpile-only and native builds.
+- [x] Discover explicit function exports in [nested Rust use trees](docs/rust-function-reexports.md).
+- [x] Follow [explicit Rust module paths](docs/rust-function-reexports.md) within the library source directory when discovering re-exports.
+- [x] Resolve [Rust re-export chains across modules](docs/rust-function-reexports.md) using each declaration's `self`, `crate`, and `super` scope.
+- [x] Resolve [Rust function re-exports through module aliases](docs/rust-function-reexports.md), including private intermediate imports.
+- [x] Discover [Rust public glob re-exports](docs/rust-function-reexports.md), preserving explicit-name precedence and filtering ambiguous functions.
+- [x] Bridge owned and borrowed fixed-size Rust byte arrays with runtime length checks.
+- [x] Bridge Rust vectors and slices of optional numbers, booleans, and strings with nullable Jayess elements.
+- [x] Import Rust `Box<T>` around supported sized values, including optional aggregates and borrowed contents.
+- [x] Import Rust boxed text, byte slices, and supported scalar slices.
+- [x] Import exact 8-, 16-, and 32-bit Rust integer scalars with range checks, including tuple and fixed-array fields.
+- [x] Import Rust 64-bit and pointer-sized integer scalars with checked safe-integer conversion in both directions.
+- [x] Import Rust `i128` and `u128` with signedness-preserving safe-integer checks.
+- [x] Import Rust integer vectors, borrowed slices, and boxed slices with checked conversion of each element.
+- [x] Import Rust `f32` scalars and sequence elements with Rust rounding on input and widening on return.
+- [x] Bridge Rust `char` values and sequence elements to Jayess strings with Unicode scalar validation.
+- [x] Import nested Rust results, standard I/O errors, boxed text, and boxed standard error trait objects.
+- [x] Import [borrowed and qualified Rust results](docs/rust-borrowed-results.md), copying success values and preserving catchable errors.
+- [x] Import [standard Rust parse, conversion, and formatting errors](docs/rust-borrowed-results.md) and recognize boxed error bounds in any order.
+- [x] Import [shared and borrowed Rust errors](docs/rust-shared-errors.md), including standard path and native string errors.
+- [x] Bridge shared Rust references to owned strings and supported vectors using call-scoped storage.
+- [x] Bridge shared Rust tuple references with recursive conversion of borrowed fields.
+- [x] Bridge shared Rust references to numeric, boolean, and character scalars with the ordinary scalar checks.
+- [x] Import mutable Rust byte slice and vector parameters with checked borrow conflicts and visible in-place updates.
+- [x] Import mutable fixed-size byte array parameters and copy returned mutable Rust byte references.
+- [ ] Extend Rust interop to additional aggregates and generic types, and support richer shared-library parameters and returns.
+- [x] Import [Rust `Poll<T>` states](docs/rust-poll.md) through owned and shared signatures, preserving ready nullable payloads and sequence entries.
+- [x] Bridge [Rust `ControlFlow` and `Bound` variants](docs/rust-payload-enums.md) with checked named fields, borrowed payloads, and owned sequence entries.
+- [x] Import [Rust unit arrays and collections](docs/rust-unit.md) as null entries with their usual shape and collection semantics.
+- [x] Bridge [nested Rust options and optional unit values](docs/rust-option-presence.md) with distinct presence states in arguments, returns, aggregates, and sequences.
+- [x] Bridge [shared Rust option references](docs/rust-borrowed-options.md), preserving nested presence, call-scoped inputs, and copied results.
+- [x] Bridge [Rust path types](docs/rust-path-interop.md) through UTF-8 Jayess strings, with call-scoped borrows and copied results.
+- [x] Bridge [Rust OS strings](docs/rust-os-string-interop.md) through the same checked native text conversions.
+- [x] Bridge [boxed, shared, and copy-on-write Rust OS strings](docs/rust-os-string-wrappers.md) through the native text ownership rules.
+- [x] Bridge [Rust C strings](docs/rust-c-string-interop.md) with checked NUL termination on input and UTF-8 validation on return.
+- [x] Bridge [Rust sequences of borrowed native text buffers](docs/rust-borrowed-text-buffers.md) using call-scoped backing storage.
+- [x] Bridge [Rust collections of borrowed native text buffers](docs/rust-borrowed-text-collections.md), including ordered sets and nullable collection rows.
+- [x] Bridge [borrowed native text buffers in Rust map entries](docs/rust-stored-text-map-entries.md), including shared maps and sequences of nullable rows.
+- [x] Bridge [borrowed Rust paths in sequences and collections](docs/rust-borrowed-path-sequences.md), including nullable elements and collection rows.
+- [x] Bridge [boxed, shared, and copy-on-write Rust paths](docs/rust-path-wrappers.md), including nullable sequence elements and ordered sets.
+- [x] Bridge [Rust path keys in maps](docs/rust-path-map-keys.md), including call-scoped borrows and sequences of maps.
+- [x] Bridge [borrowed Rust text and path values in maps](docs/rust-borrowed-map-values.md), including nullable entries and static results.
+- [x] Bridge [paths in fixed-size Rust arrays](docs/rust-fixed-path-arrays.md), including nullable borrowed elements and owned rows in sequences.
+- [x] Bridge [boxed, shared, and copy-on-write elements in fixed-size Rust arrays](docs/rust-fixed-array-wrappers.md) within the existing layout limits.
+- [x] Bridge [Rust `Cow` text and bytes](docs/rust-cow.md) through owned inputs and copied returns.
+- [x] Bridge [shared Rust `Cow` references](docs/rust-cow.md), including optional parameters and copied static returns.
+- [x] Import [Rust signatures with named lifetime parameters](docs/rust-signature-lifetimes.md) while preserving static requirements and borrow ownership.
+- [x] Import [Rust signatures with lifetime bounds](docs/rust-signature-lifetimes.md), including transitive static requirements and lifetime-only where clauses.
+- [x] Discover [Rust signatures with comments between tokens](docs/rust-signature-lifetimes.md), including nested comments and commented lifetime bounds.
+- [x] Bridge [Rust `Cow` sequence elements](docs/rust-cow.md), including boxed slices, borrowed returns, and nested or nullable rows.
+- [x] Bridge [Rust copy-on-write slices](docs/rust-cow.md) of supported owned scalars and aggregates using existing sequence conversions.
+- [x] Bridge [Rust nonzero integers](docs/rust-nonzero.md) with checked construction and safe-integer result conversions.
+- [x] Bridge [Rust wrapping and saturating integers](docs/rust-integer-wrappers.md) with shared checked conversions at the language boundary.
+- [x] Bridge [Rust reverse-order wrappers](docs/rust-reverse.md) around supported owned values, including optional and aggregate contents.
+- [x] Bridge [Rust `RefCell` values](docs/rust-refcell.md) with checked borrowed returns and call-scoped argument storage.
+- [x] Bridge [Rust mutexes and read-write locks](docs/rust-locks.md) with nonblocking shared reads and catchable lock errors.
+- [x] Import [returned Rust borrow and lock guards](docs/rust-borrow-guards.md) with copied contents and catchable lock results.
+- [x] Bridge [Rust once-initialized cells](docs/rust-once-cells.md) and distinguish empty cells from stored null values.
+- [x] Bridge [Rust copyable cells](docs/rust-cell.md) with owned and shared results.
+- [x] Bridge [Rust string-keyed maps](docs/rust-dictionaries.md) to typed Jayess mutable dictionaries.
+- [x] Bridge [borrowed Rust string map keys](docs/rust-borrowed-map-keys.md) with call-scoped input borrows and copied results.
+- [x] Bridge [Rust sequences of maps with borrowed string keys](docs/rust-borrowed-map-sequences.md) with call-scoped row storage and nullable rows.
+- [x] Bridge [Rust maps with boxed and shared string keys](docs/rust-dictionaries.md) through the existing text conversions.
+- [x] Bridge Rust copy-on-write values as [map keys](docs/rust-dictionaries.md) and [ordered collection elements](docs/rust-sets.md).
+- [x] Adapt [fixed Jayess records](docs/rust-dictionaries.md) directly to Rust string-keyed map parameters, including nested and optional inputs.
+- [x] Bridge [Rust ordered and hash sets](docs/rust-sets.md) with deduplicated inputs and deterministic sequence returns.
+- [x] Accept [Rust maps and sets with an explicit default hash builder](docs/rust-default-hashers.md).
+- [x] Bridge [Rust deques and linked lists](docs/rust-collections.md) while preserving sequence order and duplicates.
+- [x] Bridge [Rust binary heaps](docs/rust-collections.md) with copied priority-ordered sequences.
+- [x] Support [nested ordered elements in Rust heaps and sets](docs/rust-collections.md), including vectors, boxes, and reverse-order wrappers.
+- [x] Support [shared-pointer elements in Rust sets and heaps](docs/rust-sets.md) with content-based comparison and copied results.
+- [x] Bridge [borrowed text elements in Rust collections](docs/rust-borrowed-collections.md) with call-scoped input borrows and copied results.
+- [x] Bridge [Rust sequences of collections with borrowed text](docs/rust-borrowed-collection-rows.md), including boxed slices and nullable rows.
+- [x] Support [Rust vectors and slices of fixed aggregates](docs/rust-aggregate-sequences.md), including optional rows and copied borrowed returns.
+- [x] Support [fixed byte arrays inside Rust sequences](docs/rust-aggregate-sequences.md), including nullable byte buffers and checked lengths.
+- [x] Convert [nested Rust sequences](docs/rust-nested-sequences.md) with ragged and nullable rows and copied borrowed returns.
+- [x] Convert [Rust Rc and Arc values](docs/rust-shared-pointers.md) with supported owned contents, including UTF-8 strings and byte slices.
+- [x] Convert [Rust sequences of boxed and shared values](docs/rust-shared-pointers.md), including nullable elements and copied buffers.
+- [x] Bridge [borrowed Rust shared pointers](docs/rust-shared-pointers.md) with call-scoped arguments and copied returns.
+- [x] Bridge [pinned Rust pointers](docs/rust-pin.md) using call-scoped inputs and shared reads of returned pointees.
+- [x] Bridge [borrowed Rust boxes](docs/rust-borrowed-boxes.md), including optional contents and slices.
+- [x] Export [UTF-8 strings and byte buffers through the shared-library ABI](docs/native-export-buffers.md), including nullable values and fixed aggregate fields.
+- [x] Export [numeric and boolean sequences through the shared-library ABI](docs/native-export-sequences.md), including nullable descriptors, aggregate fields, and typed release functions.
+- [x] Export [string and byte sequences through the shared-library ABI](docs/native-export-buffer-sequences.md) with copied entries and recursive release.
+- [x] Export [sequences with nullable entries through the shared-library ABI](docs/native-export-nullable-items.md), including nullable sequences and recursive buffer release.
+- [x] Export [null and empty shapes through the shared-library ABI](docs/native-export-unit.md) with portable placeholders and preserved presence and sequence length.
+- [x] Export [nested sequences through the shared-library ABI](docs/native-export-nested-sequences.md), including nullable rows and recursive release.
+- [x] Export [sequences of fixed records and tuples](docs/native-export-aggregate-sequences.md) with nullable elements and recursive release.
+- [x] Pass [resizable Jayess arrays through the shared-library ABI](docs/native-export-vectors.md) using copied sequence descriptors.
+- [x] Pass [mutable string-keyed dictionaries through the shared-library ABI](docs/native-export-dictionaries.md) as owned and borrowed entry sequences.
+- [x] Pass [tagged unions through the shared-library ABI](docs/native-export-unions.md), including nullable alternatives and active-value release.
+- [x] Declare [named C constants for ABI union tags](docs/native-export-unions.md) and diagnose export name collisions.
+- [x] Generate [whole-result release functions](docs/native-export-release.md) for owned aggregate and status returns.
+- [x] Add [opt-in status returns for shared-library exports](docs/native-export-status.md), with owned error messages and failed-initialization handling.
+
+## Skia GUI and rendering
+
+- [x] Add a development runner that rebuilds on project source changes and restarts the native app after a successful build.
+
+- [x] Verify a Jayess-generated executable can render off-screen through `skia-safe` and write a PNG.
+- [x] Present the same Skia scene in a native Winit window through Softbuffer and verify first-frame presentation in smoke mode.
+- [x] Expose Skia raster surfaces, clear and fill operations, and PNG output through `jayess:image` and `jayess:canvas`. Verify deterministic off-screen output and dependency selection.
+- [x] Add [immediate-mode Skia canvas strokes](docs/canvas-drawing.md), pixel access, snapshot copying, and image compositing.
+- [x] Support [saved canvas state, transforms, and clip intersections](docs/canvas-state.md), scoped to immediate-mode drawing.
+- [x] Complete [nested canvas clipping](docs/canvas-state.md#clip-stack) with push, pop, and bounds inspection across drawing-state saves.
+- [x] Port [polyline, polygon, and triangle drawing](docs/canvas-paths.md) with native projections for arrays and sequences of point records.
+- [x] Port [quadratic and cubic Bézier curves and capsules](docs/canvas-curves.md) through the shared Skia drawing state.
+- [x] Expose desktop `jayess:window` lifecycle, physical size and DPI, a single-event input queue, and Skia frame presentation. Verify first-frame and close lifecycle through the packaged API.
+- [x] Render XML scene roots, groups, rectangles, and ellipses through Skia, with explicit redraw and presentation.
+- [x] Compile JSX-style scene markup with nested and self-closing elements and escaped scalar expressions.
+- [x] Compose typed scene children and reusable self-closing function components with props.
+- [x] Drain native window events into typed, repeatable `for...of` batches.
+- [x] Dispatch coalesced native event batches to contextually typed inline callbacks.
+- [x] Schedule deferred Skia presentation with latest-request coalescing.
+- [x] Add [persistent window listener registration and callback frame scheduling](docs/window-callbacks.md).
+- [x] Update Skia XML scene attributes by stable ID, with atomic batches and independent canvas state.
+- [x] Render Skia XML capsules, triangles, and polygons with fill and outline, including stroke coverage in dirty redraws.
+- [x] Accept quoted object-literal keys, including hyphenated scene attributes in batch updates.
+- [x] Render Skia XML lines, polylines, semiellipses, and pixels with stable-ID updates.
+- [x] Support XML coordinate and size aliases plus repeated box anchors with stable-ID redraws.
+- [x] Support rounded XML rectangles and independent outline opacity in Skia.
+- [x] Render offset, blurred, and spread shadows for closed Skia XML shapes with correct redraws.
+- [x] Add nested XML row and column flow with padding, gaps, explicit placement, and stable-ID reflow.
+- [x] Resolve percentage XML box dimensions and min/max constraints against parent or viewport sizes, including stable-ID reflow.
+- [x] Add XML cross-axis alignment and main-axis space distribution with stable-ID reflow.
+- [x] Add XML flex basis, growth, shrinkage, and stretch alignment with min/max constraints and nested reflow.
+- [x] Add standalone Skia XML text boxes with native fonts, alignment, clipping, and stable-ID updates.
+- [x] Add XML images through named Skia snapshots with stable-ID source changes.
+- [x] Decode file-backed XML images at runtime with per-scene caching and explicit-handle precedence.
+- [x] Add embedded labels on closed XML shapes and shared text wrapping for labels and text boxes.
+- [x] Play file-backed XML animations with an explicit clock, loop limits, and independent surface state.
+- [x] Support XML animation frame and time ranges with proportional duration overrides.
+- [x] Load reusable animated image handles and accept them alongside raster handles in scene image maps.
+- [x] Clip Skia XML scene updates to changed bounds and fall back to a full redraw after immediate-mode drawing.
+- [ ] Add optional GPU-backed Skia surfaces and verify software fallback for automatic backend selection.

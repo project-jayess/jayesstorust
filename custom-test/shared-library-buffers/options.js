@@ -1,0 +1,21 @@
+export const options = {
+  projectKind: "shared-library",
+  exportParameters: {
+    relay: ["string", "bytes"],
+    optional: ["string?"],
+    numbers: [{ $sequence: "number" }],
+    grow: [{ $vector: "number" }, "number"],
+    dictionary: [{ $nullable: { $dictionary: "bytes?" } }],
+    flags: [{ $nullable: { $sequence: "boolean" } }],
+    labels: [{ $sequence: "string" }],
+    nullableNumbers: [{ $sequence: "number?" }],
+    nullableFlags: [{ $sequence: "boolean?" }],
+    nullableLabels: [{ $sequence: "string?" }],
+    nullableChunks: [{ $nullable: { $sequence: "bytes?" } }],
+    nestedChunks: [{ $sequence: { $nullable: { $sequence: "bytes?" } } }],
+    denseRows: [{ $sequence: { $sequence: "number?" } }],
+    sparseRows: [{ $sequence: { $nullable: { $sequence: "number" } } }],
+    records: [{ $sequence: { $nullable: { score: "number", payload: ["string", { $sequence: "bytes" }] } } }],
+    chunks: [{ $nullable: { $sequence: "bytes" } }],
+  },
+};

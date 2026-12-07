@@ -1,0 +1,2 @@
+[dependencies]
+borrowed-rows = { package = "jayess-borrowed-rows", path = "native" }

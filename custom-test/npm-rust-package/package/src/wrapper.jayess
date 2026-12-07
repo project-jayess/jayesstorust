@@ -1,0 +1,5 @@
+import { multiply as nativeMultiply } from "rust:math";
+
+export function multiply(left, right) {
+  return nativeMultiply(left, right);
+}

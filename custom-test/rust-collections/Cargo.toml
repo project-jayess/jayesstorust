@@ -1,0 +1,2 @@
+[dependencies]
+collection-probe = { package = "jayess-rust-collection-probe", path = "native" }
