@@ -1,4 +1,5 @@
 import { splitGeneratorControlValue } from "./generator-value-steps.js";
+import { generatorStage } from "./generator-stage.js";
 
 function switchBody(target, cases, fallback) {
   if (!cases.length) return fallback;
@@ -24,10 +25,9 @@ export function generatorCaseSelection(discriminant, cases, offset) {
     }
 
     const remaining = switchBody(target, literals.reverse(), fallback);
-    const steps = splitGeneratorControlValue(label, [], (resumed) => ({
-      kind: "closure", parameters: [], offset: label.offset, delegate: true,
-      body: switchBody(target, [{ label: resumed, body }], remaining),
-    }));
+    const steps = splitGeneratorControlValue(label, [], (resumed) => generatorStage(
+      switchBody(target, [{ label: resumed, body }], remaining), label.offset, { delegate: true },
+    ));
     const value = { kind: "generator", steps, offset: label.offset };
     fallback = [{ kind: "return", value, offset: label.offset }];
     literals = [];

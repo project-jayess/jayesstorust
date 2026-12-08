@@ -9,6 +9,8 @@ import { generatorBoundary } from "./generator-boundary.js";
 import { parseGeneratorSuspension } from "./generator-suspension.js";
 import { parseGeneratorValue } from "./generator-value.js";
 import { splitGeneratorSuspensions } from "./generator-value-steps.js";
+import { appendGeneratorPattern, lowerGeneratorPattern } from "./generator-pattern.js";
+import { generatorStage } from "./generator-stage.js";
 import {
   generatorLabelControls, isGeneratorLoop, nestedGeneratorControls,
   parseGeneratorTransfer, readGeneratorLabels, startsGeneratorLabel,
@@ -21,11 +23,13 @@ function parseGeneratorChild(cursor, controls) {
 export function parseGeneratorBody(cursor, parameters, { nested = false, controls = {}, caseEnded, single = false } = {}) {
   const { offset } = cursor.current;
   if (!caseEnded && !single) cursor.expect("{");
-  const { scopes, open, suspend } = generatorScopes();
+  const scopes = generatorScopes();
+  const { open, suspend } = scopes;
   const startsDeclaration = () => ["var", "const"].includes(cursor.current.text);
   const startsStatement = () => (cursor.current.kind === "identifier" && !startsGeneratorLabel(cursor))
-    || ["var", "const", "[", "("].includes(cursor.current.text);
+    || ["var", "const", "[", "(", "new", "this"].includes(cursor.current.text);
   const names = new Set(parameters.flatMap(({ pattern }) => [...bindingTargets(pattern)].map(({ target }) => target.name)));
+  const patternBindings = [];
   const openScope = (prefix) => {
     let scope = open(prefix);
     while (!single && startsStatement()) {
@@ -34,11 +38,18 @@ export function parseGeneratorBody(cursor, parameters, { nested = false, control
         if (names.has(target.name)) cursor.failAt(target.offset, `Duplicate binding '${target.name}'`);
         names.add(target.name);
       }
-      const suspensions = splitGeneratorSuspensions(statement);
-      if (suspensions.length) {
-        suspend(scope, suspensions);
-        scope = open([statement]);
-      } else scope.prefix.push(statement);
+      const pattern = lowerGeneratorPattern(statement, cursor.failAt);
+      if (pattern) {
+        patternBindings.push(...pattern.pendingBindings);
+        scope = appendGeneratorPattern(scopes, pattern);
+      }
+      else {
+        const suspensions = splitGeneratorSuspensions(statement);
+        if (suspensions.length) {
+          suspend(scope, suspensions);
+          scope = open([statement]);
+        } else scope.prefix.push(statement);
+      }
     }
     return scope;
   };
@@ -58,7 +69,7 @@ export function parseGeneratorBody(cursor, parameters, { nested = false, control
     }
     if (token.text === "break" || token.text === "continue") {
       const transfer = parseGeneratorTransfer(cursor, token, controls);
-      scope.steps.push({ kind: "closure", parameters: [], offset: token.offset, completion: true, body: [...statements, transfer] });
+      scope.steps.push(generatorStage([...statements, transfer], token.offset, { completion: true }));
       statements = [];
       continue;
     }
@@ -70,6 +81,12 @@ export function parseGeneratorBody(cursor, parameters, { nested = false, control
     }
     if (startsStatement()) {
       const statement = parseSimpleStatement(cursor, ";", false, parseGeneratorValue);
+      const pattern = lowerGeneratorPattern(statement, cursor.failAt);
+      if (pattern) {
+        scope = appendGeneratorPattern(scopes, pattern, statements);
+        statements = [];
+        continue;
+      }
       const suspensions = splitGeneratorSuspensions(statement);
       if (suspensions.length) {
         scope = suspend(scope, suspensions, statements);
@@ -87,7 +104,7 @@ export function parseGeneratorBody(cursor, parameters, { nested = false, control
     if (token.text === "{") {
       const body = parseGeneratorChild(cursor, controls);
       const block = { kind: "block", body, offset: token.offset };
-      scope.steps.push({ kind: "closure", parameters: [], offset: token.offset, delegate: true, body: [...statements, block] });
+      scope.steps.push(generatorStage([...statements, block], token.offset, { delegate: true }));
       statements = [];
       continue;
     }
@@ -113,7 +130,9 @@ export function parseGeneratorBody(cursor, parameters, { nested = false, control
     scope.steps.push(...parseGeneratorSuspension(cursor, token, statements));
     statements = [];
   }
-  if (statements.length) scope.steps.push({ kind: "closure", parameters: [], offset, completion: true, body: statements });
-  return generatorBody(scopes, offset, nested);
+  if (statements.length) scope.steps.push(generatorStage(statements, offset, { completion: true }));
+  // Split bindings still shadow outer names from the start of this source block.
+  scopes.scopes[0].pendingBindings = patternBindings;
+  return generatorBody(scopes.scopes, offset, nested);
 }
 

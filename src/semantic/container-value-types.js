@@ -1,24 +1,40 @@
-import { isAggregateType, isScalarStorage, valueAlternatives } from "./value-types.js";
+import { isAggregateType, isScalarStorage, storageDepth, valueAlternatives } from "./value-types.js";
+import { storedFields } from "../ast/aggregate-fields.js";
 import { closedDataValues } from "./container-data-values.js";
 
-export function isAcyclicCapture(type) {
-  return valueAlternatives(type).every((member) => {
-    if (member?.storageSafe === true) return true;
-    if (member?.kind === "sequence") return isAcyclicCapture(member.element);
-    // Fixed slots whose types contain callables cannot be reassigned.
-    if (isAggregateType(member)) return member.fields.every(([, field]) => isAcyclicCapture(field));
-    return isCallbackFree(member);
-  });
+// Task slots have no rank. A new task could otherwise be written back into a
+// captured record and retain that record through its own body.
+export function captureStorageDepth(types) {
+  const rank = maximumRank(types);
+  return rank === undefined ? undefined : Math.max(0, rank - 1);
 }
 
-// A captured container whose slot types exclude callbacks cannot later acquire
-// an edge to the closure, even through an alias or a nested container.
-function isCallbackFree(type) {
-  return valueAlternatives(type).every((member) => {
-    if (isStorageLeaf(member)) return true;
-    if (member?.kind === "vector" || member?.kind === "dictionary") return isCallbackFree(member.element);
-    return isAggregateType(member) && member.fields.every(([, field]) => isCallbackFree(field));
-  });
+function maximumRank(types) {
+  let maximum = 0;
+  for (const type of types) {
+    for (const member of valueAlternatives(type)) {
+      const rank = captureRank(member);
+      if (rank === undefined) return undefined;
+      maximum = Math.max(maximum, rank);
+    }
+  }
+  return maximum;
+}
+
+function captureRank(type) {
+  if (isStorageLeaf(type)) return 0;
+  if (type?.kind === "function") {
+    const depth = storageDepth(type);
+    return depth === undefined ? undefined : depth + 1;
+  }
+  if (type?.kind === "iterator" && type.storageSafe) return 0;
+  if (isAggregateType(type)) return maximumRank(storedFields(type).map(([, field]) => field));
+  if (type?.kind === "sequence") return maximumRank([type.element]);
+  if (type?.kind === "vector" || type?.kind === "dictionary") {
+    const rank = maximumRank([type.element]);
+    // A mutable callback slot accepts values below the rank of the container itself.
+    return rank ? rank + 1 : rank;
+  }
 }
 
 // Typed storage edges descend through the type tree. Callable captures and
@@ -26,11 +42,11 @@ function isCallbackFree(type) {
 export function isAcyclicContainerValue(type) {
   return valueAlternatives(type).every((member) => {
     if (isStorageLeaf(member)) return true;
-    if (member?.kind === "function") return member.storageSafe === true;
+    if (member?.kind === "function") return storageDepth(member) !== undefined;
     if (member?.kind === "vector" || member?.kind === "dictionary") {
       return isAcyclicContainerValue(member.element);
     }
-    return isAggregateType(member) && member.fields.every(([, field]) => isAcyclicContainerValue(field));
+    return isAggregateType(member) && storedFields(member).every(([, field]) => isAcyclicContainerValue(field));
   });
 }
 

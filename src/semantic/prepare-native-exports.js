@@ -55,12 +55,25 @@ export function prepareNativeExports(module, signatures = {}) {
   }
   module.nativeExports = new Map();
   for (const [name, fn] of module.exportsByName) {
-    if (!hasNumericSignature(fn)) module.fail(location, `Export '${name}' requires plain identifier parameters for the native ABI`);
-    const parameters = Object.hasOwn(signatures, name) ? signatures[name] : fn.parameters.map(() => "number");
-    const shapes = Array.isArray(parameters) ? [...parameters].map((type) => parameterShape(type)) : [];
-    if (!Array.isArray(parameters) || shapes.length !== fn.parameters.length || shapes.some((type) => !type)) {
-      module.fail(location, `Export '${name}' requires ${fn.parameters.length} parameter types using supported scalars or fixed aggregate shapes`);
+    if (!fn.specialize) module.fail(location, `Export '${name}' must be a Jayess function for the native ABI`);
+    if (fn.classRole) module.fail(location, `Class export '${name}' is only supported in Jayess modules`);
+    const explicit = Object.hasOwn(signatures, name);
+    if (!explicit && !hasNumericSignature(fn)) {
+      module.fail(location, `Export '${name}' requires an explicit exportParameters signature for patterns, defaults, or rest parameters`);
     }
+    const parameters = explicit ? signatures[name] : fn.parameters.map(() => "number");
+    const shapes = argumentShapes(fn.parameters, parameters, (message) => module.fail(location, `Export '${name}' ${message}`));
     module.nativeExports.set(name, fn.specialize(shapes));
   }
+}
+
+function argumentShapes(parameters, descriptors, fail) {
+  const minimum = parameters.findLastIndex(({ fallback, rest }) => !rest && fallback === null) + 1;
+  const maximum = parameters.at(-1)?.rest ? Infinity : parameters.length;
+  const shapes = Array.isArray(descriptors) ? [...descriptors].map((type) => parameterShape(type)) : null;
+  if (!shapes || shapes.length < minimum || shapes.length > maximum || shapes.includes(undefined)) {
+    const arity = minimum === maximum ? minimum : maximum === Infinity ? `at least ${minimum}` : `${minimum} to ${maximum}`;
+    fail(`requires ${arity} parameter types using supported scalars or fixed aggregate shapes`);
+  }
+  return shapes;
 }

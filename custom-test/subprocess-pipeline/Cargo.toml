@@ -1,0 +1,2 @@
+[dependencies]
+pipeline-probe = { package = "jayess-pipeline-probe", path = "native" }

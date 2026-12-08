@@ -26,8 +26,8 @@ function main() {
 
 The first pull yields `"label"`. The next resumes the interpolation with
 `null`, uses the fallback, and completes with `<text>A &amp; B</text>`.
-The usual markup escaping and type rules apply. Each evaluated
-expression path supports one suspending yield.
+The usual markup escaping and type rules apply. A markup expression can
+[suspend multiple times](generator-expression-stages.md).
 
 Run `node custom-test/generator-scene-markup/run.js` to compare
 transpile-only and native output. The probe prints the generated XML and

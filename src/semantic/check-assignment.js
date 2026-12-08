@@ -27,8 +27,13 @@ export function checkAssignmentTarget(target, context) {
   }
 
   checkExpression(target, { ...context, memberRefinement: undefined });
-  if (target.staticBinding) fail(target, "Cannot assign a namespace import");
+  if (target.staticBinding) {
+    if (!target.staticBinding.classStaticField) fail(target, "Cannot assign a namespace import");
+    return { type: target.staticBinding.type, subject: "Assignments to this static field" };
+  }
+  if (target.memberAlternatives) fail(target, "Assigning a field requires a single fixed aggregate layout");
   const { member } = target;
+  if (member.restIndex) return { type: member.restIndex.element, subject: "Assignments to this rest array" };
   if (member.index < 0) fail(target, member.subscript.kind === "string"
     ? "Assigning a new object field is unsupported" : "Assigning beyond the fixed array length is unsupported");
   if (member.dynamicFields?.length === 0) fail(target, "There is no existing slot to assign in this aggregate");

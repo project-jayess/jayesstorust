@@ -1,5 +1,6 @@
 import { parseGeneratorValue } from "./generator-value.js";
 import { splitGeneratorControlValue } from "./generator-value-steps.js";
+import { generatorStage } from "./generator-stage.js";
 
 export function parseGeneratorBranch(cursor, offset, prefix, parseChild) {
   cursor.expect("(");
@@ -13,10 +14,14 @@ export function parseGeneratorBranch(cursor, offset, prefix, parseChild) {
       ? generatorReturn(parseGeneratorBranch(cursor, token.offset, [], parseChild), token.offset)
       : parseChild();
   }
-  return splitGeneratorControlValue(condition, prefix, (resumed, statements) => ({
-    kind: "closure", parameters: [], offset, delegate: true,
-    body: [...statements, { kind: "if", condition: resumed, consequent, alternate, offset }],
-  }));
+  return generatorBranchSteps(condition, consequent, alternate, offset, prefix);
+}
+
+export function generatorBranchSteps(condition, consequent, alternate, offset, prefix, terminal = false) {
+  return splitGeneratorControlValue(condition, prefix, (resumed, statements) => generatorStage(
+    [...statements, { kind: "if", condition: resumed, consequent, alternate, offset }], offset,
+    { delegate: true, terminal },
+  ));
 }
 
 function generatorReturn(steps, offset) {

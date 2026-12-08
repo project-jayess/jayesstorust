@@ -8,7 +8,7 @@ import { cargoAvailable, fixture } from "./helpers/fixture.js";
 
 test("generator throws use ordinary throw diagnostics", () => {
   assert.throws(() => transpile('function* items() { throw\n"late"; }'), /same line as 'throw'/u);
-  assert.throws(() => transpile("function* items() { throw 42; }"), /Throw expressions require string/u);
+  assert.throws(() => transpile("function* items() { throw 42; }"), /require an enclosing catch in the same function/u);
 });
 
 test("direct throws exhaust suspended generators and their delegators", { skip: !cargoAvailable }, async (t) => {

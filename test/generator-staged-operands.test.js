@@ -11,8 +11,10 @@ test("saved operands respect pending declarations and terminal returns", () => {
     function* values() { const item = item + ((yield 1) ?? 0); }
     function main() { values(); return 0; }
   `), /Cannot use 'item' before its declaration/u);
-  assert.throws(() => transpile("function* values() { return (yield 1) + (yield 2); }"),
-    /A generator expression currently supports one yield/u);
+  assert.throws(() => transpile(`
+    function* values() { const item = ((yield 1) ?? item) + ((yield 2) ?? 0); }
+    function main() { values(); return 0; }
+  `), /Cannot use 'item' before its declaration/u);
   assert.doesNotThrow(() => transpile(`
     function* values() { return 19 + ((yield 1) ?? 23); missing(); }
     function main() { values(); return 0; }

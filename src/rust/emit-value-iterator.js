@@ -14,6 +14,8 @@ export function emitValueIterator(source, iteration, element) {
     }
     case "dictionaryKeys":
       return `{ let keys: Vec<_> = ${source}.borrow().keys().cloned().collect(); keys.into_iter() }`;
+    case "vectorKeys":
+      return `{ let length = ${source}.borrow().len(); (0..length).map(|index| std::rc::Rc::<str>::from(index.to_string())) }`;
     case "mixed": {
       const boxed = `Box<dyn Iterator<Item = ${rustType(element)}>>`;
       return matchUnion(source, iteration.type, "source", (value, type) => {

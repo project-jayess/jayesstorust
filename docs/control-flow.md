@@ -2,6 +2,21 @@
 
 The compiler uses Jayess truthiness in `if`, `while`, `do...while`, and classic `for` tests. Loop bodies use braces.
 
+## Conditional expressions
+
+A null comparison can narrow a local binding inside the selected arm
+of `condition ? yes : no`, including when the expression is returned.
+
+```js
+function score(item) {
+  return item === null ? 0 : item.score;
+}
+```
+
+For a compound condition, the binding narrows only if every path to that
+arm establishes the same fact. [Recursive return inference](recursive-guard-evidence.md)
+also uses guards to recover field types during replay.
+
 ## Loops
 
 A classic `for` initializer can assign an existing binding or declare a new `var` or `const`, including a destructuring declaration. Bindings declared in the header are visible in the test, update, and body and go out of scope after the loop. An omitted test is always true. The update can be an assignment or a call. Standalone `index++` and `index--` update a numeric binding, including in the `for` update.

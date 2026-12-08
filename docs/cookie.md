@@ -12,4 +12,6 @@ Run `node custom-test/cookie/run.js` to verify both compiler modes and build the
 
 `get(request, name)` reads the Cookie header from a [server request](http-server.md) and returns the last matching value or `null`. `set(response, name, value, options)` serializes a cookie and sets the response's Set-Cookie header. It follows `setHeader` semantics, so a later call replaces that header.
 
+Use the [signed-cookie helpers](http-signed-cookies.md) in `jayess:http` to authenticate cookie values.
+
 Run `node custom-test/http-server/run.js` to verify the helpers over a loopback connection. It saves the executable in `custom-test/http-server/dist/`.

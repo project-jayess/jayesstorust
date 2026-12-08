@@ -17,8 +17,7 @@ test("catches and rethrows messages and handles worker exceptions with both join
   assert.equal(run.stderr, "");
 });
 
-test("diagnoses non-string and newline-separated throws", () => {
-  assert.throws(() => transpile("function main() { throw 42; return 0; }"), /Throw expressions require string/u);
+test("diagnoses newline-separated throws", () => {
   assert.throws(() => transpile('function main() { throw\n"bad"; return 0; }'), /same line as 'throw'/u);
 });
 

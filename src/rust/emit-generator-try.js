@@ -1,5 +1,5 @@
 import { emitIteratorHandle } from "./emit-iterator-handle.js";
-import { exceptionMessage } from "./exception-payload.js";
+import { emitCaughtValue } from "./emit-local-exception.js";
 import { convertValue } from "./emit-union.js";
 import { rustType } from "./value-types.js";
 
@@ -22,10 +22,7 @@ export function emitGeneratorTry(expression, emitExpression) {
         match result {
           Ok(item) => return item,
           Err(payload) => {
-            let reason = match ${exceptionMessage("payload")} {
-              Some(message) => std::rc::Rc::<str>::from(message),
-              None => std::panic::resume_unwind(payload),
-            };
+            let reason = ${emitCaughtValue(expression.localCatch)};
             body = None;
             handler = Some(handle(reason));
           },

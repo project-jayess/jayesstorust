@@ -1,5 +1,5 @@
-import { isNullableType, isScalarStorage, joinTypes, sameType } from "./value-types.js";
-import { checkMember } from "./check-member.js";
+import { isNullableType, isScalarStorage, joinTypes, sameCallableTaskLayout, sameIteratorElement, sameTaskSignature, sameType } from "./value-types.js";
+import { checkMemberRead } from "./member-read-layout.js";
 import { checkOptional } from "./check-optional.js";
 import { probeProjection } from "./probe-projection.js";
 import { arithmeticOperators, orderingOperators } from "./numeric-operators.js";
@@ -16,8 +16,10 @@ export function inferExpressionShape(node, context) {
 
 function inferShape(node, context) {
   const infer = (child) => inferExpressionShape(child, context);
+  const guarded = (child, condition, truth) => inferExpressionShape(child, context.guardedScope?.(condition, truth) ?? context);
   if (isScalarStorage(node.kind)) return node.kind;
-  if (node.kind === "caughtMessage" || node.kind === "template") return "string";
+  if (node.kind === "caughtMessage") return node.type ?? "string";
+  if (node.kind === "template") return "string";
   if (node.kind === "argument" || node.kind === "spreadSlot") return node.type;
   if (node.kind === "asyncTask") {
     const result = context.asyncResult?.(node.closure);
@@ -42,7 +44,7 @@ function inferShape(node, context) {
       if (node.kind !== "member") {
         return checkOptional({ ...node, member }, (child) => infer(child) ?? unknown(), unknown);
       }
-      return inferNamespaceMember(node, context) ?? checkMember(infer(node.object), member, unknown, infer);
+      return inferNamespaceMember(node, context) ?? checkMemberRead({ ...node, member }, infer(node.object), infer, unknown);
     });
   }
   if (aggregates.has(node.kind)) {
@@ -54,8 +56,11 @@ function inferShape(node, context) {
     if (arithmeticOperators.has(node.operator)) return "number";
     const left = infer(node.left);
     if (node.operator === "&&" || node.operator === "||") {
-      const right = infer(node.right);
+      const right = guarded(node.right, node.left, node.operator === "&&");
       if (sameType(left, right)) return left;
+      if (sameIteratorElement(left, right) || sameTaskSignature(left, right) || sameCallableTaskLayout(left, right)) {
+        return joinTypes([left, right]);
+      }
       // Logical operands must have the same type when the body is checked.
       if (context.recursiveEvidence && (left === undefined || right === undefined)) return left ?? right;
       return undefined;
@@ -71,8 +76,8 @@ function inferShape(node, context) {
     }
   }
   if (node.kind === "conditional") {
-    const yes = infer(node.consequent);
-    const no = infer(node.alternate);
+    const yes = guarded(node.consequent, node.condition, true);
+    const no = guarded(node.alternate, node.condition, false);
     if (yes !== undefined && no !== undefined) {
       const merged = context.recursiveEvidence ? mergeConditionalAggregateEvidence(yes, no) : undefined;
       return merged ?? joinTypes([yes, no]);

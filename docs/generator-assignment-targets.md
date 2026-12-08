@@ -34,7 +34,8 @@ The same order applies to a member assignment in the initializer or
 update of a counted `for`. When the body completes or takes a `continue`,
 pending cleanup runs before the update starts. A destructuring
 assignment can also suspend in its right-hand value. Destructuring
-starts after that value resumes.
+starts after that value resumes, and [the pattern itself can
+suspend](generator-patterns.md) during projection or assignment.
 
 Run `node custom-test/generator-assignment-targets/run.js` or
 `node custom-test/generator-assignment-headers/run.js`. Each compares the

@@ -7,7 +7,7 @@ This inventory carries forward the library surfaces from the original project. [
 | [`jayess:array`](resizable-arrays.md) | Resizable arrays, indexed reads, [searches](array-search.md), [copies](array-copies.md), [callback traversal](array-callbacks.md), [joining and sorting](array-ordering.md), and [type guards](mutable-bindings.md#branch-narrowing) |
 | [`jayess:archive`](archive.md) | Tar creation and extraction in memory, archive file I/O, and directory trees |
 | [`jayess:assert`](assertions.md) | Truthiness, strict equality, and exception assertions |
-| [`jayess:async`](async-await.md) | Task waiting, [ready tasks and recovery](async-composition.md), [ordered task batches](async-batch.md), [sleep and delay](async-timing.md), [native async workers](async-spawn.md), and [cancellation waits](async-cancellation.md) |
+| [`jayess:async`](async-await.md) | Task waiting, [ready tasks and recovery](async-composition.md), [ordered task batches](async-batch.md), [sleep and delay](async-timing.md), [native async workers](async-spawn.md), [task races](async-race.md), [first success](async-any.md), [deadlines and cancellation](async-worker-controls.md), and [cancellation waits](async-cancellation.md) |
 | [`jayess:buffer`](buffer.md) | Zero-filled buffers, shared byte handles, checked reads and writes, and concatenation |
 | [`jayess:bytes`](filesystem-binary.md) | Byte handles, UTF-8 conversion, indexed mutation, and [range and comparison helpers](byte-operations.md) |
 | [`jayess:channel`](channels.md) | Typed nonblocking channels shared across native threads |
@@ -34,7 +34,7 @@ This inventory carries forward the library surfaces from the original project. [
 | [`jayess:gpu`](../roadmap/gpu.md) | Planned. Optional accelerated rendering handles and draw commands |
 | [`jayess:hash`](hash.md) | Hex digests for bytes, UTF-8 text, files, and readable streams |
 | [`jayess:html`](html.md) | HTML escaping, string construction, and [subset sanitization](html-sanitize.md) |
-| [`jayess:http`](http-client.md) | HTTP and [HTTPS client requests](https-client.md), response body helpers, and [explicit server dispatch](http-server.md) |
+| [`jayess:http`](http-client.md) | HTTP and [HTTPS client requests](https-client.md), response body helpers, [explicit server dispatch](http-server.md), and [signed cookies](http-signed-cookies.md) |
 | [`jayess:image`](skia-image-pixels.md) | Skia software pixels, transforms, compositing, static image decoding, PNG encoding, and animation loading |
 | [`jayess:ini`](ini.md) | Sectioned INI parsing, serialization, and typed lookup |
 | [`jayess:iter`](iter.md) | Iterator consumption, callbacks, concatenation, and numeric ranges |
@@ -54,7 +54,7 @@ This inventory carries forward the library surfaces from the original project. [
 | [`jayess:querystring`](querystring.md) | Query-string parsing, serialization, and mutation |
 | [`jayess:regex`](regex.md) | Pattern compilation, captures, splitting, and replacement |
 | [`jayess:sokol`](../roadmap/gpu.md#sokol-option) | Candidate window and GPU facade |
-| [`jayess:stream`](file-streams.md) | Synchronous and [task-returning](async-streams.md) file stream operations, subprocess output reads, piping, and [complete or bounded collection](stream-collection.md) |
+| [`jayess:stream`](file-streams.md) | Synchronous and [task-returning](async-streams.md) file stream operations, subprocess output reads, [UTF-8 writing and piping](stream-text.md), [chunk iterators](stream-chunks.md), [tee and batch piping](stream-pipe-batch.md), [complete or bounded collection](stream-collection.md), and [bounded text and line reads](stream-read-text.md) |
 | [`jayess:string`](string.md) | Plain-text search, slicing, splitting, replacement, padding, repetition, and ASCII case conversion |
 | [`jayess:subprocess`](subprocess.md) | Synchronous execution, child handles, timeouts, and [captured text, bytes, and JSON](subprocess-stdout.md) |
 | [`jayess:system`](system.md) | Process arguments, working directory, environment lookup, and deferred exit status |

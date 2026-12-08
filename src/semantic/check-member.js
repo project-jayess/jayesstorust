@@ -1,11 +1,27 @@
 import { isAggregateType, isRecordType, joinTypes, nullable, typeName } from "./value-types.js";
+import { checkPrivateReceiver } from "./private-receiver.js";
 
 export function checkMember(type, member, fail, checkIndex) {
+  if (member.kind === "privateName") {
+    if (!checkPrivateReceiver(type, member, fail)) return undefined;
+    const index = type.privateFields?.findIndex(([name]) => name === member.name) ?? -1;
+    if (index === -1) fail(member, `Unknown private field '${member.name}'`);
+    return staticField(type, member, type.fields.length + index, type.privateFields[index][1]);
+  }
   if (!member.subscript) {
     if (!isRecordType(type)) fail(member, "Property access requires an object binding");
     const index = type.fields.findIndex(([name]) => name === member.name);
     if (index === -1) fail(member, `Unknown object field '${member.name}'`);
     return staticField(type, member, index);
+  }
+  if (type?.restMinimum !== undefined) {
+    const key = member.subscript;
+    const literal = key.kind === "number";
+    if (!literal && checkIndex(key) !== "number") fail(key, "Array indices require number values");
+    const present = literal && Number.isSafeInteger(key.value) && key.value >= 0 && key.value < type.restMinimum;
+    member.restIndex = { element: type.element, present };
+    member.type = present ? type.element : nullable(type.element);
+    return member.type;
   }
   if (!isAggregateType(type)) fail(member, "Indexed access requires an array or object binding");
 
@@ -27,9 +43,9 @@ export function checkMember(type, member, fail, checkIndex) {
   return member.type;
 }
 
-function staticField(type, member, index) {
+function staticField(type, member, index, field = type.fields[index]?.[1] ?? "null") {
   member.index = index;
-  member.slotType = type.fields[index]?.[1] ?? "null";
+  member.slotType = field;
   member.sparse = type.sparse && index >= 0;
   member.type = member.sparse ? nullable(member.slotType) : member.slotType;
   return member.type;

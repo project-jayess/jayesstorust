@@ -2,24 +2,19 @@ import { isUnionType } from "../semantic/value-types.js";
 import { emitAsyncTask, emitAsyncWait, emitDeferredTask } from "./emit-async-task.js";
 import { emitAggregate, readField } from "./emit-object.js";
 import { convertValue, matchUnion } from "./emit-union.js";
-import { exceptionMessage } from "./exception-payload.js";
+import { taskRejection } from "../semantic/task-rejections.js";
+import { emitCaughtTypedThrow } from "./emit-typed-throw.js";
 
-function settle(wait, valueType) {
+function settle(wait, valueType, rejection, reasonType) {
   const fulfilled = emitAggregate(['std::rc::Rc::<str>::from("fulfilled")', "value", "None"]);
   const rejected = emitAggregate([
     'std::rc::Rc::<str>::from("rejected")',
     convertValue("()", "null", valueType),
-    "Some(std::rc::Rc::<str>::from(message))",
+    emitCaughtTypedThrow(rejection, reasonType),
   ]);
   return `match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| ${wait})) {
     Ok(value) => ${fulfilled},
-    Err(payload) => {
-      let message = match ${exceptionMessage("payload")} {
-        Some(message) => message,
-        None => std::panic::resume_unwind(payload),
-      };
-      ${rejected}
-    },
+    Err(payload) => ${rejected},
   }`;
 }
 
@@ -28,7 +23,7 @@ function collectItem(code, input, output, operation) {
   const valueType = settled ? output.fields[1][1] : output;
   const wait = (handle, task) => convertValue(emitAsyncWait(handle, operation), task.result, valueType);
   const value = isUnionType(input) ? matchUnion(code, input, "handle", wait) : wait(code, input);
-  return settled ? settle(value, valueType) : value;
+  return settled ? settle(value, valueType, taskRejection([input]), output.fields[2][1]) : value;
 }
 
 export function emitAsyncBatch(operation, source, input, output) {

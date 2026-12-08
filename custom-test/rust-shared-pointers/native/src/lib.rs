@@ -1,5 +1,8 @@
 use std::{rc::Rc, sync::Arc};
 
+mod views;
+pub use self::views::{pointer_labels, pointer_rows};
+
 pub fn duplicate(value: Rc<(String, i16)>) -> (Rc<(String, i16)>, Rc<(String, i16)>) {
     (Rc::clone(&value), value)
 }

@@ -17,9 +17,14 @@ function element(types, args, fail) {
 }
 
 function write(types, args, fail) {
-  const target = element(types, args, fail);
+  const target = resizableElement(types, args, fail);
   const index = types.length - 1;
   if (!canAssign(types[index], target)) requireType(types[index], target, args[index], "Resizable array writes", fail);
+}
+
+function resizableElement(types, args, fail) {
+  if (types[0]?.restMinimum !== undefined) fail(args[0], "Rest arrays do not support changing their length");
+  return element(types, args, fail);
 }
 
 export const arrayBuiltins = new Map([
@@ -33,6 +38,7 @@ export const arrayBuiltins = new Map([
     return "boolean";
   })],
   ["mutable", operation("mutable", 1, ([source], [arg], fail) => {
+    if (source.restMinimum !== undefined) return { kind: "vector", element: source.element };
     if (source?.kind !== "array" || source.fields.length === 0 || !source.fields.every(([, type]) => isAcyclicContainerValue(type))) {
       fail(arg, "array.mutable requires a nonempty array of values safe for acyclic storage");
     }
@@ -46,7 +52,7 @@ export const arrayBuiltins = new Map([
     write(types, args, fail);
     return "number";
   })],
-  ["pop", operation("pop", 1, (types, args, fail) => nullable(element(types, args, fail)))],
+  ["pop", operation("pop", 1, (types, args, fail) => nullable(resizableElement(types, args, fail)))],
   ["snapshot", operation("snapshot", 1, (types, args, fail) => sequenceType(element(types, args, fail)))],
   ["get", operation("get", 2, (types, args, fail) => {
     requireType(types[1], "number", args[1], "Array indices", fail);

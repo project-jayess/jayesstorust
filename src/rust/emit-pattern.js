@@ -4,6 +4,7 @@ import { emitCoalesce } from "./emit-nullable.js";
 import { emitAssignment } from "./emit-assignment.js";
 import { quotedString } from "./value-types.js";
 import { convertValue } from "./emit-union.js";
+import { copyRestTail, readRestIndex } from "./emit-rest-array.js";
 
 export function newCell(value) {
   return `std::rc::Rc::new(std::cell::RefCell::new(${value}))`;
@@ -15,6 +16,13 @@ export function emitPattern(pattern, source, { bindingName, emitExpression, assi
   const statements = [];
   let nextProjection = 0;
   let nextKey = 0;
+  function saveKey(expression, excluded) {
+    const key = `_jayess_pattern_key_${nextKey++}`;
+    statements.push(`let ${key} = ${emitExpression(expression, false)};`);
+    excluded.push(key);
+    return key;
+  }
+
   function visit(target, value) {
     if (assignment && (target.kind === "identifier" || target.kind === "member")) {
       const write = emitAssignment(target, "_jayess_projected", { bindingName, emitExpression });
@@ -39,13 +47,15 @@ export function emitPattern(pattern, source, { bindingName, emitExpression, assi
     const excluded = [];
     for (const projection of target.entries) {
       const { member, fallback, useFallback } = projection;
-      let field = readField(name, member);
-      if (member.restFields) field = emitAggregate(member.restFields.map((item) =>
-        member.restSparse ? restSlot(name, item, excluded) : readField(name, item)));
+      let field = member.restIndex ? readRestIndex(name, `${member.subscript.value}.0_f64`, member) : readField(name, member);
+      if (member.restTail) field = copyRestTail(name, member.restFrom);
+      if (member.restFields) {
+        for (const key of member.restExcludedKeys ?? []) saveKey(key, excluded);
+        field = emitAggregate(member.restFields.map((item) =>
+          member.restSparse ? restSlot(name, item, excluded) : readField(name, item)));
+      }
       if (member.dynamicFields) {
-        const key = `_jayess_pattern_key_${nextKey++}`;
-        statements.push(`let ${key} = ${emitExpression(member.subscript, false)};`);
-        excluded.push(key);
+        const key = saveKey(member.subscript, excluded);
         // The record may still be needed by subsequent projections in this pattern.
         field = readDynamicIndex(`${name}.clone()`, `${key}.clone()`, member);
       }

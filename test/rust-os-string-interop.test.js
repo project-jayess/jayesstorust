@@ -21,7 +21,7 @@ test("Rust OS string discovery preserves ownership restrictions", () => {
     pub fn unsized_value(input: OsStr) {}
     pub fn mutable(input: &mut Owned) {}
     pub fn static_input(input: &'static OsStr) {}
-  `)), ["owned", "borrowed", "boxed", "cow"]);
+  `)), ["owned", "borrowed", "boxed", "cow", "pinned"]);
 });
 
 for (const [name, description] of [

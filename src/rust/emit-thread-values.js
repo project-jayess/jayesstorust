@@ -1,4 +1,5 @@
 import { isAggregateType, isNullableType, isUnionType } from "../semantic/value-types.js";
+import { storedFields } from "../ast/aggregate-fields.js";
 import { emitAggregate, readField } from "./emit-object.js";
 import { inject, matchUnion } from "./emit-union.js";
 import { cancellationTokenType } from "./emit-cancellation.js";
@@ -13,7 +14,7 @@ export function threadValueType(type) {
   }
   if (isNullableType(type)) return `Option<${threadValueType(type.inner)}>`;
   if (isUnionType(type)) return type.members.map(threadValueType).reduceRight((tail, head) => `Result<${head}, ${tail}>`);
-  if (isAggregateType(type)) return `(${type.fields.map(([, field]) => `${threadValueType(field)},`).join(" ")})`;
+  if (isAggregateType(type)) return `(${storedFields(type).map(([, field]) => `${threadValueType(field)},`).join(" ")})`;
   if (type?.kind === "sequence") return `Vec<${threadValueType(type.element)}>`;
   return scalar[type];
 }
@@ -26,7 +27,7 @@ export function threadValue(code, type, outbound) {
       inject(type.members.indexOf(member), type.members.length, convert(value, member)));
   }
   if (isAggregateType(type)) {
-    const fields = type.fields.map(([, field], index) =>
+    const fields = storedFields(type).map(([, field], index) =>
       convert(outbound ? readField("value", { index, type: field }) : `value.${index}`, field));
     const result = outbound ? `(${fields.map((value) => `${value},`).join(" ")})` : emitAggregate(fields);
     return `{ let value = ${code}; ${result} }`;

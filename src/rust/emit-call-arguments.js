@@ -17,7 +17,12 @@ export function emitCallArguments(call, emit, invoke) {
     }
     const name = `_jayess_call_source_${source}`;
     bindings.push(`let ${name} = ${emit(argument.value, false)};`);
-    for (const [slot, [, type]] of argument.value.type.fields.entries()) {
+    const valueType = argument.value.type;
+    if (valueType.kind === "vector" || valueType.kind === "sequence") {
+      bind(valueType.kind === "vector" ? `${name}.borrow().clone()` : `(*${name}).clone()`);
+      continue;
+    }
+    for (const [slot, [, type]] of valueType.fields.entries()) {
       bind(readField(name, { index: slot, type }));
     }
   }

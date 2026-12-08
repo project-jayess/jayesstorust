@@ -1,7 +1,8 @@
 import { parseCatchBinding } from "./catch-binding.js";
+import { generatorStage } from "./generator-stage.js";
 
 export function parseGeneratorTry(cursor, offset, statements, block) {
-  const closure = (body, parameters = []) => ({ kind: "closure", offset, parameters, body });
+  const closure = (body, parameters = []) => generatorStage(body, offset, { parameters });
   const returning = (value) => ({ kind: "return", value, offset });
   let protectedBody = closure(block());
   let value;

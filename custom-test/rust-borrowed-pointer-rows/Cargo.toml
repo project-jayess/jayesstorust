@@ -1,0 +1,2 @@
+[dependencies]
+pointer-rows = { package = "jayess-borrowed-pointer-rows-probe", path = "native" }

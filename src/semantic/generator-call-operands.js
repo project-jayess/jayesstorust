@@ -8,6 +8,14 @@ export function checkGeneratorCallCapture(expression, context, check) {
   selection.dynamic = !symbolic;
   if (symbolic) return "null";
   const { member, ...object } = source;
+  if (callee && local && member) {
+    const receiver = check(object);
+    if (context.classMethod(receiver, member)) {
+      selection.receiverMember = member;
+      expression.value = object;
+      return receiver;
+    }
+  }
   expression.value = member ? { kind: "member", object, member: { ...member }, offset: source.offset } : object;
   const type = check(expression.value);
   if (callee && !isFunctionType(type)) {
@@ -18,7 +26,10 @@ export function checkGeneratorCallCapture(expression, context, check) {
 }
 
 export function restoreGeneratorCallOperands(call) {
-  if (call.savedCallee?.selection.dynamic) call.callee = call.savedCallee.saved;
+  if (call.savedCallee?.selection.dynamic) {
+    const { selection, saved } = call.savedCallee;
+    call.callee = selection.receiverMember ? { ...saved, member: selection.receiverMember } : saved;
+  }
   if (call.args.some(({ kind }) => kind === "generatorCallArgument")) {
     call.args = call.args.map((arg) => arg.kind === "generatorCallArgument"
       ? (arg.selection.dynamic ? arg.saved : arg.source) : arg);

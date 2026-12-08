@@ -27,7 +27,9 @@ function main() {
 The first return supplies the numeric type of `score`. The second
 supplies the string type of `label`. The compiler uses both types to
 check the recursive call and confirm the final return shape. An
-independently typed return path takes precedence when one is available.
+independently typed return path takes precedence for its own layout.
+See [nullable recursive evidence](recursive-nullable-evidence.md) for
+combining partial layouts alongside other return alternatives.
 
 Run `node custom-test/recursive-complementary-evidence/run.js` to compare
 the Rust from both compiler modes. The native probe exercises nested

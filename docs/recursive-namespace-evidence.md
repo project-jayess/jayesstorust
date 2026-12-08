@@ -39,6 +39,9 @@ Namespace value types can also supply evidence for callable defaults and
 local assignments. A local binding that shadows the namespace supplies
 its own member types.
 
+[Imported callable values](recursive-imported-callables.md) can supply
+their result signature while a recursive argument is unresolved.
+
 Run `node custom-test/recursive-namespace-evidence/run.js` to compare
 the Rust from both compiler modes. The executable in `dist/` checks
 live reads and lexical shadowing, prints `42`, and exits with status `42`.

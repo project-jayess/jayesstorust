@@ -20,6 +20,7 @@ export function iterationPlan(mode, type) {
     if (type?.kind === "dictionary") {
       return { iteration: { kind: "dictionaryKeys" }, element: "string" };
     }
+    if (type?.restMinimum !== undefined) return { iteration: { kind: "vectorKeys" }, element: "string" };
     if (!isAggregateType(type)) return undefined;
     return { iteration: { kind: "keys", keys: type.fields.map(([key]) => String(key)), sparse: type.sparse }, element: "string" };
   }

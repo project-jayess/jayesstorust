@@ -1,4 +1,8 @@
-import { canAssign, canForgetCallableStorage, isNullableType, isUnionType, sameType } from "../semantic/value-types.js";
+import { canAssign, canForgetStorageSafety, canWidenStorageDepth, canWidenTaskRejection, isNullableType, isUnionType, sameType } from "../semantic/value-types.js";
+
+const sameRepresentation = (actual, expected) =>
+  sameType(actual, expected) || canForgetStorageSafety(actual, expected) ||
+  canWidenStorageDepth(actual, expected) || canWidenTaskRejection(actual, expected);
 
 export function inject(index, count, code) {
   let result = index + 1 === count ? code : `Ok(${code})`;
@@ -13,7 +17,7 @@ export function matchUnion(code, type, binding, visit) {
 }
 
 export function convertValue(code, actual, expected) {
-  if (sameType(actual, expected) || canForgetCallableStorage(actual, expected)) return code;
+  if (sameRepresentation(actual, expected)) return code;
   if (isNullableType(expected)) {
     if (actual === "null") return `{ let _ = ${code}; None }`;
     if (isNullableType(actual)) {
@@ -26,7 +30,7 @@ export function convertValue(code, actual, expected) {
     return matchUnion(code, actual, "_jayess_variant", (binding, type) => convertValue(binding, type, expected));
   }
   if (isUnionType(expected)) {
-    const index = expected.members.findIndex((type) => sameType(actual, type) || canForgetCallableStorage(actual, type));
+    const index = expected.members.findIndex((type) => sameRepresentation(actual, type));
     if (index !== -1) return inject(index, expected.members.length, code);
   }
   throw new TypeError("Cannot lower incompatible Jayess value types");

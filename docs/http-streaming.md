@@ -38,3 +38,6 @@ async function handler(request, reply) {
 Keep producer chunks reasonably sized. The response reader holds one producer chunk at a time, and `chunkSize` bounds reads from that chunk. An exception raised while producing a chunk propagates from dispatch after response transmission has begun.
 
 Run `node custom-test/http-async-producer/run.js` to verify both compiler modes and run the loopback probe. It prints `42` and saves the executable under `custom-test/http-async-producer/dist/`.
+
+An HTTP client waiting on the same thread can [run a scheduled dispatch](http-scheduled-client.md)
+and consume the streamed reply while the transport progresses on a native worker.

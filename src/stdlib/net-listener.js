@@ -1,6 +1,7 @@
 import { requireType } from "../semantic/check-expression.js";
 import { canAssign, functionType, isFunctionType, isRecordType } from "../semantic/value-types.js";
 import { typedIntrinsic } from "./typed-intrinsic.js";
+import { requireStringTaskRejections } from "../semantic/task-rejections.js";
 
 export const tcpSocket = "tcpSocket";
 export const tcpListener = "tcpListener";
@@ -15,6 +16,7 @@ function listen(arity) {
       fail(args[2], "net.listen requires a callback accepting a TCP socket");
     }
     if (!callback.storageSafe) fail(args[2], "net.listen requires a callback with cycle-safe captures");
+    requireStringTaskRejections(callback.result, args[2], "net.listen", fail);
     if (arity === 4 && (!isRecordType(options) || options.sparse || options.fields.some(([key, type]) =>
       key !== "scheduled" || type !== "boolean"))) {
       fail(args[3], "TCP listener options require an optional boolean scheduled field");

@@ -7,7 +7,7 @@ export function parseFor(cursor, block, offset, {
   cursor.expect("(");
   let initializer;
   if (["var", "const"].includes(cursor.current.text)) {
-    const declaration = readDeclarationTarget(cursor);
+    const declaration = readDeclarationTarget(cursor, readHeaderValue);
     if (["in", "of"].includes(cursor.current.text)) {
       const { text: mode } = cursor.advance();
       const iterable = readIterable(cursor);

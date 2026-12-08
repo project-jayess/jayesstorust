@@ -1,23 +1,19 @@
 import { convertValue } from "./emit-union.js";
 import { completion } from "./emit-completion.js";
-import { exceptionMarker, exceptionPayloadType, taggedException } from "./exception-payload.js";
+import { exceptionPayloadType, taggedException } from "./exception-payload.js";
+import { emitCaughtValue } from "./emit-local-exception.js";
 
-export function emitThrow(value) {
-  return `std::panic::resume_unwind(Box::new((${exceptionMarker}, (${value}).to_string())));`;
-}
+export { emitThrow } from "./exception-payload.js";
 
 export function emitTry(statement, indent, emitStatements, returnValue, transfer) {
   const inner = indent + "    ";
   const boundary = completion(statement.tryReturns, statement.tryTransfers);
   const protectedBody = emitStatements(statement.body, inner, boundary);
   const success = boundary.arms(inner, statement.tryContinues, returnValue, transfer);
-  const failure = statement.handler ? `match payload.downcast::<${exceptionPayloadType}>() {
-${inner}    Ok(message) if ${taggedException("message")} => {
-${inner}        let _jayess_caught = std::rc::Rc::<str>::from(message.1);
-${emitStatements(statement.handler, inner + "        ")}${inner}    },
-${inner}    Ok(payload) => std::panic::resume_unwind(payload),
-${inner}    Err(payload) => std::panic::resume_unwind(payload),
-${inner}}` : "std::panic::resume_unwind(payload)";
+  const binding = statement.handler?.[0]?.value?.kind === "caughtMessage" ? "_jayess_caught" : "_";
+  const failure = statement.handler ? `{
+${inner}    let ${binding} = ${emitCaughtValue(statement.localCatch)};
+${emitStatements(statement.handler, inner + "    ")}${inner}}` : "std::panic::resume_unwind(payload)";
   return `match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
 ${protectedBody}${inner}${boundary.fallback}
 ${indent}})) {
@@ -50,10 +46,18 @@ ${inner}}));
 ${cleanup}${replay}${indent}}`;
 }
 
-export function emitMain(main, initialize, exitStatus) {
+export function emitMain(main, initialize, exitStatus, typedThrows) {
+  const execute = main.returnType === "number" ? `${main.rustName}() as i32` : `${main.rustName}(); 0_i32`;
+  const other = typedThrows ? `match payload.downcast::<crate::JayessTypedThrow>() {
+                Ok(mut value) => {
+                    eprintln!("Uncaught Jayess exception: {}", value.describe());
+                    std::process::exit(1);
+                },
+                Err(payload) => std::panic::resume_unwind(payload),
+            }` : "std::panic::resume_unwind(payload)";
   return `fn main() {
     match std::panic::catch_unwind(|| {
-${initialize ? "        jayess_initialize();\n" : ""}        ${main}() as i32
+${initialize ? "        jayess_initialize();\n" : ""}        ${execute}
     }) {
         Ok(status) => std::process::exit(${exitStatus}),
         Err(payload) => match payload.downcast::<${exceptionPayloadType}>() {
@@ -62,7 +66,7 @@ ${initialize ? "        jayess_initialize();\n" : ""}        ${main}() as i32
                 std::process::exit(1);
             },
             Ok(payload) => std::panic::resume_unwind(payload),
-            Err(payload) => std::panic::resume_unwind(payload),
+            Err(payload) => ${other},
         },
     }
 }`;

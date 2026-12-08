@@ -44,7 +44,7 @@ A generator branch or loop body can also be a single statement, such as `if (rea
 
 Standalone braced blocks can declare locals and yield from their own scope. The block starts when iteration reaches it. Its locals survive suspension and can shadow outer names without changing them.
 
-A direct `throw "message";` runs only when iteration reaches it. An uncaught failure exhausts the generator and propagates to the caller. A generator can use braced `try/catch` to handle a Jayess exception raised after suspension. Both the protected block and the handler can yield, and the handler receives the usual string binding.
+A direct `throw "message";` runs only when iteration reaches it. An uncaught string failure exhausts the generator and propagates to the caller. A generator can use braced `try/catch` to handle a Jayess exception raised after suspension. Both the protected block and the handler can yield, and [local catches can receive typed payloads](generator-local-exceptions.md).
 
 With `try/finally` or `try/catch/finally`, cleanup runs as iteration advances after the protected block or handler. Cleanup can yield. A pending exception resumes after cleanup finishes, unless cleanup throws a replacement. Breaking a consuming loop leaves the generator suspended, so cleanup runs if a later pull reaches it.
 

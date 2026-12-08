@@ -14,8 +14,8 @@ test("recognizes owned aggregate elements in Rust sequences", () => {
     pub fn boxed(input: Box<[Option<[i16; 2]>]>) {}
     pub fn bytes(input: Vec<(String, [u8; 2])>) -> &[Option<[u8; 2]>] {}
     pub fn borrowed_bytes(input: Vec<&[u8; 2]>) {}
-    pub fn unsupported(input: Vec<(&str, i16)>) {}
-  `)), ["owned", "boxed", "bytes"]);
+    pub fn borrowed_row(input: Vec<(&str, i16)>) {}
+  `)), ["owned", "boxed", "bytes", "borrowed_bytes", "borrowed_row"]);
 });
 
 test("transpiles and runs vectors, borrowed slices, and boxed slices of aggregates", async (t) => {

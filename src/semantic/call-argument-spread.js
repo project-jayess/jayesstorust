@@ -1,6 +1,7 @@
 export const hasCallSpread = (args) => args.some(({ kind }) => kind === "argumentSpread");
+export const hasRuntimeSpread = (args) => args.some(({ minimumCount }) => minimumCount !== undefined);
 
-export function expandCallArguments(args, read, fail) {
+export function expandCallArguments(args, read, fail, allowRuntime = false) {
   const flattened = [];
   for (const argument of args) {
     if (argument.kind !== "argumentSpread") {
@@ -8,6 +9,12 @@ export function expandCallArguments(args, read, fail) {
       continue;
     }
     const type = read(argument.value);
+    if (allowRuntime && ["vector", "sequence"].includes(type?.kind)) {
+      flattened.push({
+        kind: "spreadSlot", type: type.element, minimumCount: type.restMinimum ?? 0, offset: argument.offset,
+      });
+      continue;
+    }
     if (type?.kind !== "array") {
       fail?.(argument, "Call spread requires a fixed array");
       return undefined;
@@ -22,5 +29,5 @@ export function expandCallArguments(args, read, fail) {
 export function prepareCallArguments(call, read, fail) {
   if (!hasCallSpread(call.args)) return;
   call.spreadArguments = call.args;
-  call.args = expandCallArguments(call.args, read, fail);
+  call.args = expandCallArguments(call.args, read, fail, true);
 }

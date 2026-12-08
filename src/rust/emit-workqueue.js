@@ -17,7 +17,7 @@ export function emitJoinAll(input, type, result) {
   const output = `Vec::<${rustType(result.element)}>::new()`;
   if (plan.iteration.types?.length === 0) return `{ let _ = ${input}; std::rc::Rc::new(${output}) }`;
   const join = (handle, type) =>
-    convertValue(emitThreadJoin(handle, type.result, false), type.result, result.element);
+    convertValue(emitThreadJoin(handle, type, false), type.result, result.element);
   const item = isUnionType(plan.element) ? matchUnion("item", plan.element, "handle", join) : join("item", plan.element);
   return `{
     let handles = ${input};

@@ -21,6 +21,9 @@ consumes one extra byte, then throws and leaves any later bytes available
 at the cursor. Invalid limits throw before reading. Task variants start
 reading when consumed.
 
+Use [bounded text and line reads](stream-read-text.md) to read a UTF-8 prefix
+or collect the remaining input as lines.
+
 ```js
 import { collectTextSync, openReadSync, closeSync } from "jayess:stream";
 

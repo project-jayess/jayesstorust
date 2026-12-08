@@ -16,7 +16,7 @@ export function emitHttpRequest(operation, args, type) {
   const checked = (expression) => `${expression}.unwrap_or_else(|error| { ${fail("error")} })`;
   const timed = operation.includes("WithTimeout");
   const cancelled = operation.endsWith("Cancellation");
-  const worker = cancelled || timed;
+  const controlled = cancelled || timed;
   const perform = `{
     let agent = jayess_ureq::Agent::new_with_config(config);
     let mut response = ${checked("agent.run(request)")};
@@ -29,9 +29,10 @@ export function emitHttpRequest(operation, args, type) {
     let body = ${checked("response.body_mut().read_to_vec()")};
     (status, headers, body)
   }`;
-  const execute = worker ? emitControlledWorker(perform, {
+  const execute = controlled ? emitControlledWorker(perform, {
     token: cancelled ? "token" : undefined, limit: "timeout", fail, timeoutMessage: "request timed out",
-  }) : perform;
+  }) : `${checked(`crate::JayessWorker::spawn(move || ${perform})`)}.join()
+    .unwrap_or_else(|error| std::panic::resume_unwind(error))`;
   return emitDeferredTask(args, ([options, control, extra]) => `{
     let options = ${options};
     ${cancelled ? `let token = ${timed ? extra : control};

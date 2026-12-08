@@ -12,9 +12,7 @@ fn jayess_wait_for_cancellation(token: &JayessCancellation, deadline: Option<std
         if deadline.is_some_and(|deadline| now >= deadline) {
             return token.final_reason(deadline);
         }
-        let next_timer = JAYESS_TIMERS.with(|queue|
-            queue.borrow().first_key_value().map(|((when, _), _)| *when));
-        token.wait_until(next_timer.into_iter().chain(deadline).min());
+        token.wait_until(jayess_timer_next_deadline().into_iter().chain(deadline).min());
     }
 }
 `;

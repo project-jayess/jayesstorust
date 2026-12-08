@@ -19,7 +19,8 @@ export function emitRustGuardResult(guard, code, borrowed, convert) {
 
 export function emitRustWrapperResult(wrapper, code, borrowed, convert) {
   if (wrapper.pinned) {
-    return `{ let pinned = ${code}; ${convert(wrapper.inner, "pinned.as_ref().get_ref()", true)} }`;
+    const contents = convert(wrapper.output, "pinned.as_ref().get_ref()", wrapper.borrowOutput);
+    return `{ let pinned = ${code}; ${contents} }`;
   }
   const shared = borrowed || wrapper.borrowed;
   if (wrapper.copyCell) {

@@ -1,8 +1,9 @@
-import { checkMember } from "./check-member.js";
-import { isFunctionType, isNullableType, isRecordType, nullable, typeName } from "./value-types.js";
+import { checkMemberRead } from "./member-read-layout.js";
+import { isFunctionType, isNullableType, nullable, typeName } from "./value-types.js";
 import { canPassCallableArgument } from "./callable-argument.js";
 import { prepareCallArguments } from "./call-argument-spread.js";
 import { restoreGeneratorCallOperands } from "./generator-call-operands.js";
+import { callableArgumentType, callableArityError } from "./variadic-signature.js";
 
 export function checkOptional(expression, check, fail, acceptsArgument = canPassCallableArgument) {
   const receiver = check(expression.receiver);
@@ -14,24 +15,17 @@ export function checkOptional(expression, check, fail, acceptsArgument = canPass
     if (!isFunctionType(value)) fail(expression, "Optional calls require a function or null");
     restoreGeneratorCallOperands(expression);
     prepareCallArguments(expression, check, fail);
-    if (expression.args.length !== value.parameters.length) {
-      fail(expression, `Optional call expects ${value.parameters.length} arguments, got ${expression.args.length}`);
-    }
+    const arity = callableArityError(value, expression.args);
+    if (arity) fail(expression, `Optional call ${arity}`);
     for (const [index, arg] of expression.args.entries()) {
       const actual = check(arg);
-      const expected = value.parameters[index];
+      const expected = callableArgumentType(value, index);
       if (!acceptsArgument(actual, expected)) fail(arg, `Optional call arguments require ${typeName(expected)} values`);
     }
     result = value.result;
+    expression.throws = value.throws;
   } else {
-    const { member } = expression;
-    if (!member.subscript && isRecordType(value) && !value.fields.some(([name]) => name === member.name)) {
-      member.index = -1;
-      member.type = "null";
-      result = "null";
-    } else {
-      result = checkMember(value, member, fail, check);
-    }
+    result = checkMemberRead(expression, value, check, fail, true);
   }
   expression.presentType = result;
   return optional ? nullable(result) : result;

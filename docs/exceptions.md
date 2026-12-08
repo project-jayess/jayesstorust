@@ -20,9 +20,9 @@ function main() {
 }
 ```
 
-The catch binding is a block-scoped string. A handler can return or throw again. A return from the protected block exits the enclosing function. An uncaught Jayess exception prints its message to stderr and exits with status 1. Native Rust panics are outside Jayess catch handling.
+String-only catches bind a block-scoped string. Catches can also receive [typed values from local throws](local-exceptions.md) and [function calls](typed-function-throws.md). A handler can return or throw again. A return from the protected block exits the enclosing function. An uncaught Jayess exception prints a diagnostic to stderr and exits with status 1. Native Rust panics are outside Jayess catch handling.
 
-For a worker, `thread.join` rethrows the exception on the joining thread. Use `thread.joinResult` to receive the thrown message in its `error` field. General thrown values remain open.
+For a worker, [`thread.join`](thread-typed-throws.md) rethrows a transferable exception on the joining thread. Use `thread.joinResult` to receive the thrown value in its `error` field.
 
 ## Cleanup with finally
 

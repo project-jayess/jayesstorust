@@ -58,6 +58,10 @@ fn jayess_timer_run_next() -> bool {
     jayess_timer_dispatch_before(None)
 }
 
+fn jayess_timer_next_deadline() -> Option<std::time::Instant> {
+    JAYESS_TIMERS.with(|queue| queue.borrow().first_key_value().map(|((deadline, _), _)| *deadline))
+}
+
 fn jayess_timer_dispatch_before(limit: Option<std::time::Instant>) -> bool {
     let selected = JAYESS_TIMERS.with(|queue| {
         let mut queue = queue.borrow_mut();

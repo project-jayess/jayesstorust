@@ -1,10 +1,12 @@
 import { resolveBindings } from "./resolve-bindings.js";
 import { createModuleScope } from "./module-scope.js";
 import { registerSpecializations } from "./specialize-function.js";
+import { bindClassStatics, installClasses } from "./class-declarations.js";
 
-export function analyzeModule(module) {
+export function analyzeModule(module, classes = new Map()) {
   const { fail } = module;
   const symbols = new Map();
+  installClasses(module, symbols, classes);
   const addSymbol = (identifier, value) => {
     const { name } = identifier;
     if (symbols.has(name)) fail(identifier, `Duplicate function or import '${name}'`);
@@ -28,6 +30,7 @@ export function analyzeModule(module) {
     }
   }
   const scope = createModuleScope(module, symbols);
+  bindClassStatics(module);
   module.exportsByName = collectExports(module, new Map([...symbols, ...scope.bindings]));
 
   for (const fn of module.functions) registerSpecializations(fn, symbols, scope, fail);
@@ -74,10 +77,12 @@ function collectExports(module, symbols) {
 }
 
 export function entryFunction(module) {
-  const main = module.functions.find((fn) => fn.name.name === "main");
+  const main = module.functions.find((fn) => fn.name.name === "main" && !fn.classRole);
   if (!main) return undefined;
   if (main.parameters.length) module.fail(main.parameters[0].pattern, "The entry function must have no parameters");
   const variant = main.specialize([]);
-  if (variant.returnType !== "number") module.fail(main.name, "The entry function must return a number");
+  if (variant.returnType !== "number" && !(variant.neverReturns && variant.throws !== undefined)) {
+    module.fail(main.name, "The entry function must return a number");
+  }
   return variant;
 }

@@ -36,6 +36,8 @@ Use [subprocess output streams](subprocess-streams.md) to read stdout or stderr 
 
 [Successful stdout helpers](subprocess-stdout.md) return text, raw bytes, or parsed JSON directly.
 
+[Bounded pipelines](subprocess-pipeline.md) pass raw stdout between ordered subprocess stages.
+
 Run `node custom-test/subprocess-run/run.js` to verify child execution and completion checks. It runs itself as a child and prints `42` after passing the checks.
 
 Run `node custom-test/subprocess-input/run.js` to verify text and binary input, including a child that writes a large response before reading its input.

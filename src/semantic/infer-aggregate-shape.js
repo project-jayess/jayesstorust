@@ -1,6 +1,7 @@
 import { arrayType, isAggregateType, isNullableType, isUnionType, recordType, sameType, valueAlternatives } from "./value-types.js";
 import { recordConstructionLayout } from "./record-construction-layout.js";
 import { spreadLiteralLayout } from "./spread-literal-layout.js";
+import { storedFields } from "../ast/aggregate-fields.js";
 
 // An evidence-only field keeps its position without supplying a value type.
 const unresolvedField = Object.freeze({ kind: "unresolvedField" });
@@ -15,7 +16,23 @@ export function inferValueType(type) {
 
 export function hasUnresolvedShape(type) {
   return valueAlternatives(type).some((member) => member === undefined || member === unresolvedField ||
-    (isAggregateType(member) && member.fields.some(([, field]) => hasUnresolvedShape(field))));
+    (isAggregateType(member) && storedFields(member).some(([, field]) => hasUnresolvedShape(field))));
+}
+
+export function sameFixedLayout(left, right) {
+  if (!isAggregateType(left) || left.kind !== right?.kind || left.sparse !== right.sparse ||
+      left.classIdentity?.id !== right.classIdentity?.id || left.fields.length !== right.fields.length) return false;
+  const fields = storedFields(left);
+  const other = storedFields(right);
+  return fields.length === other.length && fields.every(([key], index) => key === other[index][0]);
+}
+
+export function matchesKnownFields(actual, expected) {
+  if (actual === unresolvedField || sameType(actual, expected)) return true;
+  if (isNullableType(actual) && isNullableType(expected)) return matchesKnownFields(actual.inner, expected.inner);
+  if (!sameFixedLayout(actual, expected)) return false;
+  const other = storedFields(expected);
+  return storedFields(actual).every(([, field], index) => matchesKnownFields(field, other[index][1]));
 }
 
 export function mergeAggregateEvidence(shapes) {
@@ -36,18 +53,18 @@ export function mergeConditionalAggregateEvidence(left, right) {
 function mergeKnownFields(left, right) {
   if (left === unresolvedField) return right;
   if (right === unresolvedField || sameType(left, right)) return left;
-  if (!isAggregateType(left) || left.kind !== right?.kind || left.sparse !== right.sparse ||
-      left.fields.length !== right.fields.length) return undefined;
+  if (!sameFixedLayout(left, right)) return undefined;
 
   const fields = [];
-  for (const [index, [key, type]] of left.fields.entries()) {
-    const [otherKey, otherType] = right.fields[index];
-    if (key !== otherKey) return undefined;
+  const other = storedFields(right);
+  for (const [index, [key, type]] of storedFields(left).entries()) {
+    const [, otherType] = other[index];
     const merged = mergeKnownFields(type, otherType);
     if (merged === undefined) return undefined;
     fields.push([key, merged]);
   }
-  return { ...left, fields };
+  if (!left.privateFields) return { ...left, fields };
+  return { ...left, fields: fields.slice(0, left.fields.length), privateFields: fields.slice(left.fields.length) };
 }
 
 export function inferAggregateShape(node, infer, partial) {
@@ -58,6 +75,9 @@ export function inferAggregateShape(node, infer, partial) {
     const types = node.elements.map(read);
     return types.includes(undefined) ? undefined : arrayType(types);
   }
-  const fields = node.fields.map(({ key, value }) => [key.name, read(value)]);
-  return fields.some(([, type]) => type === undefined) ? undefined : recordType(fields);
+  const readFields = (slots) => slots.map(({ key, value }) => [key.name, read(value)]);
+  const fields = readFields(node.fields);
+  const privateFields = readFields(node.privateFields ?? []);
+  if ([...fields, ...privateFields].some(([, type]) => type === undefined)) return undefined;
+  return recordType(fields, false, node.classIdentity, privateFields.length ? privateFields : undefined);
 }

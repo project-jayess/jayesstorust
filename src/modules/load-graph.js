@@ -22,7 +22,8 @@ export function loadGraph(entryFilename, {
 
     const source = readFileSync(filename, "utf8");
     const fail = (node, message) => { throw syntaxError(source, displayName, node.offset, message); };
-    const module = { ...parseModule(source, displayName), fail, id: loaded.size, filename, loading: true };
+    const id = loaded.size;
+    const module = { ...parseModule(source, displayName, id), fail, id, filename, loading: true };
     loaded.set(filename, module);
     const edges = [...module.imports, ...module.exports]
       .filter((edge) => edge.specifier !== undefined)

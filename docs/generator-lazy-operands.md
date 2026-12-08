@@ -29,10 +29,11 @@ An optional indexed read, such as `record?.[(yield "key") ?? "score"]`,
 skips the subscript when the receiver is null. With a present receiver it
 saves the receiver before suspension, then reads the current slot on resume.
 
-Each evaluated expression path supports one yield. Both arms of a conditional
-can contain a yield because only the selected arm runs. Loop tests apply the
-same rules on each evaluation. [Optional calls](generator-call-arguments.md)
-apply the presence check before evaluating their arguments.
+An evaluated path can [suspend multiple times](generator-expression-stages.md).
+Both arms of a conditional can contain yields, and only the selected arm
+runs. Loop tests apply the same rules on each evaluation.
+[Optional calls](generator-call-arguments.md) apply the presence check before
+evaluating their arguments.
 
 Run the probes under `custom-test/generator-lazy-operands`,
 `custom-test/generator-conditional-operands`, and `custom-test/generator-optional-index`

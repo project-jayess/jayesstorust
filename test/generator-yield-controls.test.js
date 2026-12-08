@@ -40,7 +40,9 @@ test("generator control operands diagnose delegated yields", () => {
     /A delegated yield must be the entire return value/u);
 });
 
-test("sequential yields in a short-circuit test require separate expressions", () => {
-  assert.throws(() => transpile("function* values() { if ((yield true) && (yield 1)) yield 2; }"),
-    /A generator expression currently supports one yield/u);
+test("a short-circuit test checks the types of its resumed operands", () => {
+  assert.throws(() => transpile(`
+    function* values() { if (((yield true) ?? true) && ((yield 1) ?? 1)) yield 2; }
+    function main() { values(); return 0; }
+  `), /Logical operand types/u);
 });

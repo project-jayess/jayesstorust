@@ -9,6 +9,7 @@ import { httpSendBuiltins } from "./http-send.js";
 import { httpRoutingBuiltins } from "./http-routing.js";
 import { httpComposeBuiltin } from "./http-compose.js";
 import { httpStaticBuiltins } from "./http-static.js";
+import { httpSignedCookieBuiltins } from "./http-signed-cookies.js";
 
 export const httpResponse = recordType([["statusCode", "number"], ["headers", stringDictionary], ["body", "bytes"]]);
 const dependency = { name: "ureq", alias: "jayess_ureq",
@@ -55,6 +56,7 @@ export const httpBuiltins = new Map([
   ...httpRoutingBuiltins,
   ["compose", httpComposeBuiltin],
   ...httpStaticBuiltins,
+  ...httpSignedCookieBuiltins,
   requestOperation("request", []),
   requestOperation("requestWithTimeout", ["number"]),
   requestOperation("requestWithCancellation", ["cancellationToken"]),

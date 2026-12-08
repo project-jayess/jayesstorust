@@ -1,55 +1,55 @@
 import { prepareGeneratorChoice, preparedGeneratorField, resumeGeneratorChoice } from "./generator-choice.js";
+import { finishGeneratorReturn, finishGeneratorStages, isTerminalGeneratorStage } from "./generator-return-plan.js";
 
 export function generatorOperandPlan(cursor, readYield) {
-  const before = [];
+  const stages = [];
   let nextBinding = 0;
-  let suspension;
 
-  function save(value) {
+  function save(stage, value) {
     const { offset } = value;
-    const target = { kind: "identifier", name: `#yield-${suspension.offset}-${nextBinding++}`, offset };
-    before.push({ kind: "declaration", target, value, offset, mutable: false });
+    const target = { kind: "identifier", name: `#yield-${stage.offset}-${nextBinding++}`, offset };
+    stage.before.push({ kind: "declaration", target, value, offset, mutable: false });
     return { ...target };
   }
 
   return {
     readAtom() {
       if (cursor.current.text !== "yield") return undefined;
-      if (suspension) cursor.fail("A generator expression currently supports one yield per path");
-      suspension = readYield();
-      suspension.placeholder = { kind: "null", offset: suspension.offset };
-      return suspension.placeholder;
+      const stage = readYield();
+      const placeholder = { kind: "null", offset: stage.offset };
+      stages.push({ ...stage, before: [], placeholder });
+      return placeholder;
     },
     readAfter(read, preserve) {
-      const alreadySuspended = Boolean(suspension);
+      const start = stages.length;
       const value = read();
-      if (!alreadySuspended && suspension) preserve(save);
+      const first = stages[start];
+      if (first) preserve((operand) => save(first, operand));
       return value;
     },
-    readBranch(read) {
-      if (suspension) return { resumed: read() };
-      const start = before.length;
+    readBranch(read, returnArm = false) {
+      const start = stages.length;
       const resumed = read();
-      if (!suspension) return { resumed };
-      if (suspension.delegate) cursor.failAt(suspension.offset, "A delegated yield must be the entire return value");
-      const branch = { ...suspension, before: before.splice(start).reverse() };
-      suspension = undefined;
-      return { resumed, suspension: branch };
+      const branch = stages.splice(start);
+      if (branch.some(isTerminalGeneratorStage)) {
+        return { resumed: finishGeneratorReturn(branch, resumed, cursor.failAt, returnArm), terminal: true };
+      }
+      return { resumed, stages: finishGeneratorStages(branch) };
     },
     choose(operator, test, branches, offset) {
-      suspension = { kind: "directYield", offset, prepared: true };
-      const plan = save(prepareGeneratorChoice(operator, test, branches, offset));
-      suspension.value = preparedGeneratorField(plan, 0);
+      if (branches.some(({ terminal }) => terminal)) {
+        const placeholder = { kind: "null", offset };
+        stages.push({ offset, before: [], placeholder, returnChoice: { test, branches } });
+        return placeholder;
+      }
+      const stage = { offset, prepared: true, before: [] };
+      const plan = save(stage, prepareGeneratorChoice(operator, test, branches, offset));
+      stage.value = preparedGeneratorField(plan, 0);
+      stages.push(stage);
       return resumeGeneratorChoice(plan);
     },
     finish(resumed) {
-      if (!suspension) return resumed;
-      const { placeholder, ...site } = suspension;
-      if (site.delegate && resumed !== placeholder) {
-        cursor.failAt(suspension.offset, "A delegated yield must be the entire return value");
-      }
-      // As recursive parsing returns, earlier operands are saved after later ones.
-      return { ...site, before: before.reverse(), resumed };
+      return finishGeneratorReturn(stages, resumed, cursor.failAt);
     },
   };
 }

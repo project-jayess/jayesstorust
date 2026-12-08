@@ -23,6 +23,9 @@ and lifetime parameters or `usize` const parameters.
 [Default generic arguments](rust-alias-defaults.md) allow an imported
 signature to omit trailing types or lengths supplied by the alias.
 
+[Rust functions with const array lengths](rust-const-functions.md) can
+infer lengths through these aliases from fixed Jayess arguments.
+
 An alias body resolves in its declaring module. Supplied types and length
 constants resolve in the module using the alias. For example,
 `super::layout::Row<self::Score, { self::COUNT + 1 }>` uses a type and a

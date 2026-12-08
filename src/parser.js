@@ -5,12 +5,13 @@ import { declarationTargets } from "./ast/binding-targets.js";
 import { parseParameters } from "./parser/parameters.js";
 import { parseFor, parseSwitch } from "./parser/control-flow.js";
 import { parseSimpleStatement } from "./parser/simple-statement.js";
-import { parseGeneratorBody } from "./parser/generator-body.js";
 import { parseThrowStatement } from "./parser/throw-statement.js";
-import { startsAsyncFunction, wrapAsyncBody } from "./parser/async-body.js";
+import { startsAsyncFunction } from "./parser/async-body.js";
+import { parseCallableBody } from "./parser/callable-body.js";
 import { parseCatchBinding } from "./parser/catch-binding.js";
+import { parseClassDeclaration } from "./parser/class-declaration.js";
 
-export function parseModule(source, filename) {
+export function parseModule(source, filename, moduleId = 0) {
   const cursor = createCursor(source, filename);
   cursor.functionBody = block;
   cursor.closure = () => {
@@ -19,16 +20,22 @@ export function parseModule(source, filename) {
     if (asynchronous) cursor.expect("function");
     const generator = cursor.consume("*");
     if (asynchronous && generator) cursor.fail("Async generators are unsupported");
-    cursor.expect("(");
-    const parameters = parseParameters(cursor);
-    const body = generator ? parseGeneratorBody(cursor, parameters) : block();
-    return { kind: "closure", offset, parameters,
-      body: asynchronous ? wrapAsyncBody(cursor, body, parameters, offset) : body };
+    const receiver = cursor.classReceiver;
+    cursor.classReceiver = false;
+    try {
+      cursor.expect("(");
+      const parameters = parseParameters(cursor);
+      const body = parseCallableBody(cursor, parameters, offset, { asynchronous, generator });
+      return { kind: "closure", offset, parameters, body };
+    } finally {
+      cursor.classReceiver = receiver;
+    }
   };
   const functions = [];
   const imports = [];
   const exports = [];
   const initializers = [];
+  const classes = [];
   while (cursor.current.kind !== "end") {
     if (cursor.consume("import")) {
       imports.push(parseImport(cursor));
@@ -40,6 +47,15 @@ export function parseModule(source, filename) {
       continue;
     }
     const defaultExport = exported && cursor.consume("default");
+    if (cursor.consume("class")) {
+      const declaration = parseClassDeclaration(cursor, parseExpression, moduleId);
+      classes.push(declaration);
+      if (declaration.staticInitializers.length) {
+        initializers.push({ kind: "classInitialization", declaration, offset: declaration.name.offset });
+      }
+      if (exported) exports.push({ classDeclaration: declaration, name: defaultExport ? "default" : declaration.name.name, offset: declaration.name.offset });
+      continue;
+    }
     if (exported && !defaultExport && ["var", "const"].includes(cursor.current.text)) {
       const declaration = statement();
       initializers.push(declaration);
@@ -60,12 +76,12 @@ export function parseModule(source, filename) {
       : cursor.identifier();
     cursor.expect("(");
     const parameters = parseParameters(cursor);
-    const body = generator ? parseGeneratorBody(cursor, parameters) : block();
-    const fn = { name, parameters, body: asyncDeclaration ? wrapAsyncBody(cursor, body, parameters, name.offset) : body };
+    const body = parseCallableBody(cursor, parameters, name.offset, { asynchronous: asyncDeclaration, generator });
+    const fn = { name, parameters, body };
     functions.push(fn);
     if (exported) exports.push({ fn, name: defaultExport ? "default" : name.name, offset: name.offset });
   }
-  return { functions, imports, exports, initializers };
+  return { functions, imports, exports, initializers, classes };
 
   function block() {
     cursor.expect("{");
@@ -129,7 +145,7 @@ export function parseModule(source, filename) {
       return { kind: "try", body, handler, cleanup, offset };
     }
     if (cursor.consume("return")) {
-      if (cursor.consume(";")) return { kind: "return", value: { kind: "null", offset }, offset };
+      if (cursor.consume(";")) return { kind: "return", value: { kind: "null", offset }, bare: true, offset };
       if (/[\r\n\u2028\u2029]/u.test(source.slice(offset, cursor.current.offset))) {
         cursor.fail("Expected an expression on the same line as 'return'");
       }

@@ -5,9 +5,9 @@ Import these helpers from `jayess:async`.
 | Helper | Behavior |
 | --- | --- |
 | `resolved(value)` | Returns a typed task that yields the supplied value when consumed. Shared values retain their identity. |
-| `rejected(message)` | Returns a task that throws the supplied string when consumed. Its success type is `null`. |
+| `rejected(value)` | Returns a task that rejects with the supplied typed value when consumed. Its success type is `null`. |
 | `isAsync(value)` | Checks whether the value is a task, including a consumed task. It narrows task alternatives inside a branch. |
-| `catchError(task, callback)` | Retains a successful result or calls the recovery callback with the caught string. |
+| `catchError(task, callback)` | Retains a successful result or calls the recovery callback with the caught rejection. |
 | `finallyDo(task, callback)` | Calls a zero-argument cleanup callback after settlement. Cleanup success preserves the original result or exception. Cleanup failure becomes the new exception. |
 | `retry(callback, count)` | Runs a zero-argument callback up to `count` times. Returns the first successful value or propagates the last Jayess exception. |
 
@@ -17,6 +17,10 @@ Each task keeps its existing single-use behavior. Both callbacks may
 return an ordinary value or a task. A recovery task is awaited once, and
 the result type includes the possible recovery values. Cleanup return
 values are discarded after any cleanup task finishes.
+
+[Typed task rejections](typed-task-rejections.md) retain their value and
+identity through recovery and cleanup. A typed throw in a recovery,
+cleanup, or retry callback becomes a rejection of the composed task.
 
 `retry` requires a positive safe integer attempt count and checks it at
 the call site. It invokes the callback only when the returned task is

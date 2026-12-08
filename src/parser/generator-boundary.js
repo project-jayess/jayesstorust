@@ -1,5 +1,7 @@
+import { generatorStage } from "./generator-stage.js";
+
 export function generatorBoundary(offset, prefix, body) {
-  const factory = { kind: "closure", parameters: [], offset, body };
+  const factory = generatorStage(body, offset);
   const value = { kind: "generatorBoundary", factory, offset };
-  return { kind: "closure", parameters: [], offset, delegate: true, body: [...prefix, { kind: "return", value, offset }] };
+  return generatorStage([...prefix, { kind: "return", value, offset }], offset, { delegate: true });
 }

@@ -18,7 +18,7 @@ Fields accept scalars, byte buffers, [shared data values](collection-data-contai
 
 ## Stored callbacks
 
-Named functions and closures can be stored in a mutable object or a resizable array when their captures are safe to retain. A closure can capture verified callbacks directly, through fixed-shape aggregates with protected callable slots, or through an immutable snapshot created by `array.snapshot`. It can also capture dynamic containers whose nested types hold only data. A live dynamic container that can hold callbacks could later acquire a reference to the closure, so take a snapshot when you need to retain its current callbacks.
+Named functions and closures can be stored in a mutable object or a resizable array when their captures are safe to retain. A closure can capture verified callbacks directly, through fixed-shape aggregates with protected callable slots, or through an immutable snapshot created by `array.snapshot`. It can also retain [live mutable callback containers](live-container-captures.md) when the destination's slot type rules out an ownership cycle.
 
 Run `node custom-test/container-callbacks/run.js` to verify shared state, nested dynamic captures, and snapshots that retain callbacks after the original array changes.
 

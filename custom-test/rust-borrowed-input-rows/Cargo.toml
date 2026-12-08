@@ -1,0 +1,2 @@
+[dependencies]
+borrowed-input-rows = { package = "jayess-borrowed-input-rows-probe", path = "native" }

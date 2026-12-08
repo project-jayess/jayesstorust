@@ -1,5 +1,6 @@
 import { resolve } from "node:path";
 import { jayessRustReturnType, jayessRustType } from "./rust-abi-types.js";
+import { rustConstFunctionTarget } from "./rust-const-function.js";
 
 const crateName = /^[A-Za-z_][A-Za-z0-9_-]*$/u;
 const symbolName = /^[A-Za-z_][A-Za-z0-9_]*$/u;
@@ -36,14 +37,21 @@ export function loadRustCrate(name, definition, fail, edge, dependencies) {
     if (!signatures && (!Number.isSafeInteger(value) || value < 0)) {
       fail(edge, `Invalid numeric signature for Rust function '${symbol}'`);
     }
+    const target = {
+      rustPath: `::${dependency.alias}::r#${symbol}`,
+      dependency,
+    };
+    if (signatures && value.constants?.length) {
+      exportsByName.set(symbol, rustConstFunctionTarget(value, target));
+      continue;
+    }
     exportsByName.set(symbol, {
+      ...target,
       ...(signatures ? {
         parameterTypes: value.parameters.map(jayessRustType),
         returnType: jayessRustReturnType(value.result),
         rustSignature: value,
       } : { arity: value, returnType: "number" }),
-      rustPath: `::${dependency.alias}::r#${symbol}`,
-      dependency,
     });
   }
   return { exportsByName };

@@ -3,6 +3,7 @@ import { requireType } from "../semantic/check-expression.js";
 import { stringDictionary } from "./string-dictionary.js";
 import { typedIntrinsic } from "./typed-intrinsic.js";
 import { checkServerOptions } from "./http-server-options.js";
+import { requireStringTaskRejections } from "../semantic/task-rejections.js";
 
 export const httpRequest = recordType([
   ["method", "string"], ["url", "string"], ["headers", stringDictionary], ["body", "bytes"], ["params", stringDictionary],
@@ -21,6 +22,7 @@ function createServer(arity) {
       fail(node, "http.createServer requires a callback accepting a request and response");
     }
     if (!handler.storageSafe) fail(node, "http.createServer requires a callback with cycle-safe captures");
+    requireStringTaskRejections(handler.result, node, "http.createServer", fail);
     if (arity === 2) checkServerOptions(options, settings, fail);
     return server;
   });
@@ -53,7 +55,9 @@ export const httpServerBuiltins = new Map([
   ["dispatch", { intrinsic: "http.dispatch", parameterTypes: [server],
     returnType: { kind: "asyncTask", result: "null" }, dependency }],
   ["localPort", { intrinsic: "http.localPort", parameterTypes: [server], returnType: "number", dependency }],
+  operation("state", [server], "string"),
   operation("close", [server]),
+  operation("getStatus", [httpReply], "number"),
   operation("setStatus", [httpReply, "number"]),
   operation("setHeader", [httpReply, "string", "string"]),
   ["write", responseBody("write", 2)],

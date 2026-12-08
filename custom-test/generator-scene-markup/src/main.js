@@ -14,7 +14,7 @@ var Panel = ({ left, right } = { left: "", right: "" }) => <original>{left}{righ
 
 function swap(state) {
   Panel = ({ left, right } = { left: "", right: "" }) => <replacement>{left}{right}</replacement>;
-  return mark(state, 7, "component");
+  return mark(state, 6, "component");
 }
 
 function* scene(state) {
@@ -22,7 +22,8 @@ function* scene(state) {
     width={(yield mark(state, 2, "attribute")) ?? 42}/>;
   const child = <child>{mark(state, 3, "<sample>")}{(yield "child") ?? mark(state, 4, " & done")}</child>;
   return <scene>{first}{child}<Prefix state={state}/><Panel
-    left={mark(state, 6, "early")} right={(yield swap(state)) ?? mark(state, 8, "late")}/></scene>;
+    left={(yield swap(state)) ?? mark(state, 7, "early")}
+    right={(yield mark(state, 8, "prop")) ?? mark(state, 9, "late")}/></scene>;
 }
 
 function main() {
@@ -34,10 +35,12 @@ function main() {
   const child = next(cursor);
   if (child.done || child.value !== "child" || state.trace !== 123) { return 3; }
   const component = next(cursor);
-  if (component.done || component.value !== "component" || state.trace !== 1234567) { return 4; }
+  if (component.done || component.value !== "component" || state.trace !== 123456) { return 4; }
+  const prop = next(cursor);
+  if (prop.done || prop.value !== "prop" || state.trace !== 12345678) { return 5; }
   const end = next(cursor);
   const result = completion(cursor, <empty/>);
-  if (!end.done || result.value === null || state.trace !== 12345678) { return 5; }
+  if (!end.done || result.value === null || state.trace !== 123456789) { return 6; }
   print(result.value);
   return 42;
 }

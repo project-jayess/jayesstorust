@@ -31,8 +31,8 @@ test("Rust path signatures require standard path types and supported ownership",
     pub fn nested_options(paths: Vec<Option<Option<&Path>>>) {}
     pub fn static_items(paths: Vec<&'static Path>) {}
     pub fn wrapper_items(paths: Vec<Arc<Vec<&Path>>>) {}
-  `)), ["borrowed", "owned", "borrowed_items", "wrappers", "boxed_path", "borrowed_buffers", "map_keys",
-    "map_borrowed_buffers", "static_fixed"]);
+  `)), ["borrowed", "owned", "borrowed_items", "wrappers", "boxed_path", "pinned_path", "borrowed_buffers", "map_keys",
+    "map_borrowed_buffers", "static_fixed", "nested_options", "wrapper_items"]);
 });
 
 for (const [name, description] of [

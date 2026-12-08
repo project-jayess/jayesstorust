@@ -1,9 +1,14 @@
-export function namespaceExports(symbols, name, shadowed) {
-  return shadowed ? undefined : symbols?.get(name)?.namespace;
+export function symbolMembers(symbol) {
+  return symbol?.classMembers ?? symbol?.namespace;
+}
+
+export function callSymbol(symbols, callee) {
+  const symbol = symbols.get(callee.name);
+  return callee.member ? symbolMembers(symbol)?.get(callee.member.name) : symbol;
 }
 
 export function inferNamespaceMember({ object, member }, { symbols, shadows }) {
-  const namespace = namespaceExports(symbols, object.name, shadows(object.name));
-  const binding = namespace?.get(member.name);
+  if (shadows(object.name)) return undefined;
+  const binding = symbolMembers(symbols?.get(object.name))?.get(member.name);
   return binding?.staticName ? binding.type : undefined;
 }

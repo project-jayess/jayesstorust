@@ -1,4 +1,5 @@
 import { truthTest } from "./emit-truth-test.js";
+import { storedFields } from "../ast/aggregate-fields.js";
 import { stringLiteral } from "./value-types.js";
 import { emitSceneMarkup } from "./emit-scene-markup.js";
 import { emitTemplateLiteral } from "./emit-template-literal.js";
@@ -7,7 +8,8 @@ import { emitNumeric } from "./emit-numeric.js";
 import { isSharedType } from "../semantic/value-types.js";
 import { emitClosure } from "./emit-entry.js";
 import { readStatic } from "./emit-module-state.js";
-import { emitAggregate, readDynamicIndex, readField } from "./emit-object.js";
+import { emitAggregate } from "./emit-object.js";
+import { emitMemberRead } from "./emit-member-read.js";
 import { emitSpreadLiteral } from "./emit-spread-literal.js";
 import { emitRecordConstruction } from "./emit-record-construction.js";
 import { emitCoalesce, emitEquality } from "./emit-nullable.js";
@@ -15,6 +17,7 @@ import { convertValue, tryConvertValue } from "./emit-union.js";
 import { emitOptional } from "./emit-optional.js";
 import { emitGenerator } from "./emit-generator.js";
 import { emitGeneratorChoice } from "./emit-generator-choice.js";
+import { emitGeneratorValueChain } from "./emit-generator-value-chain.js";
 import { emitGeneratorTry } from "./emit-generator-try.js";
 import { emitGeneratorFinally } from "./emit-generator-finally.js";
 import { emitGeneratorLoop } from "./emit-generator-loop.js";
@@ -82,6 +85,8 @@ export function emitExpression(expression, grouped = true) {
       return emitGenerator(expression, emitExpression);
     case "generatorChoice":
       return emitGeneratorChoice(expression, emitExpression);
+    case "generatorValueChain":
+      return emitGeneratorValueChain(expression, emitExpression);
     case "generatorCallCapture":
       return expression.value ? emitExpression(expression.value, grouped) : "()";
     case "generatorTry":
@@ -95,21 +100,19 @@ export function emitExpression(expression, grouped = true) {
     case "generatorBoundary":
       return emitGeneratorBoundary(expression, emitExpression);
     case "record":
-      return emitAggregate(expression.fields.map(({ value }) => emitExpression(value, false)));
+      return emitAggregate(storedFields(expression).map(({ value }) => emitExpression(value, false)));
     case "array":
       return emitAggregate(expression.elements.map((value) => emitExpression(value, false)));
     case "spreadArray":
       return emitSpreadLiteral(expression, emitExpression);
     case "recordConstruction":
       return emitRecordConstruction(expression, emitExpression);
-    case "member":
+    case "member": {
       if (expression.staticBinding) return readStatic(expression.staticBinding);
-      if (expression.member.dynamicFields) {
-        return readDynamicIndex(emitExpression(expression.object), emitExpression(expression.member.subscript), expression.member);
-      }
-      const field = readField(emitExpression(expression.object), expression.member);
+      const field = emitMemberRead(expression, emitExpression(expression.object), expression.object.type, expression.type, emitExpression);
       return expression.memberRefinement
         ? `${tryConvertValue(field, expression.member.type, expression.memberRefinement)}.unwrap()` : field;
+    }
     case "optionalMember":
     case "optionalCall":
       return emitOptional(expression, emitExpression);

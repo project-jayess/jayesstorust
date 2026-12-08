@@ -35,7 +35,7 @@ evaluating the subscript, then reads the selected slot on resumption. If
 the binding is reassigned, the lookup still uses the saved receiver. Writes
 to that receiver through another alias are visible when the slot is read.
 
-Use one suspending yield per evaluated expression path.
+An expression can [suspend multiple times](generator-expression-stages.md).
 [Later array and object entries](generator-literal-entries.md) also save values
 across suspension. [Lazy operands](generator-lazy-operands.md) suspend only when
 the guard selects them. [Calls](generator-call-arguments.md) save their

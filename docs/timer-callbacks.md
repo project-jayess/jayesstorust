@@ -8,6 +8,8 @@ Timers run on the calling thread when you call `runNext()`, await the timer's `d
 
 Awaiting `sleep(milliseconds)` also dispatches callbacks with deadlines at or before the sleep task's deadline. Timers scheduled for later remain queued. During `window.run(view)`, the window loop wakes for timer deadlines and dispatches due callbacks on the same thread.
 
+Waiting for a [native async worker, background filesystem task, or spawned pipeline](async-worker-timers.md) also dispatches due callbacks on the consuming thread.
+
 Use `clearTimeout(handle)` or `clearInterval(handle)` to cancel pending work. The `done` task returns the callback result, the last completed interval result, or null if no callback completed. An interval schedules its next tick after the current callback finishes. A thrown error stops that timer and propagates to the caller driving the queue.
 
 When a callback returns an async task, the timer stays active until the task completes. Awaiting a sleep inside it can dispatch other due timers. The same interval waits for its active callback to finish before scheduling another tick.

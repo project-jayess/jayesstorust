@@ -13,6 +13,14 @@ import { timerTaskOperations } from "./emit-timer-task.js";
 import { cancellationTaskOperations } from "./emit-cancellation-task.js";
 import { cancellationRuntime } from "./cancellation-runtime.js";
 import { cancellationWaitRuntime } from "./cancellation-wait.js";
+import { usesWorkerWait, workerWaitRuntime } from "./worker-wait.js";
+import { workerReadinessRuntime } from "./worker-readiness.js";
+import { asyncRaceRuntime, asyncSelectionRuntime } from "./async-selection-runtime.js";
+import { asyncAnyRuntime } from "./async-any-runtime.js";
+import { asyncTaskControls } from "../stdlib/async-task-control.js";
+import { asyncTaskControlRuntime } from "./async-task-control-runtime.js";
+import { taskReadinessRuntime } from "./task-readiness.js";
+import { scheduledReceiveRuntime } from "./scheduled-receive.js";
 
 export function entrySupport(modules, targets) {
   const specifiers = new Set(modules.flatMap(({ imports, exports }) =>
@@ -21,14 +29,26 @@ export function entrySupport(modules, targets) {
   if (specifiers.has("jayess:time")) items.push(monotonicClock);
   const used = [...targets];
   const waitsForCancellation = used.some(({ intrinsic }) => cancellationTaskOperations.has(intrinsic));
-  const timerQueue = waitsForCancellation || specifiers.has("jayess:timers") || specifiers.has("jayess:net")
-    || used.some(({ intrinsic }) => timerTaskOperations.has(intrinsic));
+  const controlsTask = used.some(({ intrinsic }) => asyncTaskControls.has(intrinsic));
+  const racesTasks = used.some(({ intrinsic }) => intrinsic === "async.race");
+  const seeksSuccess = used.some(({ intrinsic }) => intrinsic === "async.any");
+  const waitsForWorker = used.some(({ intrinsic }) => usesWorkerWait(intrinsic));
+  const selectsTasks = controlsTask || racesTasks || seeksSuccess || waitsForWorker;
+  const timerQueue = selectsTasks || waitsForCancellation || specifiers.has("jayess:timers") || specifiers.has("jayess:net")
+    || used.some(({ intrinsic }) => timerTaskOperations.has(intrinsic) || intrinsic === "http.dispatch");
   const collections = specifiers.has("jayess:collections/map") || specifiers.has("jayess:collections/set");
   if (timerQueue || collections) items.push(timerTokenRuntime);
   if (timerQueue) items.push(timerRuntime);
-  if (collections || waitsForCancellation || used.some(({ intrinsic }) => intrinsic?.startsWith("cancellation."))) {
-    items.push(cancellationRuntime);
-  }
+  if (selectsTasks) items.push(workerReadinessRuntime, taskReadinessRuntime, scheduledReceiveRuntime);
+  if (waitsForWorker) items.push(workerWaitRuntime);
+  if (racesTasks || seeksSuccess) items.push(asyncSelectionRuntime);
+  if (racesTasks) items.push(asyncRaceRuntime);
+  if (seeksSuccess) items.push(asyncAnyRuntime);
+  if (controlsTask) items.push(asyncTaskControlRuntime);
+  const usesCancellation = used.some(({ intrinsic }) => intrinsic?.startsWith("cancellation.") ||
+    intrinsic === "stream.pipeWithCancellationSync" || intrinsic === "deferred.stream.pipeWithCancellationSync");
+  const hasCancellation = collections || waitsForCancellation || usesCancellation || controlsTask;
+  if (hasCancellation) items.push(cancellationRuntime);
   if (waitsForCancellation) items.push(cancellationWaitRuntime);
   if (specifiers.has("jayess:net")) items.push(netListenerScheduler);
   if (specifiers.has("jayess:window")) items.push(windowTimerSupport(timerQueue));
@@ -43,5 +63,5 @@ export function entrySupport(modules, targets) {
   if (validation) items.push(validationRuntime);
   const hasSystem = specifiers.has("jayess:system");
   if (hasSystem) items.push(exitStatusStorage);
-  return { items, exitStatus: hasSystem ? configuredExitStatus : "status" };
+  return { items, selectsTasks, hasCancellation, exitStatus: hasSystem ? configuredExitStatus : "status" };
 }

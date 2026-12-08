@@ -2,6 +2,7 @@ import { iterationPlan } from "../semantic/check-iteration.js";
 import { requireType } from "../semantic/check-expression.js";
 import { nullable, recordType, sameType, sequenceType } from "../semantic/value-types.js";
 import { typedIntrinsic } from "./typed-intrinsic.js";
+import { requireStringTaskRejections } from "../semantic/task-rejections.js";
 import { httpReply, httpRequest } from "./http-server.js";
 import { httpHandlerContext, isHttpHandler, storedHttpHandler } from "./http-handler.js";
 
@@ -17,6 +18,7 @@ const route = typedIntrinsic("http.routing.route", 3, ([method, path, callback],
     fail(args[2], "Route handler must accept an HTTP request and response");
   }
   if (!callback.storageSafe) fail(args[2], "Route handlers require cycle-safe captures");
+  requireStringTaskRejections(callback.result, args[2], "HTTP route handlers", fail);
   return routeType;
 });
 

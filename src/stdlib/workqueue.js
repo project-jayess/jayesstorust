@@ -2,6 +2,7 @@ import { collectionItems } from "../semantic/collection-member.js";
 import { arrayType, joinTypes, recordType, sequenceType, valueAlternatives } from "../semantic/value-types.js";
 import { typedIntrinsic } from "./typed-intrinsic.js";
 import { workerOperation } from "./worker-operation.js";
+import { joinThrows } from "../semantic/local-exceptions.js";
 
 const worker = workerOperation("workqueue.run", "threadHandle");
 const jobs = (list, fail) => {
@@ -44,6 +45,6 @@ const joinAll = typedIntrinsic("workqueue.joinAll", 1, ([type], [arg], fail) => 
     fail(arg, "workqueue.joinAll requires an array of thread handles");
   }
   return sequenceType(joinTypes(handles.map((handle) => handle.result)));
-});
+}, ([type]) => joinThrows(...collectionItems(type).flatMap(valueAlternatives).map((handle) => handle.throws)));
 
 export const workqueueBuiltins = new Map([["run", worker], ["runAll", runAll], ["joinAll", joinAll]]);

@@ -26,6 +26,9 @@ The compiler includes the timer runtime for timed helpers reachable in
 standalone source or through project imports. Untimed `jayess:async` calls
 can use [ready tasks and recovery](async-composition.md) independently.
 
+Use [task selection](async-scheduled-tasks.md) to combine sleeps and delays
+with ready outcomes, native workers, deadlines, or a cancellation token.
+
 Run `node custom-test/async-timing/run.js` to verify both compiler modes.
 The native probe checks argument evaluation order, deadline-limited timer
 dispatch, and invalid durations. It prints `42`, exits with status `42`,

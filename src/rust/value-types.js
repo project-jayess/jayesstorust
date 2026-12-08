@@ -1,4 +1,5 @@
 import { isAggregateType, isFunctionType, isNullableType, isUnionType } from "../semantic/value-types.js";
+import { storedFields } from "../ast/aggregate-fields.js";
 import { threadValueType } from "./emit-thread-values.js";
 import { cancellationTokenType } from "./emit-cancellation.js";
 import { subprocessBufferType, subprocessControlType, subprocessStreamType } from "./subprocess-stream-types.js";
@@ -60,9 +61,13 @@ export function rustType(type) {
     const member = rustType(collectionMember);
     return `std::rc::Rc<std::cell::RefCell<Vec<(${member}, ${member})>>>`;
   }
-  if (type?.kind === "asyncTask") return `std::rc::Rc<std::cell::RefCell<Option<Box<dyn FnOnce() -> ${rustType(type.result)}>>>>`;
+  if (type?.kind === "asyncTask") return `std::rc::Rc<std::cell::RefCell<crate::JayessTask<${rustType(type.result)}>>>`;
   if (type?.kind === "channel") return threadValueType(type);
-  if (type?.kind === "threadHandle") return `std::rc::Rc<std::cell::RefCell<Option<std::thread::JoinHandle<${threadValueType(type.result)}>>>>`;
+  if (type?.kind === "threadHandle") {
+    const result = threadValueType(type.result);
+    const outcome = type.throws === undefined ? result : `Result<${result}, ${threadValueType(type.throws)}>`;
+    return `std::rc::Rc<std::cell::RefCell<Option<std::thread::JoinHandle<${outcome}>>>>`;
+  }
   if (type?.kind === "vector") return `std::rc::Rc<std::cell::RefCell<Vec<${rustType(type.element)}>>>`;
   if (type?.kind === "dictionary") return dictionaryType(rustType(type.element));
   if (type?.kind === "sequence") return `std::rc::Rc<Vec<${rustType(type.element)}>>`;
@@ -70,7 +75,7 @@ export function rustType(type) {
   if (isNullableType(type)) return `Option<${rustType(type.inner)}>`;
   if (isUnionType(type)) return type.members.map(rustType).reduceRight((tail, head) => `Result<${head}, ${tail}>`);
   if (isAggregateType(type)) {
-    const fields = type.fields.map(([, field]) => {
+    const fields = storedFields(type).map(([, field]) => {
       const value = rustType(field);
       return type.sparse ? `Option<${value}>,` : `${value},`;
     }).join(" ");

@@ -6,9 +6,7 @@ import { test } from "node:test";
 import { compileFile, transpile, transpileFile } from "jayesstorust";
 import { cargoAvailable, fixture } from "./helpers/fixture.js";
 
-test("async composition checks task, message and callback types", () => {
-  assert.throws(() => transpile('import { rejected } from "jayess:async"; function main() { rejected(42); return 0; }'),
-    /Async rejection messages require string/u);
+test("async composition checks task and callback types", () => {
   assert.throws(() => transpile('import { catchError } from "jayess:async"; function main() { catchError(42, e => e); return 0; }'),
     /async\.catchError requires an async task/u);
   assert.throws(() => transpile(`

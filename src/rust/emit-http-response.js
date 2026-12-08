@@ -1,6 +1,11 @@
 import { emitThrow } from "./emit-exceptions.js";
 
 export function emitHttpResponse(operation, [first, second, third], types) {
+  if (operation === "http.getStatus") return `{
+    let reply = ${first};
+    let status = reply.borrow().0;
+    f64::from(status)
+  }`;
   const fail = (reason) => emitThrow(`"${operation}: ${reason}"`);
   const setup = `let response = ${first};
     ${second === undefined ? "" : `let value = ${second};`}

@@ -1,4 +1,5 @@
-import { rustAggregateFields, rustSizedBoxInner, rustReferencedScalar } from "../modules/rust-abi-types.js";
+import { rustAggregateFields, rustReferencedScalar } from "../modules/rust-abi-types.js";
+import { rustSizedBoxInner } from "../modules/rust-sized-box.js";
 import { rustBorrowedOption, rustOptionInner } from "../modules/rust-option-type.js";
 import { convertValue } from "./emit-union.js";
 import { rustBorrowedBox } from "../modules/rust-borrowed-box.js";
@@ -49,7 +50,7 @@ function prepare(type, value, setup, lifted = false) {
   if (poll) return prepareRustPollArgument(poll.inner, value, setup, lifted, prepare);
   if (sum) return prepareRustPayloadEnumArgument(sum, value, setup, lifted, prepare);
   if (wrapper) {
-    const converted = prepare(wrapper.inner, value, setup, lifted);
+    const converted = prepare(wrapper.input, value, setup, lifted);
     return lifted ? `(${converted}).map(${wrapper.constructor})` : `${wrapper.constructor}(${converted})`;
   }
   const boxed = rustSizedBoxInner(type);
@@ -59,8 +60,7 @@ function prepare(type, value, setup, lifted = false) {
   }
   if (shared) {
     const converted = prepare(shared.input, value, setup, lifted);
-    const constructor = shared.unsized ? `${shared.pointer}::<${shared.inner}>::from` : `${shared.pointer}::new`;
-    return lifted ? `(${converted}).map(${constructor})` : `${constructor}(${converted})`;
+    return lifted ? `(${converted}).map(${shared.constructor})` : `${shared.constructor}(${converted})`;
   }
   const inner = rustOptionInner(type);
   if (inner) return prepareRustOptionArgument(inner, value, setup, lifted, prepare);
@@ -125,7 +125,7 @@ export function emitRustCrateArguments(target, args, actualTypes) {
     const value = adapter ? emitNativeContainerArgument(name, adapter) : name;
     let unboxed = type;
     for (let inner; (inner = rustBorrowedBox(unboxed) ?? rustSizedBoxInner(unboxed) ??
-        rustSharedPointer(unboxed)?.input ?? rustValueWrapper(unboxed)?.inner);) {
+        rustSharedPointer(unboxed)?.input ?? rustValueWrapper(unboxed)?.input);) {
       unboxed = inner;
     }
     if (rustOptionInner(unboxed) || rustBorrowedOption(unboxed) || rustPoll(unboxed)) {

@@ -2,16 +2,16 @@ import { isRustConvertedNumber } from "./rust-number-types.js";
 import { rustTupleFields } from "./rust-tuple-types.js";
 import { rustNativeText, rustNativeTextSlice } from "./rust-native-text-type.js";
 import { rustBorrowedCow, rustCowContent } from "./rust-cow-type.js";
-import { rustSharedPointer } from "./rust-shared-pointer.js";
+import { rustSharedPointerResult } from "./rust-shared-pointer.js";
 import { rustBorrowedBox } from "./rust-borrowed-box.js";
 import { rustBorrowedOption, rustOptionInner } from "./rust-option-type.js";
+import { rustByteArrayLength } from "./rust-byte-types.js";
+import { rustPinnedValue } from "./rust-pinned-value.js";
+
+export { rustByteArrayLength };
 
 const elements = new Set(["f64", "bool", "char", "String", "&str", "&'static str", "()"]);
 const shape = /^(?:&(?:'static )?)?\[(.+);\s*(0|[1-9][0-9]*)\]$/u;
-
-export function rustByteArrayLength(type) {
-  return /^(?:&(?:'static |mut )?)?\[u8\s*;\s*(0|[1-9][0-9]*)\]$/u.exec(type)?.[1];
-}
 
 export function rustFixedArrayFields(type) {
   const outer = shape.exec(type);
@@ -22,7 +22,9 @@ export function rustFixedArrayFields(type) {
 
 function expandedSlots(type) {
   if (type.startsWith("&mut ")) return Infinity;
-  if (rustByteArrayLength(type) !== undefined || elements.has(type) || isRustConvertedNumber(type) || rustNativeText(type)) return 0;
+  const referent = /^&(?:'static )?(.+)$/u.exec(type)?.[1];
+  if (rustByteArrayLength(type) !== undefined || elements.has(type) || elements.has(referent) ||
+      isRustConvertedNumber(referent ?? type) || rustNativeText(type) || referent === "[u8]" || referent === "Vec<u8>") return 0;
   const array = shape.exec(type);
   if (array) {
     const length = Number(array[2]);
@@ -34,7 +36,9 @@ function expandedSlots(type) {
   if (optional) return 1 + expandedSlots(optional);
   const tuple = rustTupleFields(type);
   if (tuple) return tuple.reduce((total, field) => total + 1 + expandedSlots(field), 0);
-  const pointer = rustSharedPointer(type);
+  const pinned = rustPinnedValue(type);
+  if (pinned) return 1 + expandedSlots(pinned.input);
+  const pointer = rustSharedPointerResult(type);
   if (pointer) return 1 + expandedSlots(pointer.input);
   const borrowedBox = rustBorrowedBox(type);
   if (borrowedBox) return 1 + expandedSlots(borrowedBox);

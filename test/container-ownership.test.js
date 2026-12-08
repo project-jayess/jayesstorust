@@ -16,14 +16,15 @@ test("retains fixed aggregate aliases while inserting and removing container ent
   assert.equal(run.stdout.trim(), "42");
 });
 
-test("rejects callbacks nested inside fixed records before allocating mutable storage", () => {
+test("rejects writes that would create a cycle through a fixed capture", () => {
   assert.throws(() => transpile(`
-    import { mutable } from "jayess:object";
-    import { mutable as resizable, length } from "jayess:array";
+    import * as object from "jayess:object";
     function main() {
-      const captured = { numbers: resizable([() => 42]) };
-      const item = mutable({ nested: { invoke: () => length(captured.numbers) } });
+      const handlers = object.mutable({ run: () => 42 });
+      const captured = { handlers };
+      const callback = () => object.get(captured.handlers, "run")?.() ?? 0;
+      object.assign(handlers, { run: callback });
       return 0;
     }
-  `), /safe for acyclic storage/u);
+  `), /object\.assign fields require.*live capture depth/u);
 });

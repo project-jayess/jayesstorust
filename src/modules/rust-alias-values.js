@@ -1,6 +1,7 @@
 import { rustBracedLength } from "./rust-length-expression.js";
 import { rustConstLength } from "./rust-const-length.js";
 import { rustItemPathPattern } from "./rust-scoped-path.js";
+import { rustConstParameter, rustConstParameterIndex } from "./rust-const-parameter.js";
 
 const constName = new RegExp(String.raw`^${rustItemPathPattern}$`, "u");
 
@@ -27,6 +28,8 @@ export function rustAliasValues(parameters, argumentsList, read, readDefault) {
 export function rustAliasValue(value, kind, scope, depth, state) {
   if (kind === "lifetime") return ["'_", "'static"].includes(value) ? value : undefined;
   if (kind === "const") {
+    const parameter = rustConstParameterIndex(value);
+    if (parameter !== undefined) return rustConstParameter(parameter);
     const constant = constName.test(value) ? value.replace(/\s/gu, "") : undefined;
     return rustConstLength(value) ?? (constant && scope.resolveConstant(constant))
       ?? rustBracedLength(value, scope.resolveConstant);

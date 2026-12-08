@@ -24,9 +24,14 @@ export function emitHttpServer(operation, [first, second], types) {
     }`;
   }
   if (operation === "http.close") return `{ let server = ${first}; server.borrow_mut().take(); }`;
-  const open = (handle) => `let handle = ${handle}; let state = handle.borrow();
+  if (operation === "http.state") return `{
+    let handle = ${first};
+    let listening = handle.borrow().is_some();
+    std::rc::Rc::<str>::from(if listening { "listening" } else { "closed" })
+  }`;
+  const open = (handle) => `let state = ${handle}.borrow();
     let Some((server, callback, max_body)) = state.as_ref() else { ${fail('"server is closed"')} };`;
-  if (operation === "http.localPort") return `{ ${open(first)}
+  if (operation === "http.localPort") return `{ let handle = ${first}; ${open("handle")}
     let address = server.server_addr().to_ip().unwrap_or_else(|| { ${fail('"expected a TCP server"')} });
     f64::from(address.port())
   }`;

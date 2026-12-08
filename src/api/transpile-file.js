@@ -16,7 +16,8 @@ export function transpileFile(entryFilename, targetDirname, options = {}) {
     throw new TypeError("catchExportErrors must be a boolean and requires a shared-library project when enabled");
   }
   const graph = loadGraph(entryFilename, options);
-  for (const module of graph.ordered) analyzeModule(module);
+  const classes = new Map();
+  for (const module of graph.ordered) analyzeModule(module, classes);
   const main = sharedLibrary ? null : entryFunction(graph.entry);
   if (sharedLibrary) prepareNativeExports(graph.entry, options.exportParameters);
   for (const module of graph.ordered.toReversed()) completeSpecializations(module);

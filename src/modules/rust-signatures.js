@@ -1,15 +1,17 @@
 import { jayessRustReturnType, jayessRustType } from "./rust-abi-types.js";
 import { splitRustTypeList } from "./rust-tuple-types.js";
-import { eraseRustSignatureLifetimes, rustLifetimeParameters } from "./rust-signature-lifetimes.js";
 import { rustRootDeclarations } from "./rust-root-declarations.js";
 import { resolveRustFunctionExports, rustFunctionReexports } from "./rust-function-reexports.js";
 import { rustModuleSources } from "./rust-module-sources.js";
 import { rustSignatureTypeScopes } from "./rust-signature-type-scopes.js";
 import { normalizeRustPreludePaths } from "./rust-prelude-paths.js";
 import { rustFunctionSignature } from "./rust-function-signature.js";
+import { rustFunctionParameters } from "./rust-function-parameters.js";
+import { concreteRustSignature } from "./rust-const-function.js";
 
-function abiType(source, lifetimes, expandType, typeOf = jayessRustType) {
-  const expanded = expandType(eraseRustSignatureLifetimes(source, lifetimes));
+function abiType(source, prepare, expandType) {
+  const prepared = prepare(source);
+  const expanded = prepared === undefined ? undefined : expandType(prepared);
   if (expanded === undefined) return undefined;
   const type = normalizeRustPreludePaths(expanded).trim()
     .replace(/&\s*'_(?!\w)\s*/gu, "&")
@@ -17,7 +19,7 @@ function abiType(source, lifetimes, expandType, typeOf = jayessRustType) {
     .replace(/\(\s*/gu, "(").replace(/\s*\)/gu, ")").replace(/\s*([<>,])\s*/gu, "$1").replace(/,>/gu, ">")
     .replace(/\[\s*/gu, "[").replace(/\s*\]/gu, "]").replace(/&'static\s*([\[(])/gu, "&'static $1")
     .replace(/&mut\s*\[/gu, "&mut [");
-  return typeOf(type) ? type : undefined;
+  return type;
 }
 
 // Crate-root public functions and supported re-exports. Cargo checks the actual Rust API at build time.
@@ -47,15 +49,19 @@ function directExports(text, expandType, unconditionalOnly = false) {
     if (!signature) continue;
     const { name, generics, argumentsText, resultText, whereClause } = signature;
     definitions.set(name, undefined);
-    const lifetimes = rustLifetimeParameters(generics, whereClause);
-    if (!lifetimes) continue;
+    const generic = rustFunctionParameters(generics, whereClause);
+    if (!generic) continue;
     const parameters = splitRustTypeList(argumentsText)?.map((parameter) => {
       const declaration = /^\s*(?:mut\s+)?(?:r#)?[A-Za-z_][A-Za-z_0-9]*\s*:\s*([^]+?)\s*$/u.exec(parameter);
-      return declaration && abiType(declaration[1], lifetimes, expandType);
+      return declaration && abiType(declaration[1], generic.prepare, expandType);
     });
-    const result = abiType(resultText ?? "()", lifetimes, expandType, jayessRustReturnType);
+    const result = abiType(resultText ?? "()", generic.prepare, expandType);
     if (result && parameters?.every(Boolean)) {
-      definitions.set(name, { parameters, result });
+      const shape = { parameters, result };
+      const { constants } = generic;
+      if (constants.length) {
+        if (concreteRustSignature(shape, constants.map(() => 1))) definitions.set(name, { ...shape, constants });
+      } else if (parameters.every(jayessRustType) && jayessRustReturnType(result)) definitions.set(name, shape);
     }
   }
   return definitions;

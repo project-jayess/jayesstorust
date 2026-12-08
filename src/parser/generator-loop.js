@@ -2,9 +2,11 @@ import { parseFor } from "./control-flow.js";
 import { parseGeneratorValue } from "./generator-value.js";
 import { splitGeneratorControlValue } from "./generator-value-steps.js";
 import { generatorLoopHeader } from "./generator-loop-header.js";
+import { prepareGeneratorStages } from "./generator-value-stages.js";
+import { generatorStage } from "./generator-stage.js";
 
 export function parseGeneratorLoop(cursor, { text, offset }, statements, block) {
-  const closure = (body) => ({ kind: "closure", parameters: [], offset, body });
+  const closure = (body) => generatorStage(body, offset);
   const returning = (value) => ({ kind: "return", value, offset });
   let initializer = [];
   let update;
@@ -18,7 +20,8 @@ export function parseGeneratorLoop(cursor, { text, offset }, statements, block) 
     if (parsed.kind === "forEach") {
       const [binding, block] = parsed.body;
       const input = { kind: "identifier", name: "#iteration", offset };
-      const iteration = closure([{ ...binding, value: { ...input } }, block]);
+      const header = generatorLoopHeader([{ ...binding, value: { ...input } }], offset, cursor.failAt, [block]);
+      const iteration = closure(header.body);
       iteration.parameters = [{ pattern: input, rest: false, fallback: null }];
       return splitGeneratorControlValue(parsed.iterable, statements, (iterable, prefix) => {
         const loop = { kind: "generatorForEach", offset, mode: parsed.mode, iterable, iteration };
@@ -29,7 +32,7 @@ export function parseGeneratorLoop(cursor, { text, offset }, statements, block) 
     initializer = parsed.body.slice(0, -1);
     ({ condition, body } = loop);
     if (loop.update.length) {
-      const header = generatorLoopHeader(loop.update, offset);
+      const header = generatorLoopHeader(loop.update, offset, cursor.failAt);
       update = closure(header.body);
       yieldUpdate = header.suspends;
     }
@@ -45,18 +48,15 @@ export function parseGeneratorLoop(cursor, { text, offset }, statements, block) 
     else body = block();
   }
   const yieldCondition = condition.kind === "directYield";
-  const resumedTest = yieldCondition && condition.resumed.kind !== "null";
-  let test = closure([returning(yieldCondition ? condition.value : condition)]);
-  if (resumedTest) {
-    const resume = closure([returning(condition.resumed)]);
-    const pair = { kind: "array", elements: [condition.value, resume], offset: condition.offset };
-    test = closure([...condition.before, returning(pair)]);
-  }
+  const first = condition.stages?.[0];
+  const resumedTest = yieldCondition && (condition.resumed.kind !== "null" || first.prepared || condition.stages.length > 1);
+  const test = resumedTest ? prepareGeneratorStages(condition, offset)
+    : closure([returning(yieldCondition ? first.value : condition)]);
   const loop = {
-    kind: "generatorLoop", offset, posttest: text === "do", update, yieldCondition, yieldUpdate, resumedTest,
-    preparedTest: yieldCondition && condition.prepared, condition: test, iteration: closure(body),
+    kind: "generatorLoop", offset, posttest: text === "do", update, yieldCondition, yieldUpdate,
+    resumedTest, condition: test, iteration: closure(body),
   };
-  const entry = generatorLoopHeader(initializer, offset, [returning(loop)]);
+  const entry = generatorLoopHeader(initializer, offset, cursor.failAt, [returning(loop)]);
   const scope = { kind: "block", offset, body: entry.body };
   return [{ ...closure([...statements, scope]), delegate: true }];
 }

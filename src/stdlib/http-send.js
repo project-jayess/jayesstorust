@@ -4,6 +4,7 @@ import { httpReply } from "./http-server.js";
 import { isJsonValue } from "./json.js";
 import { isStringRecord, stringDictionary } from "./string-dictionary.js";
 import { typedIntrinsic } from "./typed-intrinsic.js";
+import { requireStringTaskRejections } from "../semantic/task-rejections.js";
 
 function checkProducer(value, bodyType, node, fail) {
   if (value.parameters.length !== 0 || value.result?.kind !== "asyncTask" ||
@@ -11,6 +12,7 @@ function checkProducer(value, bodyType, node, fail) {
     fail(node, `HTTP stream producers require a zero-argument callable returning a task of ${bodyType} or null`);
   }
   if (!value.storageSafe) fail(node, "HTTP stream producers require cycle-safe captures");
+  requireStringTaskRejections(value.result, node, "HTTP stream producers", fail);
 }
 
 function send(name, arity) {

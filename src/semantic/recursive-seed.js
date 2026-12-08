@@ -1,22 +1,27 @@
 import { sameType } from "./value-types.js";
+import { widensScalarFields } from "./recursive-scalar-widening.js";
 
 // Growing shapes have no finite result in the current type representation.
-const maxReplays = 8;
+const maxNonWideningChanges = 8;
 
-export function inferRecursiveSeed(fn, argumentTypes) {
+export function inferRecursiveSeed(fn, argumentTypes, variadic) {
   const summarize = (type) => fn.inferRecursiveReturn(argumentTypes, new Set([fn]),
-    type === undefined ? undefined : { fn, argumentTypes, type });
+    type === undefined ? undefined : { fn, argumentTypes, type }, variadic);
   const base = summarize();
   if (base === undefined) return undefined;
 
-  const seen = [base];
+  const nonWideningCandidates = [base];
   let candidate = base;
-  for (let replay = 0; replay < maxReplays; replay++) {
+  while (true) {
     const next = summarize(candidate);
     if (next === undefined) break;
     if (sameType(next, candidate)) return candidate;
-    if (seen.some((type) => sameType(type, next))) break;
-    seen.push(next);
+    // A fixed layout has a finite number of scalar alternatives per field.
+    if (!widensScalarFields(candidate, next)) {
+      if (nonWideningCandidates.length > maxNonWideningChanges ||
+          nonWideningCandidates.some((type) => sameType(type, next))) break;
+      nonWideningCandidates.push(next);
+    }
     candidate = next;
   }
   return base;

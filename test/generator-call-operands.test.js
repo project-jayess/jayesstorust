@@ -11,7 +11,8 @@ test("suspending calls retain their call and argument checks", () => {
   assert.throws(() => transpile(source("const target = 0; return target(yield 1);")), /Binding 'target' is not callable/u);
   assert.throws(() => transpile(source("const target = (...items) => 0; return target(...1, yield 1);")),
     /spread requires a fixed array/u);
-  assert.throws(() => transpile(source("return call((yield 1), (yield 2));")), /one yield per path/u);
+  assert.throws(() => transpile(source("const target = 0; return target((yield 1), (yield 2));")),
+    /Binding 'target' is not callable/u);
   assert.doesNotThrow(() => transpile(source("return null?.(yield unreachable());")));
 });
 

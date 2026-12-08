@@ -22,6 +22,9 @@ Arity, argument compatibility, and the stable return shape still have
 to pass the normal type checks. Calls with spread arguments must have
 an inferable fixed-array shape before they can supply this evidence.
 
+[Local callables and partially known arguments](recursive-local-callables.md)
+can supply the same evidence for fixed aggregate shapes.
+
 The optional call skips its arguments when `step` is null, so
 `build(0)` returns a null score and `build(3)` returns a score of `42`.
 

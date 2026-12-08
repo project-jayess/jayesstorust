@@ -63,6 +63,8 @@ import { emitString } from "./emit-string.js";
 import { emitQuerystring } from "./emit-querystring.js";
 import { emitSubprocess } from "./emit-subprocess.js";
 import { subprocessCommandOperations } from "../stdlib/subprocess-command-operations.js";
+import { subprocessPipelineOperations } from "../stdlib/subprocess-pipeline.js";
+import { emitSubprocessPipeline } from "./emit-subprocess-pipeline.js";
 import { emitSubprocessResult } from "./emit-subprocess-result.js";
 import { emitSubprocessHandle } from "./emit-subprocess-handle.js";
 import { emitCancellation } from "./emit-cancellation.js";
@@ -73,6 +75,9 @@ import { emitIteratorCompletion, emitIteratorNext } from "./emit-iterator-next.j
 import { emitAsyncWait, emitDeferredTask } from "./emit-async-task.js";
 import { emitAsyncComposition } from "./emit-async-composition.js";
 import { emitAsyncBatch } from "./emit-async-batch.js";
+import { emitAsyncSelection } from "./emit-async-selection.js";
+import { asyncTaskControls } from "../stdlib/async-task-control.js";
+import { emitAsyncTaskControl } from "./emit-async-task-control.js";
 import { emitTime } from "./emit-time.js";
 import { emitTimerTask, timerTaskOperations } from "./emit-timer-task.js";
 import { cancellationTaskOperations, emitCancellationTask } from "./emit-cancellation-task.js";
@@ -95,6 +100,8 @@ export function emitIntrinsic(operation, args, types, result) {
   if (operation === "async.all" || operation === "async.allSettled") {
     return emitAsyncBatch(operation, args[0], types[0], result.result);
   }
+  if (operation === "async.race" || operation === "async.any") return emitAsyncSelection(operation, args[0], types[0], result);
+  if (asyncTaskControls.has(operation)) return emitAsyncTaskControl(operation, args);
   if (operation.startsWith("async.")) return emitAsyncComposition(operation, args, types, result);
   if (operation.startsWith("timers.")) return emitTimerCallback(operation, args, types, result);
   if (operation.startsWith("time.")) return emitTime(operation, args);
@@ -117,6 +124,7 @@ export function emitIntrinsic(operation, args, types, result) {
   if (operation.startsWith("cancellation.")) return emitCancellation(operation, args);
   const subprocessCommand = subprocessCommandOperations.get(operation);
   if (subprocessCommand) return emitSubprocess(operation, args, types, subprocessCommand);
+  if (subprocessPipelineOperations.has(operation)) return emitSubprocessPipeline(operation, args, types);
   if (subprocessHandleOperations.has(operation)) return emitSubprocessHandle(operation, args[0]);
   if (operation.startsWith("stream.")) return emitStream(operation, args, types[0]);
   if (operation.startsWith("subprocess.")) return emitSubprocessResult(operation, args[0], types[0]);

@@ -1,11 +1,11 @@
 # Module resolution
 
-The [current module contract](../docs/module-resolution.md) covers supported source suffixes, exact package exports, live bindings, and per-thread initialization. Keep module discovery at transpile time.
+The [current module contract](../docs/module-resolution.md) covers supported source suffixes, package exports, live bindings, and per-thread initialization. Keep module discovery at transpile time.
 
 ## Exports and package diagnostics
 
 - A star re-export forwards named bindings. Forward default exports explicitly with `export { default } from "./mod.js"` or an explicit alias. Diagnose duplicate exports and default imports through star-only bridges.
-- Extend package entry selection only with a deterministic rule for the set of conditions and fallback order. Keep diagnostics distinct for a missing package, an installed package without a supported entry, an unsupported output artifact, and source that fails to parse as Jayess.
+- [Package export patterns and fallback lists](../docs/npm-package-exports.md) use deterministic precedence. Diagnostics distinguish missing packages, missing sources, unsupported artifacts, and syntax errors in selected sources.
 - Keep source packages and native dependencies explicit. Installed Jayess dependencies can declare their crate dependencies through the [package-local Cargo manifest](../docs/npm-native-packages.md).
 
 ## Reachability

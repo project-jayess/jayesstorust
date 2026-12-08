@@ -1,5 +1,6 @@
 import { declarationTargets } from "../ast/binding-targets.js";
 import { saveAssignmentTarget } from "./generator-assignment.js";
+import { generatorStage } from "./generator-stage.js";
 
 const terminal = new Set(["generatorReturn", "generatorTransfer", "throw"]);
 
@@ -7,31 +8,26 @@ export function endsGeneratorScope(step) {
   return step.terminal || step.delegateReturn || step.completion && terminal.has(step.body.at(-1)?.kind);
 }
 
-function takeSuspension(statement, key) {
+function takeSuspensions(statement, key) {
   const suspension = statement[key];
-  if (suspension?.kind !== "directYield") return undefined;
+  if (suspension?.kind !== "directYield") return [];
   statement[key] = suspension.resumed;
-  return { ...suspension, pendingBindings: declarationTargets(statement).map(({ name }) => name) };
+  const pendingBindings = declarationTargets(statement).map(({ name }) => name);
+  return suspension.stages.map((stage) => ({ ...stage, pendingBindings }));
 }
 
 export function splitGeneratorSuspensions(statement) {
-  const suspensions = [];
   const assignment = statement.kind === "assignment";
-  const target = assignment ? takeSuspension(statement, "target") : undefined;
-  if (target) suspensions.push(target);
-  const value = takeSuspension(statement, "value");
-  if (value) {
-    if (assignment) statement.target = saveAssignmentTarget(statement.target, value);
-    suspensions.push(value);
+  const target = assignment ? takeSuspensions(statement, "target") : [];
+  const value = takeSuspensions(statement, "value");
+  if (assignment && value.length) {
+    statement.target = saveAssignmentTarget(statement.target, value[0]);
   }
-  return suspensions;
+  return [...target, ...value];
 }
 
 export function generatorYieldStep({ offset, value, pendingBindings, prepared }, prefix = []) {
-  return {
-    kind: "closure", parameters: [], offset, pendingBindings, delegate: prepared,
-    body: [...prefix, { kind: "return", value, offset }],
-  };
+  return generatorStage([...prefix, { kind: "return", value, offset }], offset, { pendingBindings, delegate: prepared });
 }
 
 export function suspendedGeneratorSteps(suspensions, prefix, resume) {
@@ -44,10 +40,8 @@ export function suspendedGeneratorSteps(suspensions, prefix, resume) {
     if (!before.length) steps.unshift(generatorYieldStep(suspension, leading));
     else {
       const value = { kind: "generator", steps: [generatorYieldStep(suspension), ...steps], offset };
-      steps = [{
-        kind: "closure", parameters: [], offset, delegate: true, pendingBindings, terminal,
-        body: [...leading, ...before, { kind: "return", value, offset }],
-      }];
+      steps = [generatorStage([...leading, ...before, { kind: "return", value, offset }], offset,
+        { delegate: true, pendingBindings, terminal })];
     }
   }
   return steps;
@@ -55,5 +49,11 @@ export function suspendedGeneratorSteps(suspensions, prefix, resume) {
 
 export function splitGeneratorControlValue(value, prefix, resume) {
   if (value.kind !== "directYield") return [resume(value, prefix)];
-  return suspendedGeneratorSteps([value], prefix, resume(value.resumed, []));
+  return suspendedGeneratorSteps(value.stages, prefix, resume(value.resumed, []));
+}
+
+export function suspendGeneratorStatement(statement, prefix, flags) {
+  const suspensions = splitGeneratorSuspensions(statement);
+  const step = generatorStage(suspensions.length ? [statement] : [...prefix, statement], statement.offset, flags);
+  return suspensions.length ? suspendedGeneratorSteps(suspensions, prefix, step) : [step];
 }

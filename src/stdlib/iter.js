@@ -1,5 +1,5 @@
 import { requireType } from "../semantic/check-expression.js";
-import { joinTypes, nullable, sequenceType } from "../semantic/value-types.js";
+import { iteratorType, joinTypes, nullable, sequenceType } from "../semantic/value-types.js";
 import { typedIntrinsic } from "./typed-intrinsic.js";
 import { iterCallbacks, iteratorElement } from "./iter-callbacks.js";
 
@@ -16,11 +16,11 @@ export const iterBuiltins = new Map([
     requireType(types[1], "number", args[1], "Iterator count", fail);
     return sequenceType(element);
   }),
-  consume("chain", 2, (left, types, args, fail) => ({
-    kind: "iterator", element: joinTypes([left, iteratorElement(types[1], args[1], fail)]),
-  })),
+  consume("chain", 2, (left, types, args, fail) => iteratorType(
+    joinTypes([left, iteratorElement(types[1], args[1], fail)]), types.every((type) => type.storageSafe === true),
+  )),
   ["range", {
     intrinsic: "iter.range", parameterTypes: ["number", "number", "number"],
-    returnType: { kind: "iterator", element: "number" },
+    returnType: iteratorType("number", true),
   }],
 ]);

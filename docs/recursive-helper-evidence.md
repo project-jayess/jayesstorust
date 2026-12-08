@@ -8,6 +8,9 @@ known arguments, literals, and expressions with a fixed result type.
 When a field depends on an unresolved input, a separate return path can
 supply the field's type.
 
+[Null guards](recursive-guard-evidence.md) also help return inference read
+fields from a nullable argument on the paths where the value is present.
+
 In the [runnable probe](../custom-test/recursive-helper-evidence/src/main.js),
 `build` passes a recursive callback to `decorate`. The helper's base case
 returns a record from a known numeric argument and a string literal. That

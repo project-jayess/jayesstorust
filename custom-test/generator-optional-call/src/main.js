@@ -16,7 +16,10 @@ function mark(state, digit, value) {
 
 function* result(present, state) {
   const callee = choose(present);
-  return callee?.(mark(state, 1, 19), (yield mark(state, 2, "argument")) ?? 23) ?? 42;
+  return callee?.(
+    (yield mark(state, 1, "first")) ?? 19,
+    (yield mark(state, 2, "second")) ?? 23
+  ) ?? 42;
 }
 
 function main() {
@@ -27,10 +30,12 @@ function main() {
   if (!missing.done || state.trace !== 0 || fallback.value !== 42) { return 1; }
   const selected = result(true, state);
   const first = next(selected);
-  if (first.done || first.value !== "argument" || state.trace !== 12) { return 2; }
+  if (first.done || first.value !== "first" || state.trace !== 1) { return 2; }
+  const second = next(selected);
+  if (second.done || second.value !== "second" || state.trace !== 12) { return 3; }
   const end = next(selected);
   const complete = completion(selected, 0);
-  if (!end.done || state.trace !== 12 || complete.value !== 42) { return 3; }
+  if (!end.done || state.trace !== 12 || complete.value !== 42) { return 4; }
   print(42);
   return 42;
 }

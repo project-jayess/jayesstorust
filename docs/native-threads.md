@@ -20,7 +20,7 @@ function main() {
 
 `join` waits for the typed result and consumes the underlying join handle. A [Jayess exception](exceptions.md) from the worker is thrown again on the joining thread, where a surrounding `catch` can handle it. A native worker panic still causes a native panic at the join site. Joining again through any alias produces a runtime error.
 
-`joinResult(handle)` also consumes the join handle and returns a record with `ok`, `value`, and `error`. On success, `ok` is true and `error` is null. On a [Jayess exception](exceptions.md) or a worker panic, `ok` is false, `value` is null, and `error` contains the message when available. Rust's default panic hook still prints native worker panic diagnostics to stderr.
+`joinResult(handle)` also consumes the join handle and returns a record with `ok`, `value`, and `error`. On success, `ok` is true and `error` is null. On a [Jayess exception](thread-typed-throws.md), `ok` is false and `error` holds the transferred value. On a native panic, `error` is a diagnostic string. Rust's default panic hook still prints native worker panic diagnostics to stderr.
 
 Workers may call other Jayess functions. The compiler rejects worker call paths that access module state or call external native dependencies, including the GUI. `sleep(milliseconds)` blocks the calling thread for whole nonnegative milliseconds. `hardwareConcurrency()` reports the available parallelism with a fallback of one. `currentId()` returns a string identifying the calling thread.
 

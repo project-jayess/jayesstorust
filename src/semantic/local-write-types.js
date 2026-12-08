@@ -3,12 +3,15 @@ import { isScalarStorage, joinTypes, sameType } from "./value-types.js";
 import { inferExpressionShape } from "./infer-expression-shape.js";
 import { inferScalarCall } from "./infer-scalar-call.js";
 import { inferCallableShape } from "./infer-callable-shape.js";
+import { inferPatternShape } from "./infer-pattern-shape.js";
 
 export function scalarStorageType(initial, writes) {
   return writes && isScalarStorage(initial) ? joinTypes([initial, writes]) : initial;
 }
 
-export function collectLocalWriteTypes(body, symbols, moduleScope, active = new Set(), captures) {
+export function collectLocalWriteTypes(body, symbols, moduleScope, {
+  recursiveAssumption, captures, active = new Set(recursiveAssumption ? [recursiveAssumption.fn] : []),
+} = {}) {
   const constraints = [];
   function block(statements, parent, parameters = []) {
     const locals = new Map(parameters.map((name) => [name, null]));
@@ -22,14 +25,12 @@ export function collectLocalWriteTypes(body, symbols, moduleScope, active = new 
   }
   function visit(node, find) {
     if (!node || typeof node !== "object") return;
-    if (node.kind === "declaration") {
+    if (node.kind === "declaration" || node.kind === "destructure") {
       constraints.push({ target: node.target, value: node.value, find, initializer: true });
     }
-    if (node.kind === "assignment" && node.target.kind === "identifier") {
-      const binding = find(node.target.name);
-      if (binding?.mutable) {
-        constraints.push({ target: binding.target, value: node.value, find });
-      }
+    if (node.kind === "patternAssignment" ||
+        (node.kind === "assignment" && node.target.kind === "identifier" && find(node.target.name)?.mutable)) {
+      constraints.push({ target: node.target, value: node.value, find });
     }
     if (node.kind === "closure") {
       const names = node.parameters.flatMap(({ pattern }) => [...bindingTargets(pattern)].map(({ target }) => target.name));
@@ -64,10 +65,28 @@ export function collectLocalWriteTypes(body, symbols, moduleScope, active = new 
   }
   block(body, (name) => captures?.shadows(name) || moduleScope?.bindings.has(name) ? null : undefined);
   if (constraints.every(({ initializer }) => initializer)) return new Map();
-  return solveWrites(constraints, symbols, active, captures);
+  return solveWrites(constraints, { symbols, active, captures, recursiveAssumption });
 }
 
-function solveWrites(constraints, symbols, active, captures) {
+function writeContext(find, types, analysis, bindings) {
+  const { symbols, active, captures, recursiveAssumption } = analysis;
+  const context = {
+    symbols,
+    recursiveAssumption,
+    lookup: (name) => {
+      if (bindings?.has(name)) return bindings.get(name);
+      const local = find(name);
+      return local === null ? captures?.lookup(name) : types.get(local?.target);
+    },
+    shadows: (name) => bindings?.has(name) || find(name) !== undefined,
+    call: (node) => inferScalarCall(node, context, symbols, active),
+    value: (node) => inferCallableShape(node, context, symbols, active),
+    withBindings: (projected) => writeContext(find, types, analysis, projected),
+  };
+  return context;
+}
+
+function solveWrites(constraints, analysis) {
   const initialized = new Set();
   const types = new Map();
   const writes = new Map();
@@ -75,25 +94,31 @@ function solveWrites(constraints, symbols, active, captures) {
   do {
     changed = false;
     for (const { target, value, find, initializer } of constraints) {
-      const context = {
-        symbols,
-        lookup: (name) => find(name) === null ? captures?.lookup(name) : types.get(find(name)?.target),
-        shadows: (name) => find(name) !== undefined,
-        call: (node) => inferScalarCall(node, context, symbols, active),
-        value: (node) => inferCallableShape(node, context, symbols, active),
-      };
+      const context = writeContext(find, types, analysis);
       const inferred = inferExpressionShape(value, context);
-      if (!inferred || (!initializer && !isScalarStorage(inferred))) continue;
-      if (initializer) initialized.add(target);
-      else writes.set(target, scalarStorageType(inferred, writes.get(target)));
-      if (!initialized.has(target)) continue;
-      const previous = types.get(target);
-      const joined = scalarStorageType(inferred, previous);
-      if (!sameType(joined, previous)) {
-        types.set(target, joined);
-        changed = true;
+      if (inferred === undefined) continue;
+      const slots = target.kind === "identifier" ? [[target, inferred]]
+        : inferPatternShape(target, inferred, context, { assignment: !initializer });
+      for (const [leaf, type] of slots ?? []) {
+        const slot = initializer ? leaf : mutableBindingTarget(leaf, type, find);
+        if (!slot) continue;
+        if (initializer) initialized.add(slot);
+        else writes.set(slot, scalarStorageType(type, writes.get(slot)));
+        if (!initialized.has(slot)) continue;
+        const previous = types.get(slot);
+        const joined = scalarStorageType(type, previous);
+        if (!sameType(joined, previous)) {
+          types.set(slot, joined);
+          changed = true;
+        }
       }
     }
   } while (changed);
   return writes;
+}
+
+function mutableBindingTarget(leaf, type, find) {
+  if (leaf.kind !== "identifier" || !isScalarStorage(type)) return undefined;
+  const local = find(leaf.name);
+  return local?.mutable ? local.target : undefined;
 }

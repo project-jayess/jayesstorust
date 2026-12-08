@@ -2,6 +2,7 @@ import { requireType } from "../semantic/check-expression.js";
 import { functionType, isFunctionType, isScalarStorage, nullable, recordType } from "../semantic/value-types.js";
 import { typedIntrinsic } from "./typed-intrinsic.js";
 import { canPassCallableArgument } from "../semantic/callable-argument.js";
+import { requireStringTaskRejections } from "../semantic/task-rejections.js";
 
 const token = "timerToken";
 const task = (result) => ({ kind: "asyncTask", result });
@@ -21,6 +22,7 @@ function scheduleOperation(name, arity) {
         !parameters.every((type, index) => canPassCallableArgument(type, callback.parameters[index]))) {
       fail(args[0], "Timer callback parameter types must match the argument array");
     }
+    requireStringTaskRejections(callback.result, args[0], `timers.${name}`, fail);
     const result = callback.result?.kind === "asyncTask" ? callback.result.result : callback.result;
     if (!isScalarStorage(result)) fail(args[0], "Timer callbacks must return a scalar or null, directly or through an async task");
     if (!callback.storageSafe) fail(args[0], "Timer callbacks require cycle-safe captures");

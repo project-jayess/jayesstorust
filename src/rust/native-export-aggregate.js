@@ -36,7 +36,7 @@ function shape(type, source, nameAt, input, path) {
 
 function aggregate(type, source, nameAt, input, path = []) {
   if (isNullableType(type)) return optionalAggregate(type.inner, source, nameAt, input, path);
-  if (!isAggregateType(type) || type.sparse) return undefined;
+  if (!isAggregateType(type) || type.sparse || (input && type.privateFields?.length)) return undefined;
   const fields = type.fields.map(([, element], index) => {
     const value = input ? `${source}.item_${index}` : `elements.${index}`;
     return shape(element, value, nameAt, input, [...path, index]);

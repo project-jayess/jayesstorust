@@ -1,3 +1,6 @@
+import { taskWithStoredValues } from "../semantic/task-storage.js";
+import { timerCallbackBuiltins } from "./timer-callbacks.js";
+
 const operation = (intrinsic, parameterTypes, returnType) => [
   intrinsic.split(".")[1], { intrinsic, parameterTypes, returnType },
 ];
@@ -11,8 +14,7 @@ export const timeBuiltins = new Map([
 ]);
 
 export const timerBuiltins = new Map([
-  operation("timers.sleep", ["number"], { kind: "asyncTask", result: "null" }),
+  operation("timers.sleep", ["number"], taskWithStoredValues("null")),
   ...timerCallbackBuiltins,
 ]);
-import { timerCallbackBuiltins } from "./timer-callbacks.js";
 

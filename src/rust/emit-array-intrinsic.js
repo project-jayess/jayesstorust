@@ -5,8 +5,7 @@ import { emitArraySearch } from "./emit-array-search.js";
 import { emitArrayCopy } from "./emit-array-copies.js";
 import { emitArrayCallback } from "./emit-array-callback.js";
 import { emitArrayJoin, emitArraySort } from "./emit-array-ordering.js";
-
-const validIndex = (name) => `${name} >= 0.0 && ${name}.fract() == 0.0 && ${name} < usize::MAX as f64`;
+import { copyRestTail, validArrayIndex as validIndex } from "./emit-rest-array.js";
 
 export function emitArrayIntrinsic(operation, args, types, result) {
   const [array, second, third] = args;
@@ -32,6 +31,7 @@ export function emitArrayIntrinsic(operation, args, types, result) {
     case "array.sort":
       return emitArraySort(args, types, result);
     case "array.mutable": {
+      if (types[0].restMinimum !== undefined) return copyRestTail(array, 0);
       const fields = types[0].fields.map(([, type], index) =>
         convertValue(readField("source", { type, index }), type, result.element));
       return `{ let source = ${array}; std::rc::Rc::new(std::cell::RefCell::new(vec![${fields.join(", ")}])) }`;

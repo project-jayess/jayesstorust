@@ -1,4 +1,5 @@
-import { rustAggregateFields, rustSizedBoxInner, rustReferencedScalar } from "../modules/rust-abi-types.js";
+import { rustAggregateFields, rustReferencedScalar } from "../modules/rust-abi-types.js";
+import { rustSizedBoxInner } from "../modules/rust-sized-box.js";
 import { rustBorrowedOption, rustOptionInner } from "../modules/rust-option-type.js";
 import { rustNestedSharedReference } from "../modules/rust-nested-reference.js";
 import { rustResult } from "../modules/rust-result-type.js";
@@ -14,7 +15,7 @@ import { emitRustSequenceResult } from "./emit-rust-sequence-result.js";
 import { rustIteratorItem } from "../modules/rust-iterator-type.js";
 import { emitIteratorHandle } from "./emit-iterator-handle.js";
 import { isMutableRustBytes } from "../modules/rust-byte-types.js";
-import { rustSharedPointer } from "../modules/rust-shared-pointer.js";
+import { rustSharedPointerResult } from "../modules/rust-shared-pointer.js";
 import { rustBorrowedCow, rustCowContent } from "../modules/rust-cow-type.js";
 import { emitRustCowResult } from "./emit-rust-cow.js";
 import { rustValueWrapper } from "../modules/rust-value-wrapper.js";
@@ -47,7 +48,7 @@ function resultValue(type, call, borrowed = false) {
   const poll = rustPoll(type);
   if (poll) return emitRustPollResult(poll, call, borrowed, resultValue);
   const borrowedBox = rustBorrowedBox(type);
-  if (borrowedBox) return resultValue(borrowedBox, call, true);
+  if (borrowedBox) return resultValue(borrowedBox, borrowed ? `*(${call})` : call, true);
   const wrapper = rustValueWrapper(type);
   if (wrapper) return emitRustWrapperResult(wrapper, call, borrowed, resultValue);
   const item = rustIteratorItem(type);
@@ -56,7 +57,7 @@ function resultValue(type, call, borrowed = false) {
   }
   const boxed = rustSizedBoxInner(type);
   if (boxed) return resultValue(boxed, borrowed ? `&**(${call})` : `*(${call})`, borrowed);
-  const shared = rustSharedPointer(type);
+  const shared = rustSharedPointerResult(type);
   if (shared) {
     const value = resultValue(shared.output, "shared_value.as_ref()", !shared.unsized);
     return `{ let shared_value = ${call}; ${value} }`;

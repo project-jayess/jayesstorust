@@ -1,4 +1,5 @@
 import { isCollectionMember } from "./collection-member.js";
+import { storedFields } from "../ast/aggregate-fields.js";
 import { isTransferable } from "./thread-values.js";
 import { isAggregateType, isFunctionType, isNativeHandleType, valueAlternatives } from "./value-types.js";
 
@@ -15,10 +16,11 @@ export function isShapedCompletion(type) {
   if (closedHandles.has(type) || (isNativeHandleType(type) && isCollectionMember(type))) return true;
   // Registration permits only listeners with cycle-safe captures.
   if (type?.kind === "eventEmitter") return true;
+  if (type?.kind === "iterator" || type?.kind === "asyncTask") return type.storageSafe === true;
   if (type?.kind === "channel") return isTransferable(type.element, false);
   if (type?.kind === "threadHandle") return isTransferable(type.result);
   if (isFunctionType(type)) return type.storageSafe === true;
-  if (isAggregateType(type)) return type.fields.every(([, field]) => isCompletionExample(field));
+  if (isAggregateType(type)) return storedFields(type).every(([, field]) => isCompletionExample(field));
   return ["sequence", "vector", "dictionary"].includes(type?.kind) && isCompletionExample(type.element);
 }
 

@@ -18,7 +18,7 @@ test("shared-pointer signatures keep ownership requirements on their contents", 
     pub fn nested_presence(value: Vec<Option<Rc<Option<i16>>>>) {}
     pub fn borrowed(value: &alloc::rc::Rc<String>) -> &Rc<String> {}
     pub fn static_argument(value: &'static Arc<str>) {}
-  `)), ["owned", "qualified", "sequence", "nested_presence", "borrowed"]);
+  `)), ["owned", "qualified", "borrowed_contents", "sequence", "nested_presence", "borrowed"]);
 });
 
 test("shared Rust pointers transpile and copy into independent Jayess values", async (t) => {

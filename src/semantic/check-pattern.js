@@ -15,7 +15,9 @@ export function projectPattern(pattern, type, check, fail, bind, options = {}) {
     bind(pattern, type);
     return;
   }
-  if (pattern.kind === "arrayPattern" && type?.kind !== "array") fail(pattern, "An array pattern requires an array value");
+  if (pattern.kind === "arrayPattern" && type?.kind !== "array" && type?.restMinimum === undefined) {
+    fail(pattern, "An array pattern requires an array value");
+  }
   if (pattern.kind === "objectPattern" && !isRecordType(type)) fail(pattern, "An object pattern requires an object value");
   const layout = { type, array: pattern.kind === "arrayPattern", excluded: new Set(), computedObjectKey: false };
   for (const projection of pattern.entries) {

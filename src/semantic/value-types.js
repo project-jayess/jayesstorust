@@ -1,13 +1,18 @@
-export function functionType(parameters, result, storageSafe = false) {
-  return { kind: "function", parameters, result, ...(storageSafe ? { storageSafe } : {}) };
+import { storedFields } from "../ast/aggregate-fields.js";
+
+export function functionType(parameters, result, storageSafe = false, throws, variadic) {
+  return { kind: "function", parameters, result, ...(storageSafe ? { storageSafe } : {}),
+    ...(throws === undefined ? {} : { throws }), ...(variadic ? { variadic } : {}) };
 }
 
 export function isFunctionType(type) {
   return type?.kind === "function";
 }
 
-export function recordType(fields, sparse = false) {
-  return sparse ? { kind: "record", fields: [...fields], sparse } : { kind: "record", fields: [...fields] };
+export function recordType(fields, sparse = false, classIdentity, privateFields) {
+  const record = { kind: "record", fields: [...fields], ...(sparse ? { sparse } : {}), ...(classIdentity ? { classIdentity } : {}) };
+  if (privateFields) record.privateFields = [...privateFields];
+  return record;
 }
 
 export function isRecordType(type) {
@@ -22,6 +27,17 @@ export function sequenceType(element) {
   return { kind: "sequence", element };
 }
 
+export function iteratorType(element, storageSafe = false) {
+  return { kind: "iterator", element, ...(storageSafe ? { storageSafe } : {}) };
+}
+
+export function taskType(result, rejection, storageSafe = false) {
+  return {
+    kind: "asyncTask", result, ...(rejection === undefined ? {} : { rejection }),
+    ...(storageSafe ? { storageSafe: true } : {}),
+  };
+}
+
 export function isAggregateType(type) {
   return isRecordType(type) || type?.kind === "array";
 }
@@ -34,6 +50,16 @@ export function isUnionType(type) {
   return type?.kind === "union";
 }
 
+export function storageDepth(type) {
+  return type?.storageDepth ?? (type?.storageSafe ? 0 : undefined);
+}
+
+export function shapeWithoutStorageSafety(type) {
+  if (storageDepth(type) === undefined) return type;
+  const { storageSafe, storageDepth: depth, ...shape } = type;
+  return shape;
+}
+
 export function joinTypes(types) {
   const members = new Map();
   let hasNull = false;
@@ -44,9 +70,26 @@ export function joinTypes(types) {
       add(type.inner);
     } else if (isUnionType(type)) {
       for (const member of type.members) add(member);
+    } else if (type?.kind === "asyncTask") {
+      const resultShape = { kind: type.kind, result: type.result };
+      const key = JSON.stringify(resultShape);
+      const previous = members.get(key);
+      if (!previous) members.set(key, type);
+      else {
+        const rejection = previous.rejection === undefined ? type.rejection
+          : type.rejection === undefined ? previous.rejection : joinTypes([previous.rejection, type.rejection]);
+        members.set(key, taskType(type.result, rejection, previous.storageSafe && type.storageSafe));
+      }
     } else {
-      const key = JSON.stringify(type?.storageSafe ? functionType(type.parameters, type.result) : type);
-      if (!members.has(key) || !type?.storageSafe) members.set(key, type);
+      const key = JSON.stringify(joinShape(type));
+      const depth = storageDepth(type);
+      const previous = members.get(key);
+      const previousDepth = storageDepth(previous);
+      const selected = !previous || depth === undefined || (previousDepth !== undefined && depth > previousDepth)
+        ? type : previous;
+      const forgetResult = isFunctionType(type) && sameTaskSignature(previous?.result, type.result) &&
+        previous.result.storageSafe !== type.result.storageSafe;
+      members.set(key, forgetResult ? { ...selected, result: shapeWithoutStorageSafety(selected.result) } : selected);
     }
   }
   for (const type of types) add(type);
@@ -54,6 +97,13 @@ export function joinTypes(types) {
   if (!ordered.length) return "null";
   const type = ordered.length === 1 ? ordered[0] : { kind: "union", members: ordered };
   return hasNull ? nullable(type) : type;
+}
+
+function joinShape(type) {
+  const shape = shapeWithoutStorageSafety(type);
+  // A task's storage proof does not change the callable's Rust signature.
+  return isFunctionType(type) && type.result?.kind === "asyncTask"
+    ? { ...shape, result: shapeWithoutStorageSafety(type.result) } : shape;
 }
 
 export function nullable(type) {
@@ -64,7 +114,7 @@ export function containsFunction(type) {
   if (type?.kind === "sequence") return containsFunction(type.element);
   if (isNullableType(type)) return containsFunction(type.inner);
   if (isUnionType(type)) return type.members.some(containsFunction);
-  return isFunctionType(type) || (isAggregateType(type) && type.fields.some(([, field]) => containsFunction(field)));
+  return isFunctionType(type) || (isAggregateType(type) && storedFields(type).some(([, field]) => containsFunction(field)));
 }
 
 export function sameType(left, right) {
@@ -73,23 +123,35 @@ export function sameType(left, right) {
     return left.payload.length === right.payload.length &&
       left.payload.every((type, index) => sameType(type, right.payload[index]));
   }
-  if (left?.kind === "threadHandle" && right?.kind === "threadHandle") return sameType(left.result, right.result);
-  if (left?.kind === "asyncTask" && right?.kind === "asyncTask") return sameType(left.result, right.result);
+  if (left?.kind === "threadHandle" && right?.kind === "threadHandle") {
+    return sameType(left.result, right.result) && sameType(left.throws, right.throws);
+  }
+  if (left?.kind === "asyncTask" && right?.kind === "asyncTask") {
+    return left.storageSafe === right.storageSafe && sameTaskSignature(left, right);
+  }
   if (left?.kind === "channel" && right?.kind === "channel") return sameType(left.element, right.element);
-  if (left?.kind === "vector" && right?.kind === "vector") return sameType(left.element, right.element);
+  if (left?.kind === "vector" && right?.kind === "vector") {
+    return left.restMinimum === right.restMinimum && sameType(left.element, right.element);
+  }
   if (left?.kind === "dictionary" && right?.kind === "dictionary") return sameType(left.element, right.element);
   if (left?.kind === "sequence" && right?.kind === "sequence") return sameType(left.element, right.element);
-  if (left?.kind === "iterator" && right?.kind === "iterator") return sameType(left.element, right.element);
+  if (left?.kind === "iterator" || right?.kind === "iterator") {
+    return sameIteratorElement(left, right) && left.storageSafe === right.storageSafe;
+  }
   if (isNullableType(left) && isNullableType(right)) return sameType(left.inner, right.inner);
   if (isUnionType(left) && isUnionType(right)) {
     return left.members.length === right.members.length && left.members.every((member, index) => sameType(member, right.members[index]));
   }
   if (isFunctionType(left) && isFunctionType(right)) {
-    return left.storageSafe === right.storageSafe && sameCallableSignature(left, right);
+    return storageDepth(left) === storageDepth(right) && sameCallableSignature(left, right);
   }
   if (!isAggregateType(left) || left.kind !== right?.kind) return false;
-  return left.sparse === right.sparse && left.fields.length === right.fields.length && left.fields.every(([name, type], index) => {
-    const [otherName, otherType] = right.fields[index];
+  if (left.classIdentity?.id !== right.classIdentity?.id) return false;
+  if (left.sparse !== right.sparse || left.fields.length !== right.fields.length) return false;
+  const fields = storedFields(left);
+  const otherFields = storedFields(right);
+  return fields.length === otherFields.length && fields.every(([name, type], index) => {
+    const [otherName, otherType] = otherFields[index];
     return name === otherName && sameType(type, otherType);
   });
 }
@@ -111,28 +173,76 @@ export function canAssign(actual, expected) {
 
 export function sameCallableSignature(left, right) {
   return isFunctionType(left) && isFunctionType(right)
-    && sameType(left.result, right.result) && left.parameters.length === right.parameters.length
+    && left.variadic?.minimum === right.variadic?.minimum
+    && sameType(left.result, right.result) && sameType(left.throws, right.throws) && left.parameters.length === right.parameters.length
     && left.parameters.every((type, index) => sameType(type, right.parameters[index]));
 }
 
-export function canForgetCallableStorage(actual, expected) {
-  return actual?.storageSafe && !expected?.storageSafe && sameCallableSignature(actual, expected);
+export function sameIteratorElement(left, right) {
+  return left?.kind === "iterator" && right?.kind === "iterator" && sameType(left.element, right.element);
+}
+
+export function sameTaskSignature(left, right) {
+  return left?.kind === "asyncTask" && right?.kind === "asyncTask" &&
+    sameType(left.result, right.result) && sameType(left.rejection, right.rejection);
+}
+
+export function sameCallableTaskLayout(left, right) {
+  return isFunctionType(left) && isFunctionType(right) && sameTaskSignature(left.result, right.result) &&
+    sameCallableSignature({ ...left, result: right.result }, right);
+}
+
+export function canForgetStorageSafety(actual, expected) {
+  if (sameCallableTaskLayout(actual, expected) && actual.result.storageSafe && !expected.result.storageSafe) {
+    const depth = storageDepth(actual);
+    const maximum = storageDepth(expected);
+    return maximum === undefined || (depth !== undefined && depth <= maximum);
+  }
+  return storageDepth(actual) !== undefined && storageDepth(expected) === undefined &&
+    (sameCallableSignature(actual, expected) || sameIteratorElement(actual, expected) || sameTaskSignature(actual, expected));
+}
+
+export function canWidenStorageDepth(actual, expected) {
+  const depth = storageDepth(actual);
+  const maximum = storageDepth(expected);
+  return depth !== undefined && maximum !== undefined && depth <= maximum &&
+    sameCallableSignature(actual, expected);
+}
+
+export function canWidenTaskRejection(actual, expected) {
+  return actual?.kind === "asyncTask" && expected?.kind === "asyncTask" &&
+    (!expected.storageSafe || actual.storageSafe === true) &&
+    sameType(actual.result, expected.result) &&
+    (actual.rejection === undefined ||
+      (expected.rejection !== undefined && canAssign(actual.rejection, expected.rejection)));
 }
 
 export function typeName(type) {
   if (type?.kind === "eventEmitter") return `event emitter (${type.payload.map(typeName).join(", ")})`;
-  if (type?.kind === "iterator") return `iterator of ${typeName(type.element)}`;
+  if (type?.kind === "iterator") {
+    return `iterator of ${typeName(type.element)}${type.storageSafe ? " with cycle-safe storage" : ""}`;
+  }
   if (type?.kind === "threadHandle") return `thread handle returning ${typeName(type.result)}`;
-  if (type?.kind === "asyncTask") return `async task returning ${typeName(type.result)}`;
+  if (type?.kind === "asyncTask") {
+    const rejection = type.rejection === undefined ? "" : ` and rejecting with ${typeName(type.rejection)} or string`;
+    return `async task returning ${typeName(type.result)}${rejection}${type.storageSafe ? " with cycle-safe storage" : ""}`;
+  }
   if (type?.kind === "channel") return `channel of ${typeName(type.element)}`;
-  if (type?.kind === "vector") return `resizable array of ${typeName(type.element)}`;
+  if (type?.kind === "vector") return type.restMinimum === undefined
+    ? `resizable array of ${typeName(type.element)}` : `rest array of ${typeName(type.element)}`;
   if (type?.kind === "dictionary") return `mutable object of ${typeName(type.element)}`;
   if (type?.kind === "sequence") return `sequence of ${typeName(type.element)}`;
   if (isNullableType(type)) return `${typeName(type.inner)} or null`;
   if (isUnionType(type)) return type.members.map(typeName).join(" or ");
-  if (isRecordType(type)) return `object with fields {${type.fields.map(([name]) => name).join(", ")}}`;
+  if (isRecordType(type)) return type.classIdentity ? `instance of '${type.classIdentity.name}'`
+    : `object with fields {${type.fields.map(([name]) => name).join(", ")}}`;
   if (type?.kind === "array") return `array [${type.fields.map(([, field]) => typeName(field)).join(", ")}]`;
-  return isFunctionType(type) ? `function with ${type.parameters.length} parameters returning ${typeName(type.result)}` : type;
+  if (isFunctionType(type)) {
+    if (type.variadic) return `variadic function returning ${typeName(type.result)}`;
+    const captures = type.storageDepth === undefined ? "" : ` with live capture depth ${type.storageDepth}`;
+    return `function with ${type.parameters.length} parameters returning ${typeName(type.result)}${captures}`;
+  }
+  return type;
 }
 
 export function isSharedType(type) {

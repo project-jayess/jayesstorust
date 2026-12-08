@@ -1,4 +1,4 @@
-import { arrayType, nullable, sequenceType } from "../semantic/value-types.js";
+import { arrayType, iteratorType, nullable, sequenceType } from "../semantic/value-types.js";
 import { rustBorrowedBox } from "./rust-borrowed-box.js";
 import { rustBorrowedTuple, rustTupleFields } from "./rust-tuple-types.js";
 import { rustByteArrayLength, rustFixedArrayFields } from "./rust-fixed-array.js";
@@ -6,7 +6,7 @@ import { isRustConvertedNumber } from "./rust-number-types.js";
 import { rustIteratorItem } from "./rust-iterator-type.js";
 import { rustResult } from "./rust-result-type.js";
 import { isMutableRustBytes } from "./rust-byte-types.js";
-import { rustSharedPointer } from "./rust-shared-pointer.js";
+import { rustSharedPointer, rustSharedPointerResult } from "./rust-shared-pointer.js";
 import { rustBorrowedCow, rustCowContent } from "./rust-cow-type.js";
 import { rustValueWrapper } from "./rust-value-wrapper.js";
 import { rustBorrowedMapItem, rustDictionary } from "./rust-dictionary-type.js";
@@ -20,6 +20,9 @@ import { rustBorrowGuard } from "./rust-borrow-guard.js";
 import { payloadEnumShape, rustPayloadEnum } from "./rust-payload-enum.js";
 import { rustBorrowedOption, rustOptionInner, rustOptionLayout } from "./rust-option-type.js";
 import { rustNestedSharedReference } from "./rust-nested-reference.js";
+import { rustSequenceLayout } from "./rust-sequence-type.js";
+import { rustBorrowedRow } from "./rust-borrowed-row.js";
+import { rustSizedBoxInner } from "./rust-sized-box.js";
 
 export function rustAggregateFields(type) {
   return rustTupleFields(rustBorrowedTuple(type) ?? type) ?? rustFixedArrayFields(type);
@@ -49,7 +52,7 @@ function inputType(type, allowBorrowedItems) {
   const borrowedBox = rustBorrowedBox(type);
   if (borrowedBox) return map(borrowedBox);
   const wrapper = rustValueWrapper(type);
-  if (wrapper) return map(wrapper.inner);
+  if (wrapper) return map(wrapper.input);
   const boxed = rustSizedBoxInner(type);
   if (boxed) return map(boxed);
   const shared = rustSharedPointer(type);
@@ -66,24 +69,19 @@ function inputType(type, allowBorrowedItems) {
 
 const sequenceItems = new Set(["f64", "bool", "char", "String", "()"]);
 
-function sequenceItemSyntax(type) {
-  const match = /^(?:(?:&(?:'static )?)?Vec<(.+)>|&(?:'static )?\[(.+)\]|Box<\[(.+)\]>)$/u.exec(type);
-  return match?.[1] ?? match?.[2] ?? match?.[3];
-}
-
 function isOwnedSequenceItem(type) {
   // Element conversion can clone a Jayess value into a short-lived Rust local.
   // Any references required by a collection must come from longer-lived input storage.
+  if (type.includes("&")) return false;
   const inner = rustOptionInner(type);
   if (inner) return isOwnedSequenceItem(inner);
-  if (type.startsWith("&")) return false;
   const sum = rustPayloadEnum(type);
-  if (sum) return sum.variants.every(({ payload }) => !payload.includes("&") && isOwnedSequenceItem(payload));
+  if (sum) return sum.variants.every(({ payload }) => isOwnedSequenceItem(payload));
   const poll = rustPoll(type);
   if (poll) return isOwnedSequenceItem(poll.inner);
   if (rustByteArrayLength(type) !== undefined) return true;
   const wrapper = rustValueWrapper(type);
-  if (wrapper) return Boolean(inputType(wrapper.inner, false));
+  if (wrapper) return Boolean(inputType(wrapper.input, false));
   const pointer = rustSharedPointer(type);
   if (pointer) return Boolean(inputType(pointer.input, false));
   if (type === "Box<str>" || rustNativeText(type)?.ownership === "boxedSlice") return true;
@@ -95,7 +93,7 @@ function isOwnedSequenceItem(type) {
   const fields = rustAggregateFields(type);
   if (fields) return fields.every(isOwnedSequenceItem);
   if (type.startsWith("Vec<") || type.startsWith("Box<[")) {
-    const item = sequenceItemSyntax(type);
+    const item = rustSequenceLayout(type)?.item;
     return Boolean(item && isOwnedSequenceItem(item));
   }
   return sequenceItems.has(type) || isRustConvertedNumber(type) || rustNativeText(type)?.ownership === "ownedBuffer"
@@ -103,17 +101,24 @@ function isOwnedSequenceItem(type) {
 }
 
 export function rustSequenceItem(type, allowBorrowedItems = true) {
-  const item = sequenceItemSyntax(type);
+  const item = rustSequenceLayout(type)?.item;
   if (!item || item === "u8") return undefined;
   const scalar = rustOptionInner(item) ?? item;
   const borrowed = allowBorrowedItems && (rustBorrowedTextItem(item) || rustStoredTextItem(item) ||
-    rustBorrowedMapItem(scalar) || rustBorrowedTextCollectionItem(scalar));
+    rustBorrowedMapItem(scalar) || rustBorrowedTextCollectionItem(scalar) || rustBorrowedSequenceRow(item));
   return borrowed || isOwnedSequenceItem(scalar) ? item : undefined;
+}
+
+export function rustBorrowedSequenceRow(item) {
+  if (rustBorrowedTextItem(item) || rustStoredTextItem(item)) return undefined;
+  return rustBorrowedRow(item, isOwnedSequenceItem);
 }
 
 export function rustSequenceElement(type, allowBorrowedItems = true) {
   const item = rustSequenceItem(type, allowBorrowedItems);
   if (!item) return undefined;
+  const plan = allowBorrowedItems && rustBorrowedSequenceRow(item);
+  if (plan) return inputType(plan.storage, false);
   const optional = rustOptionInner(item);
   const scalar = optional ?? item;
   const borrowedRow = rustBorrowedMapItem(scalar) || rustBorrowedTextCollectionItem(scalar);
@@ -162,13 +167,6 @@ export function rustReferencedScalar(type) {
   return scalar === "f64" || scalar === "bool" || scalar === "char" || isRustConvertedNumber(scalar)
     ? scalar : undefined;
 }
-export function rustSizedBoxInner(type) {
-  const inner = /^Box<(.+)>$/u.exec(type)?.[1];
-  if (inner === "str" || inner === "[u8]" || rustNativeTextSlice(inner) ||
-      (inner?.startsWith("[") && rustSequenceItem(type))) return undefined;
-  return inner;
-}
-
 export function jayessRustReturnType(type, borrowed = false) {
   const nestedReference = rustNestedSharedReference(type);
   if (nestedReference) return jayessRustReturnType(nestedReference, true);
@@ -182,24 +180,30 @@ export function jayessRustReturnType(type, borrowed = false) {
   const borrowedBox = rustBorrowedBox(type);
   if (borrowedBox) return jayessRustReturnType(borrowedBox, true);
   const wrapper = rustValueWrapper(type);
-  if (wrapper) return jayessRustReturnType(wrapper.inner, borrowed || wrapper.borrowed || wrapper.pinned);
+  if (wrapper?.pinned) return jayessRustReturnType(wrapper.output, wrapper.borrowOutput);
+  if (wrapper) return jayessRustReturnType(wrapper.inner, borrowed || wrapper.borrowed);
   const result = rustResult(type);
   if (result) return jayessRustReturnType(result.success, borrowed || result.borrowed);
   const item = rustIteratorItem(type);
   if (item) {
     if (borrowed) return undefined;
     const element = jayessRustReturnType(item);
-    return element && { kind: "iterator", element };
+    return element && iteratorType(element, true);
   }
   const boxed = rustSizedBoxInner(type);
   if (boxed) return jayessRustReturnType(boxed, borrowed);
-  const pointer = rustSharedPointer(type);
+  const pointer = rustSharedPointerResult(type);
   if (pointer) return jayessRustReturnType(pointer.output, !pointer.unsized);
   const borrowedOption = rustBorrowedOption(type);
   const inner = rustOptionInner(borrowedOption ?? type);
   if (inner) return rustOptionLayout(jayessRustReturnType(inner, borrowed || Boolean(borrowedOption)))?.type;
   const fields = rustAggregateFields(type);
-  if (!fields) return valueLeaf(type);
+  if (!fields) {
+    const sequence = rustSequenceLayout(type);
+    if (!sequence || sequence.item === "u8") return valueLeaf(type);
+    const element = jayessRustReturnType(sequence.item, borrowed || !sequence.owned);
+    return element && sequenceType(element);
+  }
   const shared = borrowed || type.startsWith("&");
   const elements = fields.map((field) => jayessRustReturnType(field, shared));
   return elements.includes(undefined) ? undefined : arrayType(elements);

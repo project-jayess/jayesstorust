@@ -12,7 +12,7 @@ export function* tokenize(source, filename, offset = 0, templateContext = []) {
   const braces = [...templateContext];
   const fail = (at, message) => { throw syntaxError(source, filename, at, message); };
   const trivia = /(?:\s+|\/\/[^\r\n\u2028\u2029]*|\/\*[\s\S]*?\*\/)+/y;
-  const token = /(?<number>(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?)|(?<word>[A-Za-z_$][\w$]*)|(?<string>"(?:[^"\\\r\n]|\\[^\r\n])*"|'(?:[^'\\\r\n]|\\[^\r\n])*')|\.\.\.|===|!==|==|!=|<=|>=|=>|&&|\|\||\?\?|\?\.(?!\d)|\+\+|--|\*\*|[\[\]().,{}=?:;<>!+*/%-]/y;
+  const token = /(?<number>(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?)|(?<word>[A-Za-z_$][\w$]*)|(?<privateName>#[A-Za-z_$][\w$]*)|(?<string>"(?:[^"\\\r\n]|\\[^\r\n])*"|'(?:[^'\\\r\n]|\\[^\r\n])*')|\.\.\.|===|!==|==|!=|<=|>=|=>|&&|\|\||\?\?|\?\.(?!\d)|\+\+|--|\*\*|[\[\]().,{}=?:;<>!+*/%-]/y;
 
   while (offset < source.length) {
     trivia.lastIndex = offset;
@@ -42,6 +42,7 @@ export function* tokenize(source, filename, offset = 0, templateContext = []) {
     if (match.groups.number !== undefined) kind = "number";
     if (match.groups.string !== undefined) kind = "string";
     if (match.groups.word !== undefined && !keywords.has(value)) kind = "identifier";
+    if (match.groups.privateName !== undefined) kind = "privateName";
     const item = { kind, text: value, offset };
     if (value === "<" && braces.length) item.templateContext = [...braces];
     if (braces.length && (value === "{" || value === "}")) {

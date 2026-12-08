@@ -10,11 +10,19 @@ Write `{ name, active }` as shorthand for `{ name: name, active: active }`. Each
 
 Run `node custom-test/object-shorthand/run.js` to verify shorthand, spread, and object rest through a native executable that prints `42`.
 
-For a receiver with one known aggregate shape and a possible `null` value, use `receiver?.field` or `receiver?.[key]`. Optional access returns `null` for a null receiver and skips the key expression on that path. Repeat `?.` at each nullable step.
+Field and index reads use the selected layout when a receiver has several
+possible fixed aggregate shapes. A named read with `.` requires the field
+in every layout. Computed reads and optional reads yield `null` for a
+missing field or index. Use `receiver?.field` or `receiver?.[key]` on a
+nullable receiver. A computed key runs once for a present receiver, and
+optional access skips it when the receiver is `null`. Repeat `?.` at each
+nullable step. [Recursive example](recursive-nullable-evidence.md)
 
 Writes update existing slots through any alias, including a `const` binding. A computed write checks the value against the selected slot's inferred type. An absent destination or incompatible value produces a runtime error. Explicit constructors provide [resizable arrays](resizable-arrays.md) and [mutable objects](mutable-objects.md).
 
 Declaration and assignment patterns support array positions and elisions, object shorthand and aliases, computed string keys, and nesting. A default runs only when its projected value is `null`, including a missing element or field. A final rest binding receives a new aggregate containing the remaining entries. Computed keys are evaluated once and excluded from object rest. A present field whose value is `null` remains enumerable. The source expression runs once, and bindings or writes are processed in pattern order.
+
+In generators, [destructuring patterns can suspend](generator-patterns.md) at computed keys, defaults, and member assignment targets.
 
 ```js
 const [{ name: label = "items" }, , ...counts] = [{}, 0, 42];

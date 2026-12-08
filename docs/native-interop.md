@@ -65,6 +65,8 @@ Run `node custom-test/rust-scalar-interop/run-sequences.js` to verify numeric ve
 Vectors and slices can also contain `Option<T>` elements for the supported number, boolean, and string types. A missing element becomes `null`, and an outer Rust option still controls whether the entire sequence is present. Inputs can combine compatible values and nulls in fixed arrays, or use resizable arrays and sequences of compatible elements. Run `node custom-test/rust-optional-sequences/run.js` to verify optional elements, UTF-8, and ownership.
 
 See [Rust sequences of fixed aggregates](rust-aggregate-sequences.md) for vectors and slices containing tuples or fixed arrays.
+See [borrowed Rust input rows](rust-borrowed-input-rows.md) for call-scoped shared references inside those aggregates.
+See [returned Rust rows](rust-result-rows.md) for borrowed fields and fallible elements.
 
 See [nested Rust sequences](rust-nested-sequences.md) for ragged vectors, borrowed outer slices, and optional rows.
 
@@ -89,6 +91,9 @@ Run `node custom-test/rust-scalar-interop/run-result.js` to verify successful re
 Run `node custom-test/rust-recoverable-errors/run.js` to verify I/O errors, boxed errors, and nested results.
 
 ## Tuples
+
+[Const-generic Rust functions](rust-const-functions.md) can infer `usize`
+array dimensions from fixed Jayess arguments before generating the call.
 
 Shared tuple references such as `&(String, Option<i16>)` use the same fixed Jayess arrays as owned tuples. Inputs borrow temporary Rust tuples for the call. Returned tuples copy their supported fields recursively into Jayess storage. A shared return cannot transfer ownership of iterator fields. Run `node custom-test/rust-borrowed-tuples/run.js` to verify nullable borrows, nested fields, and copy independence.
 
@@ -180,6 +185,8 @@ Wrap an aggregate parameter descriptor in `{ $nullable: shape }` to accept eithe
 Run `node custom-test/shared-library/run.js` to build a native host and verify scalar, optional, and fixed-array exports. The host in `dist/` can load the adjacent library when launched directly.
 
 Both file APIs write `jayess.h` alongside the shared-library project's `Cargo.toml` and return its absolute `headerPath`. Include the generated header from C or C++ for function prototypes and aggregate layouts. Export names must be usable as identifiers in both languages. The manual probe copies the header beside the built library and host.
+
+See [shared-library parameter binding](native-export-parameters.md) for destructured parameters, defaults, and fixed native signatures for rest parameters.
 
 See [shared-library strings and bytes](native-export-buffers.md) for pointer-and-length parameters, owned results, and the generated release function.
 

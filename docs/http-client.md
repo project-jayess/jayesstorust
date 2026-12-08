@@ -6,4 +6,7 @@ Consume the request with `await` or `waitSync`. A positive whole `timeoutMillis`
 
 The client uses a pinned Rust `ureq` dependency. Use `transpileFile()` to generate the Cargo project without building or `compileFile()` to build it. The client uses direct connections and returns redirects as responses. See [HTTP request controls](http-client-controls.md) for timeout and cancellation helpers.
 
+Consuming a request task starts the transport on a native worker and
+[dispatches due timer callbacks](http-scheduled-client.md) on the waiting thread.
+
 Run `node custom-test/http-client/run.js` to verify both project modes. The native probe serves a chunked JSON response over loopback and prints `42`. The executable is saved in `custom-test/http-client/dist/`.

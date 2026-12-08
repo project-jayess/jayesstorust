@@ -1,0 +1,2 @@
+[dependencies]
+result-rows = { package = "jayess-result-rows-probe", path = "native" }

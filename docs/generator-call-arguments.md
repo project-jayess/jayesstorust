@@ -36,8 +36,9 @@ by argument type, and named or inline callbacks retain contextual typing.
 An optional call such as `callback?.((yield "argument") ?? 42)` evaluates
 its receiver first. A null receiver skips every argument. A present
 receiver remains selected through suspension, even if another binding
-later supplies a different callable. Use one yield per evaluated expression
-path. The same rules apply to call statements inside a generator.
+later supplies a different callable. A call can
+[suspend multiple times](generator-expression-stages.md) while evaluating
+its arguments. The same rules apply to call statements inside a generator.
 
 Run `node custom-test/generator-call-arguments/run.js` for evaluation order
 and typed callbacks, `node custom-test/generator-call-target/run.js` for

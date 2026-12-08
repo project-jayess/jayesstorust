@@ -18,7 +18,7 @@ test("inferred callable object shapes require every possible key", () => {
 for (const [probe, description] of [
   ["callable-computed-keys", "select between inferred keys"],
   ["callable-rest-shape", "infer extra fields and positions from rest binding uses"],
-  ["callable-rest-arity", "infer a fixed arity from standalone rest parameter uses"],
+  ["callable-rest-arity", "infer a minimum argument count from standalone rest parameter uses"],
 ]) test(`native callable patterns ${description}`, { skip: !cargoAvailable }, async (t) => {
   const source = readFileSync(new URL(`../custom-test/${probe}/src/main.js`, import.meta.url), "utf8");
   const { entry, output } = fixture(t, source);

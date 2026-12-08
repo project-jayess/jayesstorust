@@ -22,6 +22,7 @@ test("shared Rust options respect lifetime and payload restrictions", () => {
   assert.deepEqual(signatures, {
     relay: { parameters: ["&Option<String>"], result: "&Option<String>" },
     cached: { parameters: [], result: "&'static Option<Option<i16>>" },
+    stored_borrows: { parameters: ["Vec<&Option<i16>>"], result: "()" },
   });
 });
 

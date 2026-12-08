@@ -33,29 +33,35 @@ function entry(identifier, refinement, writes) {
   return { binding, name, refinement };
 }
 
-function comparisonFact(condition, truth, writes) {
+export function nullComparisonRefinement(condition, truth, typeOf) {
   if (condition.kind !== "binary" || !["===", "==", "!==", "!="].includes(condition.operator)) return undefined;
   const node = condition.left.kind === "null" ? condition.right : condition.left;
   const other = node === condition.left ? condition.right : condition.left;
   if (other.kind !== "null" || node.kind !== "identifier" || node.member) return undefined;
-  if (!isNullableType(node.type)) return undefined;
+  const type = typeOf(node);
+  if (!isNullableType(type)) return undefined;
   const equal = condition.operator.startsWith("=");
-  return entry(node, truth === equal ? "null" : node.type.inner, writes);
+  return { identifier: node, refinement: truth === equal ? "null" : type.inner };
 }
 
 export function refineGuardBranch(condition, truth, writes) {
-  const outcomes = guardOutcomes(condition, writes);
+  const outcomes = guardOutcomes(condition, (test, result) => {
+    const predicate = predicateRefinement(test, result);
+    if (predicate) return entry(predicate.argument, predicate.type, writes);
+    const comparison = nullComparisonRefinement(test, result, (node) => node.type);
+    return comparison && entry(comparison.identifier, comparison.refinement, writes);
+  });
   return truth ? outcomes.truthy : outcomes.falsy;
 }
 
-function guardOutcomes(condition, writes) {
+export function guardOutcomes(condition, findFact) {
   if (condition.kind === "unary" && condition.operator === "!") {
-    const { truthy, falsy } = guardOutcomes(condition.operand, writes);
+    const { truthy, falsy } = guardOutcomes(condition.operand, findFact);
     return { truthy: falsy, falsy: truthy };
   }
   if (condition.kind === "binary" && ["&&", "||"].includes(condition.operator)) {
-    const left = guardOutcomes(condition.left, writes);
-    const right = guardOutcomes(condition.right, writes);
+    const left = guardOutcomes(condition.left, findFact);
+    const right = guardOutcomes(condition.right, findFact);
     if (condition.operator === "&&") {
       return {
         truthy: new Map([...left.truthy, ...right.truthy]),
@@ -68,8 +74,7 @@ function guardOutcomes(condition, writes) {
     };
   }
   const facts = (truth) => {
-    const predicate = predicateRefinement(condition, truth);
-    const fact = predicate ? entry(predicate.argument, predicate.type, writes) : comparisonFact(condition, truth, writes);
+    const fact = findFact(condition, truth);
     return new Map(fact ? [[fact.binding, fact]] : []);
   };
   return { truthy: facts(true), falsy: facts(false) };

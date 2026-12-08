@@ -5,6 +5,7 @@ import { hasNumericSignature, numericVariant } from "./function-signature.js";
 import { scalarReturnSummary } from "./infer-scalar-call.js";
 import { callableParameterTypes } from "./callable-parameters.js";
 import { inferRecursiveSeed } from "./recursive-seed.js";
+import { resolveRecursiveSignatures } from "./recursive-signature-inference.js";
 
 export function registerSpecializations(fn, symbols, scope, fail) {
   const variants = [];
@@ -17,33 +18,35 @@ export function registerSpecializations(fn, symbols, scope, fail) {
   fn.callableParameterTypes = (expected, node, diagnose, active) =>
     callableParameterTypes(fn.parameters, expected, node, diagnose, { outer, symbols, active, body: fn.body });
   fn.variants = variants;
-  fn.specialize = (actualTypes) => {
-    const previous = variants.find(({ argumentTypes }) =>
+  fn.specialize = (types, inference, variadic) => inference ? specialize(types, inference, variadic)
+    : resolveRecursiveSignatures((pass) => specialize(types, pass, variadic), fail, fn.name);
+
+  function specialize(actualTypes, inference, variadic) {
+    const previous = variants.find(({ argumentTypes, variadic: other }) =>
+      other?.minimum === variadic?.minimum &&
       argumentTypes.length === actualTypes.length && argumentTypes.every((type, index) => sameType(type, actualTypes[index])));
     if (previous) return previous;
-    if (variants.some((variant) => !variant.returnType)) {
-      fail(fn.name, "Recursive calls must preserve argument types");
+    const diagnose = inference.failWith(fail);
+    if (variants.some((variant) => !variant.returnType && Boolean(variant.variadic) === Boolean(variadic))) {
+      diagnose(fn.name, "Recursive calls must preserve argument types");
     }
     const suffix = variants.length ? `_${variants.length}` : "";
     const { parameters, body } = structuredClone({ parameters: fn.parameters, body: fn.body });
     const variant = {
       name: fn.name, rustName: fn.rustName + suffix, rustPath: fn.rustPath + suffix,
-      argumentTypes: actualTypes, params: [], body: [...parameterStatements(parameters, actualTypes), ...body],
-      inferRecursiveSeed: () => inferRecursiveSeed(fn, actualTypes),
+      argumentTypes: actualTypes, params: [], body: [...parameterStatements(parameters, actualTypes, variadic), ...body],
+      variadic, inferRecursiveSeed: () => inferRecursiveSeed(fn, actualTypes, variadic),
     };
     variants.push(variant);
-    variant.returnType = resolveBindings(variant, symbols, fail, scope);
-    delete variant.returnEvidence;
-    delete variant.inferRecursiveSeed;
-    if (variant.recursiveReturn && !sameType(variant.returnType, variant.recursiveReturn)) {
-      fail(fn.name, "Recursive return inference requires a stable result type; establish a matching base-case return");
-    }
+    inference.track(fn, variant);
+    const assumption = { fn, argumentTypes: actualTypes, type: inference.findAssumption(variant)?.returnType };
+    variant.returnType = resolveBindings(variant, symbols, diagnose, scope, assumption, inference);
     return variant;
-  };
+  }
 }
 
 export function completeSpecializations(module) {
   for (const fn of module.functions) {
-    if (!fn.variants.length && hasNumericSignature(fn)) numericVariant(fn);
+    if (!fn.classRole && !fn.variants.length && hasNumericSignature(fn)) numericVariant(fn);
   }
 }

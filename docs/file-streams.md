@@ -11,6 +11,11 @@ Import these operations from `jayess:stream`.
 
 For use with `await`, see [stream tasks](async-streams.md).
 Use [stream collection](stream-collection.md) to read complete bytes or UTF-8 text with an optional byte limit.
+Use [text stream helpers](stream-text.md) to write UTF-8 text or validate it during piping.
+Use [chunk iterators](stream-chunks.md) to consume a bounded number of byte chunks lazily.
+Use [tee and batch piping](stream-pipe-batch.md) to copy to two destinations or process a list of stream pairs.
+Use [cancellable piping](stream-cancellation.md) to stop a copy with a shared token.
+Use [streaming file copies](stream-copy.md) to copy between paths and close both files automatically.
 
 Use `isFileReader(value)` and `isFileWriter(value)` to narrow values retrieved from [maps and sets](collection-handle-identity.md#file-streams).
 

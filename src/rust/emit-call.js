@@ -6,7 +6,7 @@ import { emitNativeArgument } from "./emit-native-argument.js";
 import { readField } from "./emit-object.js";
 import { emitRustCrateCall } from "./emit-rust-crate-call.js";
 import { emitThreadSpawn } from "./emit-thread.js";
-import { convertValue } from "./emit-union.js";
+import { emitCallableArguments } from "./emit-callable-arguments.js";
 import { emitWorkerBatch } from "./emit-workqueue.js";
 import { quotedString } from "./value-types.js";
 
@@ -16,23 +16,28 @@ export function emitCall(call, emit, readBinding) {
   if (target?.worker) {
     const input = call.args[1];
     const spawn = target.intrinsic === "async.spawn" ? emitAsyncSpawn : emitThreadSpawn;
-    return spawn(target.worker, emit(input, false), input.type);
+    return spawn(target.worker, emit(input, false), input.type, target.returnType);
   }
 
-  function invoke(emitArgument, callee) {
+  function invoke(emitArgument, callee, receiver) {
+    if (call.callableType) return `${callee}(${emitCallableArguments(call.args, call.callableType, emitArgument)})`;
     const args = call.args.map((arg, index) => {
       const asset = call.embeddedAsset;
       if (asset?.index === index) return `(${quotedString(asset.format)}, include_bytes!(${quotedString(asset.name)}))`;
-      const value = emitNativeArgument(arg, call.argumentProjections?.[index], emitArgument);
-      const expected = call.callableParameters?.[index];
-      return expected ? convertValue(value, arg.type, expected) : value;
+      return emitNativeArgument(arg, call.argumentProjections?.[index], emitArgument);
     });
     if (target?.rustSignature) return emitRustCrateCall(target, args, call.args.map(({ type }) => type));
     if (target?.intrinsic) return emitIntrinsic(target.intrinsic, args, call.args.map(({ type }) => type), call.type);
-    return `${callee}(${args.join(", ")})`;
+    return `${callee}(${(receiver ? [receiver, ...args] : args).join(", ")})`;
   }
 
   if (target?.rustPath || target?.intrinsic || target?.rustSignature) {
+    if (call.methodReceiver) {
+      const receiver = readBinding(call.callee);
+      const body = emitCallArguments(call, emit, (emitArgument) =>
+        invoke(emitArgument, target.rustPath, "_jayess_receiver"));
+      return `{ let _jayess_receiver = ${receiver}; ${body} }`;
+    }
     return emitCallArguments(call, emit, (emitArgument) => invoke(emitArgument, target.rustPath));
   }
   const { member } = call.callee;

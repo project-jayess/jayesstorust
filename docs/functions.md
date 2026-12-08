@@ -23,7 +23,7 @@ A typed API supplies argument types to inline closures and named callbacks passe
 
 Anonymous functions and arrows capture surrounding bindings. Arrows with expression bodies return the expression's value. Callable values infer their result from the body, including mixed and nullable results. A top-level function can also be used as a value, including through a named import. Repeated references to the same named function share identity. Native crate calls and shared-library exports retain explicit numeric signatures. [Native interop](native-interop.md)
 
-Without an expected signature, an identifier parameter has type `number`. Array and object patterns define a fixed argument shape, including nested patterns and literal object keys. Array holes before the final binding occupy numeric slots. Calls through a callable require the exact parameter count and argument shapes. Supply object fields in pattern order and use the declared array length.
+Without an expected signature, an identifier parameter has type `number`. Array and object patterns define a fixed argument shape, including nested patterns and literal object keys. Array holes before the final binding occupy numeric slots. Fixed-arity callables require the declared argument count and shapes. A callable with a final rest identifier can use a [variadic signature](variadic-callables.md).
 
 ```js
 const add = ({ position: [x, y] }) => x + y;

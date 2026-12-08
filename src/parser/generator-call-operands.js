@@ -1,5 +1,5 @@
 // Preserve literal arguments and inline callback syntax for contextual call checking.
-const deferred = new Set(["number", "string", "boolean", "null", "closure"]);
+const deferred = new Set(["number", "string", "boolean", "null", "closure", "generatorCallArgument"]);
 
 function saveName(source, save, callee = false) {
   const selection = {};

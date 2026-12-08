@@ -1,11 +1,12 @@
 import { emitAggregate } from "./emit-object.js";
 import { emitBytesValue } from "./emit-byte-ranges.js";
 import { httpResponseReader } from "./emit-http-stream-response.js";
+import { emitHttpReceive } from "./emit-http-receive.js";
 
 export function emitHttpDispatch(open, checked, fail) {
   return `{
     use std::io::Read as _;
-    let (mut request, callback, max_body) = { ${open} (${checked("server.recv()")}, callback.clone(), *max_body) };
+    let (mut request, callback, max_body) = ${emitHttpReceive(open, checked)};
     let method = std::rc::Rc::<str>::from(request.method().as_str());
     let url = std::rc::Rc::<str>::from(request.url());
     let headers = request.headers().iter().map(|header| (

@@ -1,24 +1,41 @@
 import { subprocessControlType, subprocessCursorType } from "./subprocess-stream-types.js";
 
-// Keep the offset shared by direct reads and HTTP readers of the same handle.
-export const subprocessRead = `
+function emitSubprocessRead(cancellable) {
+  const result = (value) => cancellable ? `Some(${value})` : value;
+  const cancel = cancellable ? "if token.get().is_some() { return Ok(None); }" : "";
+  const wait = cancellable ? "wait_timeout(state, std::time::Duration::from_millis(5))" : "wait(state)";
+  return `
   fn read_subprocess<T>(
     cursor: &${subprocessCursorType}, limit: usize, consume: impl FnOnce(&[u8]) -> T,
-  ) -> std::io::Result<T> {
-    if limit == 0 { return Ok(consume(&[])); }
-    let mut cursor = cursor.lock().unwrap();
-    let (buffer, offset) = &mut *cursor;
-    let state = buffer.0.lock().unwrap();
-    let state = buffer.1.wait_while(state, |state| state.0.len() == *offset && state.1.is_none()).unwrap();
-    let end = state.0.len().min(offset.saturating_add(limit));
-    if end == *offset {
-      if let Some(Err(error)) = &state.1 { return Err(std::io::Error::other(error.clone())); }
+    ${cancellable ? "token: &crate::JayessCancellation," : ""}
+  ) -> std::io::Result<${cancellable ? "Option<T>" : "T"}> {
+    if limit == 0 { return Ok(${result("consume(&[])")}); }
+    let buffer = cursor.lock().unwrap().0.clone();
+    loop {
+      let mut position = cursor.lock().unwrap();
+      let offset = &mut position.1;
+      let state = buffer.0.lock().unwrap();
+      ${cancel}
+      if state.0.len() == *offset && state.1.is_none() {
+        // Keep the buffer locked until the wait starts, and allow other aliases to use the cursor.
+        drop(position);
+        drop(buffer.1.${wait}.unwrap());
+        continue;
+      }
+      let end = state.0.len().min(offset.saturating_add(limit));
+      if end == *offset {
+        if let Some(Err(error)) = &state.1 { return Err(std::io::Error::other(error.clone())); }
+      }
+      let result = consume(&state.0[*offset..end]);
+      *offset = end;
+      return Ok(${result("result")});
     }
-    let result = consume(&state.0[*offset..end]);
-    *offset = end;
-    Ok(result)
   }
 `;
+}
+
+export const subprocessRead = emitSubprocessRead(false);
+export const cancellableSubprocessRead = emitSubprocessRead(true);
 
 export function emitSubprocessReader(stream) {
   return `{

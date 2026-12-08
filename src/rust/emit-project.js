@@ -2,6 +2,7 @@ import { emitEntry, emitModuleFunctions } from "./emit-entry.js";
 import { emitNativeExports } from "./emit-native-exports.js";
 import { readRuntime } from "./read-runtime.js";
 import { entrySupport } from "./entry-support.js";
+import { usesTypedThrowRuntime } from "./typed-throw-runtime.js";
 
 export function emitProject(graph, main, reachable, sharedLibrary, catchExportErrors) {
   const dependencies = new Set([...reachable].flatMap((fn) => fn.dependencies ?? (fn.dependency ? [fn.dependency] : [])));
@@ -22,8 +23,13 @@ export function emitProject(graph, main, reachable, sharedLibrary, catchExportEr
   const entryFile = main ? "main.rs" : "lib.rs";
   if (graph.entry.initializer) initializers.push("jayess_init_module");
   const moduleIterators = [...sources.values()].some((source) => source.includes("crate::JayessIterator"));
+  const moduleTasks = [...sources.values()].some((source) => source.includes("crate::JayessTask"));
+  const moduleLocalThrows = [...sources.values()].some((source) => source.includes("crate::JayessLocalThrow"));
+  const moduleTypedThrows = [...sources.values()].some(usesTypedThrowRuntime);
   const support = entrySupport(graph.ordered, reachable);
-  let entrySource = emitEntry(graph.entry, main, { modules, initializers, support, moduleIterators });
+  let entrySource = emitEntry(graph.entry, main, {
+    modules, initializers, support, moduleIterators, moduleTasks, moduleLocalThrows, moduleTypedThrows,
+  });
   let header;
   if (sharedLibrary) {
     const native = emitNativeExports(graph.entry, initializers.length > 0, catchExportErrors);

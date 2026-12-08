@@ -8,12 +8,11 @@ import { cargoAvailable, fixture } from "./helpers/fixture.js";
 
 const source = readFileSync(new URL("../custom-test/generator-scene-markup/src/main.js", import.meta.url), "utf8");
 
-test("suspending markup preserves interpolation checks and the expression path limit", () => {
+test("suspending markup preserves interpolation checks across multiple yields", () => {
   const program = (markup) => `function* scene() { return ${markup}; } function main() { scene(); return 42; }`;
   assert.throws(() => transpile(program('<scene name={<pixel/>} width={(yield "width") ?? 42}/>')),
     /Markup cannot be used as an XML attribute value/u);
-  assert.throws(() => transpile(program('<scene name={(yield "name") ?? "image"}>{(yield "child") ?? "label"}</scene>')),
-    /one yield per path/u);
+  assert.doesNotThrow(() => transpile(program('<scene name={(yield "name") ?? "image"}>{(yield "child") ?? "label"}</scene>')));
 });
 
 test("markup attributes, children, and props resume in source order", { skip: !cargoAvailable }, async (t) => {

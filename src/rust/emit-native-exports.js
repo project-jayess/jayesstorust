@@ -25,7 +25,10 @@ export function emitNativeExports(module, initialize, catchExportErrors = false)
     if (!nativeExportName(name) || !value || fn.dependency) {
       module.fail(fn.name ?? { offset: 0 }, `Export '${name}' requires a C identifier and a supported scalar, nullable scalar return, or fixed aggregate of ABI scalars`);
     }
-    const abi = catchExportErrors ? nativeExportStatus(name, value, init) : value;
+    if (!catchExportErrors && fn.throws !== undefined) {
+      module.fail(fn.name, `Export '${name}' requires catchExportErrors for escaping typed throws`);
+    }
+    const abi = catchExportErrors ? nativeExportStatus(name, value, init, fn.throws !== undefined) : value;
     const release = catchExportErrors ? nativeRelease(`jayess_free_status_${name}`, abi)
       : (isNativeExportAggregate(fn.returnType) || isNativeExportUnion(fn.returnType)) &&
         nativeRelease(`jayess_free_return_${name}`, value);

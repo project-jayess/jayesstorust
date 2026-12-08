@@ -3,18 +3,18 @@ import { inferExpressionShape } from "./infer-expression-shape.js";
 import { inferValueType } from "./infer-aggregate-shape.js";
 import { probeProjection } from "./probe-projection.js";
 
-export function inferPatternShape(pattern, type, context) {
+export function inferPatternShape(pattern, type, context, { assignment = false } = {}) {
   if (type === undefined) return undefined;
   const inferred = new Map();
   const names = new Map();
-  const scope = context.withBindings(names);
+  const scope = assignment ? context : context.withBindings(names);
   const options = context.partialAggregates
     ? { deferType: (value) => inferValueType(value) === undefined, readEntry: probeProjection } : undefined;
   return probeProjection((unknown) => {
     const check = (node) => inferExpressionShape(node, scope) ?? unknown();
     projectPattern(pattern, type, check, unknown, (target, projected) => {
       inferred.set(target, projected);
-      names.set(target.name, projected);
+      if (!assignment) names.set(target.name, projected);
     }, options);
     return inferred;
   });

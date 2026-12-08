@@ -5,18 +5,24 @@ The [standard-library inventory](../docs/standard-library-matrix.md) links to cu
 ## Streams
 
 - [Read complete streams and enforce byte limits](../docs/stream-collection.md) with `readAllBytes`, `readAllText`, `collectBytes`, and `collectText`. The earlier `toBytes` and `toText` names were convenience aliases.
-- `chunks(stream, chunkSize, maxChunks)` is the proposed bounded iterator of individual read tasks. The bounded `readText` helper and `readLines` build on the same read path. The original line helper split on newline.
-- `writeText` encodes UTF-8, and `writeLine` appends a newline. `pipeText` reads and writes text. `copy` opens I/O handles and closes both when it finishes.
-- `pipeAll` processes `{ read, write }` pairs left to right, and `tee` writes each input chunk to two destinations. `pipeWithCancellation` uses the task cancellation model for reads and writes. Define cancellation and cleanup while data is in flight. [Current stream tasks](../docs/async-streams.md)
+- [Chunk iterators](../docs/stream-chunks.md) provide bounded, lazy chunks and individual read tasks.
+- [Bounded text and line reads](../docs/stream-read-text.md) read a UTF-8 prefix or collect complete lines under a byte limit.
+- [Text stream helpers](../docs/stream-text.md) write UTF-8, append line endings, and validate text during piping.
+- [Streaming file copies](../docs/stream-copy.md) transfer bytes to a new file and close both handles.
+- [Tee and batch piping](../docs/stream-pipe-batch.md) support two destinations and ordered lists of stream pairs.
+- [Cancellable piping](../docs/stream-cancellation.md) checks shared tokens between file chunks and while waiting for subprocess output.
 
 ## Subprocesses
 
 - [Successful stdout helpers](../docs/subprocess-stdout.md) extract text, raw bytes, or parsed JSON in synchronous and task variants.
-- Timeout and cancellation wrappers should reuse task composition and the existing process control options. Preserve completion fields and direct-child termination and reaping behavior.
-- The original `spawnPipeline` was a sequence of executable-plus-argument stages. Each successful stage supplied its stdout as the next stage's stdin. Keep the explicit argument model and define failure, byte transfer, and output limits before adding this helper. [Current subprocess APIs](../docs/subprocess.md)
+- [Pipeline deadlines and cancellation](../docs/subprocess-pipeline-controls.md) reuse the existing direct-child control and apply one deadline across all stages. General task timeout and cancellation wrappers follow the [async roadmap](async.md).
+- [Spawned pipelines](../docs/async-worker-timers.md) share the native-worker wait and can be cancelled by a scheduled callback during collection.
+- [Bounded pipelines](../docs/subprocess-pipeline.md) run executable-plus-argument stages in order, pass raw stdout to the next stage, and stop on failures or byte limits.
 
 ## HTTP
 
+- [Native HTTP request waits](../docs/http-scheduled-client.md) dispatch callbacks that can serve a local request, stream its reply, or cancel a pending client task.
+- [HTTP dispatch waits](../docs/http-server-lifecycle.md) share the timer queue while waiting for a new request. Server aliases expose listener state, and reply handles expose the configured status.
 - Integrate existing body-stream producers and client/server cancellation with the [shared scheduler](async.md). Verify progress while requests or producers are pending, and retain existing request size limits and timeout diagnostics.
-- Carry forward lifecycle inspection through `state(server)` and a reply status getter if needed. The original signed-cookie helpers were `signSession`, `verifySession`, `getSignedCookie`, and `setSignedCookie`. They used HMAC-SHA-256, represented the result as `value.signature`, and returned `null` for an invalid signature. Keep signing separate from cookie formatting and a session store.
+- [Signed-cookie helpers](../docs/http-signed-cookies.md) port the HMAC-SHA-256 session format and reuse the existing Cookie and Set-Cookie helpers.
 - The original transport design separated TLS option validation, credentials, platform adapters, and HTTP parsing. Keep host-backed client HTTPS aligned with the [current client contract](../docs/https-client.md). Live server TLS and any broader connection policy should have separate slices. [Current HTTP server](../docs/http-server.md)

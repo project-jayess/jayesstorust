@@ -1,4 +1,4 @@
-import { rustSequenceElement, rustSequenceItem } from "../modules/rust-abi-types.js";
+import { rustBorrowedSequenceRow, rustSequenceElement, rustSequenceItem } from "../modules/rust-abi-types.js";
 import { rustOptionInner } from "../modules/rust-option-type.js";
 import { isRustConvertedNumber } from "../modules/rust-number-types.js";
 import { emitRustNumberArgument } from "./emit-rust-number.js";
@@ -12,12 +12,18 @@ import { rustBorrowedTextItem } from "../modules/rust-borrowed-text-item.js";
 import { emitRustBorrowedTextItem } from "./emit-rust-borrowed-text-item.js";
 import { rustStoredTextItem } from "../modules/rust-stored-text-item.js";
 import { prepareRustStoredTextSequence } from "./emit-rust-stored-text-sequence.js";
+import { prepareRustBorrowedRowSequence } from "./emit-rust-borrowed-row-sequence.js";
 
 export function prepareRustSequenceArgument(type, value, setup, lifted, prepareItem) {
   const element = rustSequenceElement(type);
   if (!element) return undefined;
 
   const item = rustSequenceItem(type);
+  const borrowedRow = rustBorrowedSequenceRow(item);
+  if (borrowedRow) {
+    const converted = prepareRustBorrowedRowSequence(borrowedRow, value, setup, lifted, prepareItem);
+    return finishRustSequenceArgument(type, value, setup, lifted, converted);
+  }
   const inner = rustOptionInner(item);
   const scalar = inner ?? item;
   const storedText = rustStoredTextItem(item);

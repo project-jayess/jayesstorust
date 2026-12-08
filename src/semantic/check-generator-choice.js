@@ -1,4 +1,4 @@
-import { requireType } from "./check-expression.js";
+import { logicalOperandType } from "./check-expression.js";
 import { arrayType, functionType, isNullableType, joinTypes } from "./value-types.js";
 
 function choiceType(itemTypes, result) {
@@ -6,24 +6,32 @@ function choiceType(itemTypes, result) {
   return arrayType([{ kind: "iterator", element }, functionType([], result)]);
 }
 
+export function checkGeneratorValueChain(expression, check) {
+  const first = check(expression.items);
+  const [[, later], [, resume]] = check(expression.prepare).result.fields;
+  return choiceType([first, later], resume.result);
+}
+
 export function checkGeneratorChoice(expression, check, fail) {
   const guard = check(expression.test);
-  const [[, noItems], [, noResume]] = check(expression.no).result.fields;
   const optional = expression.operator === "?.[]" || expression.operator === "?.()";
-  if (optional && guard === "null") {
-    expression.selected = "no";
-    return choiceType([noItems], noResume.result);
+  const presentDefault = expression.operator === "patternDefault" && guard !== "null" && !isNullableType(guard);
+  if (presentDefault || (optional && guard === "null")) {
+    const selected = presentDefault ? "yes" : "no";
+    expression.selected = selected;
+    const [[, items], [, resume]] = check(expression[selected]).result.fields;
+    return choiceType([items], resume.result);
   }
+  const [[, noItems], [, noResume]] = check(expression.no).result.fields;
   const [[, yesItems], [, yesResume]] = check(expression.yes).result.fields;
   let itemTypes = [yesItems, noItems];
   let result;
   switch (expression.operator) {
     case "&&":
     case "||":
-      requireType(expression.operator === "&&" ? yesResume.result : noResume.result,
-        guard, expression, "Logical operand types", fail);
-      result = guard;
+      result = logicalOperandType(guard, expression.operator === "&&" ? yesResume.result : noResume.result, expression, fail);
       break;
+    case "patternDefault":
     case "??":
       if (isNullableType(guard)) {
         expression.unwrapYes = true;

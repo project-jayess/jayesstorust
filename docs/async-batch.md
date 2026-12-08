@@ -15,8 +15,9 @@ inputs yield empty results. Handles retain their single-use behavior.
 - `allSettled` continues after a Jayess exception and yields a record for
   each handle. A record with `status === "fulfilled"` holds the returned
   `value` and a null `reason`. A record with `status === "rejected"` holds
-  the exception string in `reason` and has a null `value`. Use `status` to
-  distinguish a successful null result from a rejection. A Rust panic
+  the [exception value](typed-task-rejections.md) in `reason` and has a null
+  `value`. Use `status` to distinguish a successful null result from a
+  rejection, including a null rejection. A Rust panic
   outside Jayess exception handling still propagates.
 
 Ordinary async bodies run on the consuming thread. Explicitly spawned native

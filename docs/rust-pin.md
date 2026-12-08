@@ -10,6 +10,9 @@ call. On return, Jayess reads and copies the pointee through a shared
 reference without moving it. Byte buffers and fixed aggregate fields use
 their ordinary ownership conversions.
 
+See [borrowed and unsized Rust pins](rust-pin-views.md) for call-scoped
+shared views, mutable byte buffers, and pinned slices and text.
+
 Run `node custom-test/rust-pin/run.js` to verify both compiler modes and
 exercise pinned boxes, reference-counted pointers, and independent byte
 copies. The native executable prints `42`.

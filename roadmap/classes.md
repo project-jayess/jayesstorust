@@ -4,7 +4,7 @@ The [language matrix](../docs/feature-matrix.md) tracks Rust support. Port class
 
 ## Construction and dispatch
 
-- Start with named class declarations, `new`, constructors, instance fields and methods, static fields and methods, and an explicit receiver. Initialize instance fields on each new instance.
+- [Named classes](../docs/classes.md) have `new`, constructors, initialized public instance fields, and direct instance methods. [Field initializers](../docs/class-field-initializers.md) can read earlier fields through `this`. Calls to instance methods during initialization and first-class method values remain planned.
 - Allow a single base that resolves to a Jayess class. A derived constructor calls `super(...)` once, before using `this`. The original first slice required it to be the first statement. A synthesized zero-argument call requires a base with no required arguments.
 - Allocate one derived instance. Initialize base fields and run the base constructor on that instance, then initialize derived fields and continue the derived constructor.
 - Look up instance fields on the instance before searching the class and base method tables. Calls through `super.method(...)` start lookup at the base and bind the resulting method to the original instance.
@@ -12,11 +12,11 @@ The [language matrix](../docs/feature-matrix.md) tracks Rust support. Port class
 
 ## Class definition and private members
 
-- Evaluate computed member keys once during class definition in source order. Reuse those keys for new instances. Run static field initializers and static blocks in one source-ordered sequence after the base class has finished initializing.
-- Static blocks can observe earlier class-side work by class name. Define class-side receiver behavior separately from static block ordering.
-- Resolve `#name` by the declaring class, including access to another instance of that class from within its body. Reject duplicate private field or method names in the same class. A derived class can have its own private name with the same spelling.
-- Keep private instance storage on the instance and private static storage on the declaring class. Public key enumeration and `super` access expose only public members. Land private instance fields and methods before private static fields and methods.
+- [Static fields, methods, and blocks](../docs/class-statics.md) support simple public names. Fields and blocks run in source order. Static code can access the declaring class by name or through `this`.
+- Evaluate computed member keys once during class definition in source order. Reuse those keys for new instances. When inheritance is available, run a derived class's static field initializers and blocks after the base class has finished initializing.
+- [Private fields](../docs/class-private-fields.md) and [private methods](../docs/class-private-methods.md) resolve `#name` in the declaring class and check the receiver's identity. Preserve independent names across inherited classes.
+- Keep future private static storage on the declaring class and check lexical access. Preserve one namespace for private field and method names. Public key enumeration and `super` access expose only public members.
 
 ## Callable members
 
-Reuse the async task and generator models for async methods and generator methods after the ordinary class receiver and ownership rules are established. Cover receiver identity across suspension and inherited dispatch. Constructors stay synchronous. An explicit async factory can return a task that eventually supplies an instance. [Async roadmap](async.md) · [Generator roadmap](generators.md)
+[Generator and async methods](../docs/class-method-suspension.md) retain their selected receiver through the existing cursor and task models. Extend this behavior to inherited dispatch once base classes are available. Constructors stay synchronous. An explicit async factory can return a task that eventually supplies an instance. [Async roadmap](async.md) · [Generator roadmap](generators.md)

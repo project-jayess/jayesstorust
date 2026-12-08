@@ -4,18 +4,26 @@ pub(crate) struct JayessCancellation {
     reason: std::sync::OnceLock<(std::time::Instant, String)>,
     lock: std::sync::Mutex<()>,
     changed: std::sync::Condvar,
+    listeners: JayessWaitListeners,
 }
 
 impl JayessCancellation {
     fn set(&self, reason: String) {
-        let _guard = self.lock.lock().unwrap();
-        if self.reason.set((std::time::Instant::now(), reason)).is_ok() {
+        {
+            let _guard = self.lock.lock().unwrap();
+            if self.reason.set((std::time::Instant::now(), reason)).is_err() { return; }
             self.changed.notify_all();
         }
+        self.listeners.wake();
     }
 
     fn get(&self) -> Option<&String> {
         self.reason.get().map(|(_, reason)| reason)
+    }
+
+    fn cancelled_at(&self) -> Option<(std::time::Instant, &str)> {
+        let _guard = self.lock.lock().unwrap();
+        self.reason.get().map(|(when, reason)| (*when, reason.as_str()))
     }
 
     fn reason_before(&self, deadline: Option<std::time::Instant>) -> Option<&str> {

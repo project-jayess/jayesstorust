@@ -2,9 +2,9 @@ import { checkExpression, requireType } from "./check-expression.js";
 import { checkReturnExpression, finalizeReturnExpressions } from "./check-return-expression.js";
 import { containsFunction, functionType, joinTypes } from "./value-types.js";
 import { checkPattern } from "./check-pattern.js";
-import { namespaceExports } from "./namespace-bindings.js";
+import { callSymbol, symbolMembers } from "./namespace-bindings.js";
 import { declarationTargets } from "../ast/binding-targets.js";
-import { callSymbol, resolveCall } from "./resolve-call.js";
+import { resolveCall } from "./resolve-call.js";
 import { checkAssignedValue, checkAssignmentTarget } from "./check-assignment.js";
 import { resolveFunctionValue } from "./resolve-function-value.js";
 import { breakLabel, continueLabel } from "../ast/control-labels.js";
@@ -14,16 +14,21 @@ import { parameterStatements } from "./parameter-statements.js";
 import { collectLocalWriteTypes, scalarStorageType } from "./local-write-types.js";
 import { aggregateWriteRefinements, scanAggregateEffects } from "./aggregate-write-refinements.js";
 import { aggregateLoopRefinements } from "./aggregate-loop-refinements.js";
-import { isAcyclicCapture } from "./container-value-types.js";
+import { captureStorageDepth } from "./container-value-types.js";
 import { scopeWithPendingBindings } from "./pending-bindings.js";
 import { broken, catchEffect, continued, finallyEffect, loopCanTestFalse, loopEffect, next, returned, switchEffect, thrown } from "./control-flow-effects.js";
 import { clearWrittenRefinements, intersectRefinements, refineGuardBranch, refineNullAssignment, scanRefinementWrites } from "./guard-refinements.js";
+import { addThrow, checkThrowEffect, checkThrow, prepareLocalCatch } from "./local-exceptions.js";
+import { missingRecursiveResult } from "./recursive-signature-inference.js";
+import { callableSignature } from "./variadic-signature.js";
+import { classMethod } from "./class-declarations.js";
+import { checkInstanceFieldRead } from "./check-instance-field-read.js";
 
-export function resolveBindings(fn, functions, fail, moduleScope) {
+export function resolveBindings(fn, functions, fail, moduleScope, recursiveAssumption, inference) {
   let nextId = 0;
   fn.calls = new Set();
   const deferredReturns = [];
-  const writes = collectLocalWriteTypes(fn.body, functions, moduleScope);
+  const writes = collectLocalWriteTypes(fn.body, functions, moduleScope, { recursiveAssumption });
   const refinementWrites = scanRefinementWrites(fn.body);
   const aggregateEffects = scanAggregateEffects(fn.body);
   const aggregateLoops = aggregateLoopRefinements(aggregateEffects.calls);
@@ -46,6 +51,7 @@ export function resolveBindings(fn, functions, fail, moduleScope) {
   function read(identifier, scope) {
     const { name } = identifier;
     const binding = lookup(name, scope);
+    if (identifier.initializerField !== undefined) checkInstanceFieldRead(identifier, binding, scope.closure, fail);
     if (!binding) fail(identifier, `Unknown binding '${name}'`);
     if (!binding.type) fail(identifier, `Cannot use '${name}' before its declaration`);
     identifier.binding = binding;
@@ -66,10 +72,16 @@ export function resolveBindings(fn, functions, fail, moduleScope) {
 
   function readNamespaceMember(expression, scope) {
     const { name } = expression.object;
-    const namespace = namespaceExports(functions, name, Boolean(lookup(name, scope)));
-    if (!namespace) return;
-    const binding = namespace.get(expression.member.name);
-    if (!binding?.staticName) fail(expression.member, `Namespace has no value export '${expression.member.name}'`);
+    const symbol = lookup(name, scope) ? undefined : functions.get(name);
+    const members = symbolMembers(symbol);
+    if (!members) return;
+    const member = expression.member;
+    const binding = members.get(member.name);
+    if (symbol.classMembers) {
+      if (member.subscript) fail(member, "Static class fields require dot access");
+      if (!binding?.staticName) fail(member, `Class has no static field '${member.name}'`);
+      if (binding.type === undefined) fail(member, `Cannot use static field '${member.name}' before its initializer`);
+    } else if (!binding?.staticName) fail(member, `Namespace has no value export '${member.name}'`);
     expression.staticBinding = binding;
     fn.accessesModuleState = true;
     return binding.type;
@@ -83,12 +95,15 @@ export function resolveBindings(fn, functions, fail, moduleScope) {
     return refinement;
   }
 
-  function analyzeClosure(expression, parent, expected) {
+  function analyzeClosure(expression, parent, expected, catchTarget = expression.generatorStage ? parent.catchTarget : undefined) {
     parent = scopeWithPendingBindings(parent, expression.pendingBindings);
-    const closure = { parent: parent.closure, captures: new Map(), asyncBody: expression.asyncBody };
+    const closure = {
+      parent: parent.closure, captures: new Map(),
+      asyncBody: expression.asyncBody, generatorStage: expression.generatorStage,
+    };
     expression.captures = closure.captures;
     const result = {};
-    const types = callableParameterTypes(expression.parameters, expected, expression, fail, {
+    const inferred = callableParameterTypes(expression.parameters, expected, expression, fail, {
       outer: {
         shadows: (name) => Boolean(lookup(name, parent)),
         lookup: (name) => lookup(name, parent)?.type,
@@ -97,11 +112,21 @@ export function resolveBindings(fn, functions, fail, moduleScope) {
       active: new Set(),
       body: expression.body,
     });
-    expression.body.unshift(...parameterStatements(expression.parameters, types));
-    if (visitBlock(expression.body, parent, result, { closure }) & next) {
+    const { types, variadic } = callableSignature(expression.parameters, inferred, expected);
+    expression.body.unshift(...parameterStatements(expression.parameters, types, variadic));
+    // The caller can run between generator pulls. Immutable bindings keep their narrowed type.
+    const branchRefinements = expression.generatorStage
+      ? [...(parent.refinements ?? [])].filter(([binding]) => !binding.mutable) : undefined;
+    const flow = visitBlock(expression.body, parent, result, { closure, catchTarget, branchRefinements });
+    if (flow & next) {
       appendImplicitReturn(expression.body, result, expression.offset);
     }
-    return functionType(types, result.type ?? "null", [...closure.captures.keys()].every(({ type }) => isAcyclicCapture(type)));
+    if (closure.asyncBody) expression.rejection = result.throws;
+    if ((flow & returned) && !result.type) fail(expression, missingRecursiveResult);
+    const depth = captureStorageDepth([...closure.captures.keys()].map(({ type }) => type));
+    const callable = functionType(types, result.type ?? "null", depth === 0, closure.asyncBody ? undefined : result.throws, variadic);
+    if (depth > 0) callable.storageDepth = depth;
+    return callable;
   }
 
   function visitBlock(body, parent, result, options = {}) {
@@ -109,10 +134,11 @@ export function resolveBindings(fn, functions, fail, moduleScope) {
     const sameFunction = parent?.closure === closure;
     const inherited = sameFunction ? parent.control : {};
     const boundaries = options.boundaries ?? (sameFunction ? parent.boundaries : undefined) ?? [];
+    const catchTarget = options.catchTarget ?? (sameFunction ? parent.catchTarget : undefined);
     const control = controls ? { ...inherited, ...controls } : inherited;
     const inheritedRefinements = sameFunction ? parent.refinements : undefined;
     const refinements = new Map([...(inheritedRefinements ?? []), ...(branchRefinements ?? [])]);
-    const scope = moduleRoot ? moduleScope : { parent, closure, control, boundaries, refinements, bindings: new Map() };
+    const scope = moduleRoot ? moduleScope : { parent, closure, control, boundaries, catchTarget, refinements, bindings: new Map() };
     for (const param of params) declare(param, scope, true, "number");
     if (!moduleRoot) {
       for (const statement of body) {
@@ -120,24 +146,28 @@ export function resolveBindings(fn, functions, fail, moduleScope) {
       }
     }
     const aggregateFacts = aggregateWriteRefinements(aggregateEffects, options.aggregateInput);
+    let escaping;
     const context = {
       fail,
       asyncBody: scope.closure?.asyncBody,
+      throwEffect: (type, node) => checkThrowEffect(type, node, catchTarget, escaping, fail),
       read: (node) => read(node, scope),
       hasBinding: (name) => Boolean(lookup(name, scope)),
       callSymbol: (node) => callSymbol(functions, node),
+      classMethod: (type, member) => classMethod(functions, type, member, fail),
       readValue: (node, expected) => lookup(node.name, scope)
         ? readType(node, scope, read(node, scope))
-        : resolveFunctionValue(node, functions, fn.calls, fail, expected) ?? read(node, scope).type,
-      call: (node, types, tail) => resolveCall(node, types, {
-        symbols: functions, calls: fn.calls, fail,
+        : resolveFunctionValue(node, functions, fn.calls, fail, expected, inference) ?? read(node, scope).type,
+      call: (node, types, tail, awaited) => resolveCall(node, types, {
+        symbols: functions, calls: fn.calls, fail, inference,
+        throwEffect: context.throwEffect, awaited,
         registerAsset: (expression, index) => {
           const input = expression.args[index];
           if (input.kind !== "string") fail(input, "Packaged asset paths require a string literal");
           (fn.assets ??= []).push({ expression, index, filename: moduleScope.filename, fail });
         },
         findBinding: (identifier) => {
-          if (!lookup(identifier.name, scope)) return undefined;
+          if (identifier.initializerField === undefined && !lookup(identifier.name, scope)) return undefined;
           const binding = read(identifier, scope);
           return { ...binding, type: readType(identifier, scope, binding) };
         },
@@ -145,16 +175,16 @@ export function resolveBindings(fn, functions, fail, moduleScope) {
         deferTail: (expression) => deferredReturns.push(expression),
         accessModuleState: () => { fn.accessesModuleState = true; },
       }),
-      closure: (node, expected) => analyzeClosure(node, scope, expected),
+      closure: (node, expected, catchTarget) => analyzeClosure(node, scope, expected, catchTarget),
       namespaceMember: (node) => readNamespaceMember(node, scope),
       memberRefinement: aggregateFacts.read,
-      logicalRight: ({ left, right, operator }) => {
+      withGuard: (condition, truth, check) => {
         const incoming = scope.refinements;
-        const guards = refineGuardBranch(left, operator === "&&", refinementWrites);
-        if (!incoming || !guards.size) return checkExpression(right, context);
+        const guards = refineGuardBranch(condition, truth, refinementWrites);
+        if (!incoming || !guards.size) return check();
         scope.refinements = new Map([...incoming, ...guards]);
         try {
-          return checkExpression(right, context);
+          return check();
         } finally {
           scope.refinements = incoming;
         }
@@ -171,11 +201,22 @@ export function resolveBindings(fn, functions, fail, moduleScope) {
     for (const statement of body) {
       aggregateFacts.enter(statement);
       const reachable = flow & next;
+      const statementResult = reachable ? result : { ...result };
+      escaping = result.moduleInitializer || scope.closure?.generatorStage ? undefined : statementResult;
+      const check = () => visitStatement(statement, statementResult, reachable);
+      const fallback = statement.kind === "return" ? returned : next;
+      const effect = inference ? inference.check(check, fallback) : check();
+      statement.endsBlock = !(effect & next);
+      if (reachable) flow = (flow & ~next) | effect;
+    }
+    if (flow & next) options.onNext?.(refinements, aggregateFacts.snapshot());
+    return flow;
+
+    function visitStatement(statement, statementResult, reachable) {
       const directWrite = statement.kind === "assignment" && statement.target.kind === "identifier";
       if (!directWrite && statement.kind !== "if" && statement.kind !== "block") {
         clearWrittenRefinements(scope.refinements, refinementWrites.byNode.get(statement));
       }
-      const statementResult = reachable ? result : { ...result };
       let effect = next;
       switch (statement.kind) {
         case "generatorTransfer":
@@ -186,20 +227,24 @@ export function resolveBindings(fn, functions, fail, moduleScope) {
           effect = thrown;
           break;
         case "throw":
-          requireType(checkExpression(statement.value, context), "string", statement.value, "Throw expressions", fail);
+          checkThrow(statement, checkExpression(statement.value, context), catchTarget, escaping, fail);
           effect = thrown;
           break;
         case "try": {
-          const pendingResult = statement.cleanup ? { ...statementResult, type: undefined, suppressTail: true } : statementResult;
+          if (statement.handler) statement.localCatch = { type: "string" };
+          const pendingResult = statement.cleanup
+            ? { ...statementResult, type: undefined, throws: undefined, suppressTail: true } : statementResult;
           statement.tryTransfers = new Set();
           statement.pendingTransfers = new Set();
           const pendingBoundaries = statement.cleanup
             ? [...boundaries, statement.pendingTransfers] : boundaries;
           const protectedFlow = visitBlock(statement.body, scope, pendingResult, {
             boundaries: [...pendingBoundaries, statement.tryTransfers],
+            catchTarget: statement.localCatch,
           });
           effect = protectedFlow;
           if (statement.handler) {
+            prepareLocalCatch(statement);
             const caughtFlow = visitBlock(statement.handler, scope, pendingResult, { boundaries: pendingBoundaries });
             effect = catchEffect(protectedFlow, caughtFlow);
           }
@@ -209,11 +254,14 @@ export function resolveBindings(fn, functions, fail, moduleScope) {
             statement.pendingReturns = Boolean(effect & returned);
             statement.pendingContinues = Boolean(effect & next);
             const cleanupFlow = visitBlock(statement.cleanup, scope, statementResult);
-            if ((cleanupFlow & next) && pendingResult.type) {
-              statementResult.type = statementResult.type ? joinTypes([statementResult.type, pendingResult.type]) : pendingResult.type;
-            }
             statement.pendingType = pendingResult.type;
             statement.cleanupContinues = Boolean(cleanupFlow & next);
+            if (statement.cleanupContinues) {
+              if (pendingResult.type) {
+                statementResult.type = statementResult.type ? joinTypes([statementResult.type, pendingResult.type]) : pendingResult.type;
+              }
+              addThrow(statementResult, pendingResult.throws);
+            }
             effect = finallyEffect(effect, cleanupFlow);
           }
           break;
@@ -338,7 +386,7 @@ export function resolveBindings(fn, functions, fail, moduleScope) {
           break;
         case "return": {
           if (result.moduleInitializer) fail(statement, "Cannot return from a module initializer");
-          const actual = checkReturnExpression(statement.value, context, deferredReturns);
+          const actual = checkReturnExpression(statement.value, context, deferredReturns, inference);
           if (actual) {
             statementResult.type = statementResult.type ? joinTypes([statementResult.type, actual]) : actual;
           }
@@ -346,20 +394,18 @@ export function resolveBindings(fn, functions, fail, moduleScope) {
           break;
         }
       }
-      statement.endsBlock = !(effect & next);
-      if (reachable) flow = (flow & ~next) | effect;
+      return effect;
     }
-    if (flow & next) options.onNext?.(refinements, aggregateFacts.snapshot());
-    return flow;
   }
 
   const moduleInitializer = fn.name === undefined;
   const result = { moduleInitializer };
-  fn.returnEvidence = result;
   const flow = visitBlock(fn.body, moduleScope, result, { params: fn.params, moduleRoot: moduleInitializer });
+  fn.throws = result.throws;
+  fn.neverReturns = !(flow & (next | returned));
   if (!moduleInitializer && (flow & next)) appendImplicitReturn(fn.body, result, fn.name.offset);
-  if (deferredReturns.length && !result.type) {
-    fail(fn.name, "Cannot infer a recursive return without a non-recursive return path");
+  if ((flow & returned || deferredReturns.length) && !result.type) {
+    fail(fn.name, missingRecursiveResult);
   }
   finalizeReturnExpressions(deferredReturns, result.type);
   return result.type ?? (moduleInitializer ? undefined : "null");

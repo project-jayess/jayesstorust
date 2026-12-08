@@ -17,6 +17,9 @@ current thread. Cancellation stops the wait and can wake it from a native
 worker. Callbacks with deadlines after a cancellable sleep's deadline stay
 queued.
 
+Use [`withCancellation` or `timeoutWithCancellation`](async-worker-controls.md)
+to apply the same token to a task started on a native worker.
+
 ```js
 import { cancel, createCancellationToken, waitSync, whenCancelled } from "jayess:async";
 import { setTimeout } from "jayess:timers";

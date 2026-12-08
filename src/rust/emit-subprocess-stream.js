@@ -2,7 +2,7 @@ import { emitBytesValue } from "./emit-byte-ranges.js";
 import { emitThrow } from "./emit-exceptions.js";
 import { subprocessBufferType } from "./subprocess-stream-types.js";
 import { emitReadChunkSize } from "./emit-stream-size.js";
-import { subprocessRead } from "./emit-subprocess-reader.js";
+import { cancellableSubprocessRead, subprocessRead } from "./emit-subprocess-reader.js";
 
 export const captureSubprocessStream = `
 fn capture<R: std::io::Read + Send + 'static>(mut pipe: R, output: ${subprocessBufferType})
@@ -24,14 +24,15 @@ fn capture<R: std::io::Read + Send + 'static>(mut pipe: R, output: ${subprocessB
     })
 }`;
 
-export function emitReadSubprocessStream(stream, size) {
+export function emitReadSubprocessStream(stream, size, { token, operation = "stream.readChunkSync" } = {}) {
   return `{
-    ${subprocessRead}
+    ${token ? cancellableSubprocessRead : subprocessRead}
     let stream = ${stream};
-    ${emitReadChunkSize(size)}
-    let chunk = read_subprocess(&stream.0, size as usize, |bytes| bytes.to_vec()).unwrap_or_else(|error| {
-      ${emitThrow('format!("stream.readChunkSync: {}", error)')}
+    ${emitReadChunkSize(size, operation)}
+    let chunk = read_subprocess(&stream.0, size as usize, |bytes| bytes.to_vec()${token ? `, &${token}` : ""}).unwrap_or_else(|error| {
+      ${emitThrow(`format!("${operation}: {}", error)`)}
     });
+    ${token ? `let Some(chunk) = chunk else { ${emitThrow(`${token}.get().unwrap()`)} };` : ""}
     ${emitBytesValue("chunk")}
   }`;
 }

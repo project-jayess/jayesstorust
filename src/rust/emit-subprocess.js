@@ -5,14 +5,7 @@ import { emitManagedSubprocess } from "./emit-managed-subprocess.js";
 import { emitCapturedSubprocess } from "./emit-subprocess-result.js";
 import { emitSubprocessHandle } from "./emit-subprocess-handle.js";
 import { emitAsyncTask } from "./emit-async-task.js";
-
-function emitArguments(type) {
-  if (type.kind === "array") {
-    return type.fields.map((_, index) => `command.arg(&*args.borrow().${index});`).join(" ");
-  }
-  const args = type.kind === "vector" ? "args.borrow()" : "args";
-  return `command.args(${args}.iter().map(|value| &**value));`;
-}
+import { emitSubprocessArguments } from "./emit-subprocess-arguments.js";
 
 function emitOptions(type) {
   return type?.fields.map(([key, field], index) => {
@@ -40,7 +33,7 @@ export function emitSubprocess(operation, [executable, args, options], [, argume
     let args = ${args};
     ${options === undefined ? "" : `let options = ${options};`}
     let mut command = std::process::Command::new(&*executable);
-    ${emitArguments(argumentType)}
+    ${emitSubprocessArguments(argumentType)}
     ${emitOptions(optionsType)}
     ${spawn ? execute : emitCapturedSubprocess(operation, execute, projection)}
   }`;

@@ -7,9 +7,13 @@ export function checkGeneratorBoundary(expression, check, fail) {
   return { kind: "iterator", element: expression.plan.element };
 }
 
-export function checkGeneratorTry(expression, context, check) {
-  const protectedType = check(expression.protectedBody).result;
-  expression.handler.type = context.closure(expression.handler, functionType(["string"], "null"));
+export function checkGeneratorTry(expression, context) {
+  const target = { type: "string", generator: true };
+  expression.localCatch = target;
+  const { protectedBody, handler } = expression;
+  protectedBody.type = context.closure(protectedBody, undefined, target);
+  const protectedType = protectedBody.type.result;
+  handler.type = context.closure(handler, functionType([target.type], "null"));
   const handledType = expression.handler.type.result;
   return { kind: "iterator", element: joinTypes([protectedType.element, handledType.element]) };
 }
@@ -37,7 +41,7 @@ export function checkGeneratorLoop(expression, check) {
   }
   if (expression.resumedTest) {
     const yielded = condition.fields[0][1];
-    const items = [body.element, expression.preparedTest ? yielded.element : yielded];
+    const items = [body.element, yielded.element];
     if (expression.yieldUpdate) items.push(update.element);
     return { kind: "iterator", element: joinTypes(items) };
   }

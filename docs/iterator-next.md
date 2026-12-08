@@ -37,7 +37,11 @@ HTTP servers returned by `http.createServer` can also be completion values, incl
 
 Generators can also return [HTTP replies and native windows](generator-response-window-completion.md).
 
-A callable with [safe captures](mutable-objects.md#stored-callbacks) can also serve as the example for a callable return. The example supplies the parameter and return types. A match returns the original callable with its captured state. Callables that capture an iterator and iterator handles themselves are outside this completion surface.
+A callable with [safe captures](mutable-objects.md#stored-callbacks) can also serve as the example for a callable return. The example supplies the parameter and return types. A match returns the original callable with its captured state.
+
+[Iterators with cycle-safe storage](generator-iterator-completion.md) can also be returned. Completion preserves the original handle and its current position.
+
+[Async tasks with cycle-safe storage](generator-task-completion.md) retain their identity, one-shot settlement, and typed rejections.
 
 Run `node custom-test/generator-aggregate-completion/run.js` to verify fixed return shapes, identity preservation, and mismatches in both compiler modes.
 

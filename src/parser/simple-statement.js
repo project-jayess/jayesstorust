@@ -6,7 +6,7 @@ export function parseSimpleStatement(cursor, terminator = ";", declarations = tr
   let statement;
   if (text === "[" || text === "(") {
     const parenthesized = cursor.consume("(");
-    const target = parseBindingPattern(cursor, true);
+    const target = parseBindingPattern(cursor, true, readValue);
     if (target.kind !== "arrayPattern" && target.kind !== "objectPattern") {
       cursor.fail("Expected an array or object assignment pattern");
     }
@@ -15,8 +15,8 @@ export function parseSimpleStatement(cursor, terminator = ";", declarations = tr
     if (parenthesized) cursor.expect(")");
     statement = { kind: "patternAssignment", target, value };
   } else if (declarations && (text === "var" || text === "const")) {
-    statement = readDeclarationValue(cursor, readDeclarationTarget(cursor), readValue);
-  } else if (cursor.current.kind === "identifier" || text === "await") {
+    statement = readDeclarationValue(cursor, readDeclarationTarget(cursor, readValue), readValue);
+  } else if (cursor.current.kind === "identifier" || text === "await" || text === "this" || text === "new") {
     const value = readValue(cursor);
     const target = value.kind === "directYield" ? value.resumed : value;
     if (target.kind === "call" || target.kind === "optionalCall" || target.kind === "await") {
@@ -40,9 +40,9 @@ export function parseSimpleStatement(cursor, terminator = ";", declarations = tr
   return { ...statement, offset };
 }
 
-export function readDeclarationTarget(cursor) {
+export function readDeclarationTarget(cursor, readValue = parseExpression) {
   const { text, offset } = cursor.advance();
-  const target = parseBindingPattern(cursor);
+  const target = parseBindingPattern(cursor, false, readValue);
   const kind = target.kind === "identifier" ? "declaration" : "destructure";
   return { kind, target, mutable: text === "var", offset };
 }

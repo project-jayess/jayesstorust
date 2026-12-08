@@ -2,6 +2,7 @@ import { iterationPlan } from "../semantic/check-iteration.js";
 import { functionType, isFunctionType, nullable, recordType, sameType, sequenceType } from "../semantic/value-types.js";
 import { assertBuiltins } from "./assert.js";
 import { typedIntrinsic } from "./typed-intrinsic.js";
+import { requireStringTaskRejections } from "../semantic/task-rejections.js";
 
 const testCase = recordType([["name", "string"], ["fn", functionType([], "null")]]);
 const result = recordType([
@@ -20,6 +21,7 @@ export const testBuiltins = new Map([
     if (!isFunctionType(callback) || callback.parameters.length) {
       fail(args[1], "test.test requires a zero-argument callback");
     }
+    requireStringTaskRejections(callback.result, args[1], "test.test", fail);
     return testCase;
   })],
   ["run", typedIntrinsic("test.run", 1, ([cases], [arg], fail) => {

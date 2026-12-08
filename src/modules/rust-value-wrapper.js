@@ -20,5 +20,5 @@ export function rustValueWrapper(type) {
   const wrapper = wrappers.get(name);
   if (!wrapper || (path && !wrapper.paths.includes(path)) || inner.includes("&")) return undefined;
   if (wrapper.copyCell && !isRustCopyValue(inner)) return undefined;
-  return { ...wrapper, name, inner, borrowed: Boolean(reference) };
+  return { ...wrapper, name, inner, input: inner, borrowed: Boolean(reference) };
 }

@@ -1,5 +1,7 @@
 import { arrayType, joinTypes, nullable, recordType, sequenceType, valueAlternatives } from "../semantic/value-types.js";
 import { typedIntrinsic } from "./typed-intrinsic.js";
+import { rejectionReason, taskRejection } from "../semantic/task-rejections.js";
+import { taskWithStoredValues } from "../semantic/task-storage.js";
 
 function batch(name, wrapResult) {
   const operation = `async.${name}`;
@@ -9,14 +11,18 @@ function batch(name, wrapResult) {
       if (tasks.some((task) => task?.kind !== "asyncTask")) {
         fail(source, `${operation} requires async tasks in every slot${slot === undefined ? "" : ` (slot ${slot})`}`);
       }
-      return wrapResult(joinTypes(tasks.map((task) => task.result)));
+      return wrapResult(joinTypes(tasks.map((task) => task.result)), taskRejection(tasks));
     };
 
+    const rejection = (types) => name === "all" ? taskRejection(types) : undefined;
+
     if (input?.kind === "array") {
-      return { kind: "asyncTask", result: arrayType(input.fields.map(([slot, type]) => outputType(type, slot))) };
+      const fields = input.fields.map(([slot, type]) => outputType(type, slot));
+      const slots = input.fields.map(([, type]) => type);
+      return taskWithStoredValues(arrayType(fields), rejection(slots), slots);
     }
     if (input?.kind === "sequence") {
-      return { kind: "asyncTask", result: sequenceType(outputType(input.element)) };
+      return taskWithStoredValues(sequenceType(outputType(input.element)), rejection([input.element]), [input]);
     }
     fail(source, `${operation} requires a fixed array or immutable sequence of async tasks`);
   })];
@@ -24,9 +30,9 @@ function batch(name, wrapResult) {
 
 export const asyncBatchBuiltins = [
   batch("all", (result) => result),
-  batch("allSettled", (result) => recordType([
+  batch("allSettled", (result, rejection) => recordType([
     ["status", "string"],
     ["value", nullable(result)],
-    ["reason", nullable("string")],
+    ["reason", nullable(rejectionReason(rejection))],
   ])),
 ];

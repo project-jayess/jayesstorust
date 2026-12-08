@@ -1,6 +1,7 @@
 import { emitBytesValue } from "./emit-byte-ranges.js";
 import { emitThrow } from "./emit-exceptions.js";
 import { emitReadChunkSize } from "./emit-stream-size.js";
+import { emitStreamWrite } from "./emit-stream-write.js";
 
 export function emitFileStream(operation, [handle, argument], preparedSize = false) {
   const complete = (call) => `(${call}).unwrap_or_else(|error| {
@@ -26,13 +27,12 @@ export function emitFileStream(operation, [handle, argument], preparedSize = fal
         ${emitBytesValue("bytes")}
       }`;
     case "stream.writeChunkSync":
-      return `{
-        let stream = ${handle};
-        let bytes = ${argument};
-        let mut slot = stream.borrow_mut();
-        let Some(file) = slot.as_mut() else { ${closed} };
-        ${complete("std::io::Write::write_all(file, bytes.borrow().as_slice())")};
-      }`;
+      return emitStreamWrite(operation, handle, "bytes.borrow().as_slice()", { prepare: `let bytes = ${argument};` });
+    case "stream.writeTextSync":
+    case "stream.writeLineSync":
+      return emitStreamWrite(operation, handle, "text.as_bytes()", {
+        prepare: `let text = ${argument};`, newline: operation === "stream.writeLineSync",
+      });
     case "stream.closeSync":
       return `{
         let stream = ${handle};

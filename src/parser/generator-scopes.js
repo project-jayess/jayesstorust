@@ -1,4 +1,5 @@
 import { endsGeneratorScope, generatorYieldStep } from "./generator-value-steps.js";
+import { generatorStage } from "./generator-stage.js";
 
 export function generatorScopes() {
   const scopes = [];
@@ -41,17 +42,14 @@ export function generatorBody(scopes, offset, nested) {
     const [step] = steps;
     // A tail that only completes runs as a step without contributing a yield type.
     if (index > 0 && !continuation && (steps.length === 0 || (steps.length === 1 && step.completion))) {
-      continuation = {
-        kind: "closure", parameters: [], offset, pendingBindings, completion: true, body: [...prefix, ...(step?.body ?? [])],
-      };
+      continuation = generatorStage([...prefix, ...(step?.body ?? [])], offset, { pendingBindings, completion: true });
       continue;
     }
     if (continuation) steps.push(continuation);
-    const iterator = iteratorReturn(steps, offset, !nested && index === 0 && !prefix.length);
-    if (index === 0 && !prefix.length) return [iterator];
-    continuation = {
-      kind: "closure", parameters: [], offset, pendingBindings, delegate: true, body: [...prefix, iterator],
-    };
+    const directly = index === 0 && !prefix.length && !pendingBindings?.length;
+    const iterator = iteratorReturn(steps, offset, !nested && directly);
+    if (directly) return [iterator];
+    continuation = generatorStage([...prefix, iterator], offset, { pendingBindings, delegate: true });
   }
   return [iteratorReturn([continuation], offset, !nested)];
 }

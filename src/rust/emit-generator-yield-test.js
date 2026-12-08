@@ -5,34 +5,29 @@ import { truthTest } from "./emit-truth-test.js";
 import { rustType } from "./value-types.js";
 
 export function emitResumedGeneratorTest(expression) {
-  const [[, yielded], [, resume]] = expression.condition.type.result.fields;
+  const pair = expression.condition.type.result;
+  const [[, yielded], [, resume]] = pair.fields;
   const test = truthTest(resume.result, "resume()");
-  const item = convertValue("item", expression.preparedTest ? yielded.element : yielded, expression.type.element);
+  const item = convertValue("item", yielded.element, expression.type.element);
   const first = expression.posttest ? `if first {
         first = false;
         current = Some(iteration());
         continue;
       }` : "";
-  const pull = expression.preparedTest ? "fields.0.borrow_mut().next()" : "Some(fields.0.clone())";
   return {
-    setup: `let mut resume_test = None::<${rustType(resume)}>;
+    setup: `let mut pending_test = None::<${rustType(pair)}>;
     ${expression.posttest ? "let mut first = true;" : ""}`,
     advance: `${first}
-      if let Some(resume) = resume_test.take() {
-        if !(${test}) { return None; }
-      } else {
-        let (item, resume) = {
-          let prepared = condition();
-          let fields = prepared.borrow();
-          let item = ${pull};
-          (item, fields.1.clone())
-        };
-        if let Some(item) = item {
-          resume_test = Some(resume);
-          return Some(${item});
-        }
-        if !(${test}) { return None; }
-      }`,
+      let (items, resume) = {
+        let prepared = pending_test.get_or_insert_with(|| condition());
+        let fields = prepared.borrow();
+        (fields.0.clone(), fields.1.clone())
+      };
+      if let Some(item) = items.borrow_mut().next() {
+        return Some(${item});
+      }
+      pending_test = None;
+      if !(${test}) { return None; }`,
   };
 }
 

@@ -11,6 +11,14 @@ import { emitIteration } from "./emit-iteration.js";
 import { emitGeneratorReturn, emitGeneratorTransfer } from "./emit-generator-transfer.js";
 import { emitFinally, emitMain, emitThrow, emitTry } from "./emit-exceptions.js";
 import { iteratorRuntime } from "./iterator-runtime.js";
+import { asyncTaskRuntime } from "./async-task-runtime.js";
+import { workerReadinessTypes } from "./worker-readiness.js";
+import { waitListenersRuntime } from "./wait-listeners.js";
+import { taskReadinessTypes } from "./task-readiness.js";
+import { localExceptionRuntime } from "./local-exception-runtime.js";
+import { typedThrowRuntime, usesTypedThrowRuntime } from "./typed-throw-runtime.js";
+import { emitLocalThrow } from "./emit-local-exception.js";
+import { emitTypedThrow } from "./emit-typed-throw.js";
 
 function emitStatements(statements, indent, functionBody, returnType, boundary = null) {
   const block = (body, at = indent) => emitBlockBody(body, at, null, returnType, boundary);
@@ -28,9 +36,14 @@ function emitStatements(statements, indent, functionBody, returnType, boundary =
       case "block":
         lines.push(`{${block(statement.body)}`);
         break;
-      case "throw":
-        lines.push(emitThrow(emitExpression(statement.value, false)));
+      case "throw": {
+        const value = emitExpression(statement.value, false);
+        const { type } = statement.value;
+        if (statement.localThrow) lines.push(emitLocalThrow(value, type, statement.localThrow.type));
+        else if (statement.escapingThrow) lines.push(`${emitTypedThrow(value, type)};`);
+        else lines.push(emitThrow(value));
         break;
+      }
       case "try": {
         const body = (statements, at, protectedBoundary = boundary, resultType = returnType) =>
           emitStatements(statements, at, false, resultType, protectedBoundary);
@@ -147,14 +160,23 @@ export function emitModuleFunctions(functions, initializer) {
 }
 
 export function emitEntry(module, main, {
-  modules = [], initializers = module.initializer ? ["jayess_init_module"] : [], support, moduleIterators = false,
+  modules = [], initializers = module.initializer ? ["jayess_init_module"] : [], support,
+  moduleIterators, moduleTasks, moduleLocalThrows, moduleTypedThrows,
 }) {
   const items = emitModuleFunctions(module.functions.flatMap((fn) => fn.variants), module.initializer);
   if (moduleIterators || items.some((item) => item.includes("crate::JayessIterator"))) items.push(iteratorRuntime);
+  const needsTasks = support.selectsTasks || moduleTasks || items.some((item) => item.includes("crate::JayessTask"));
+  if (needsTasks || support.hasCancellation) items.push(waitListenersRuntime);
+  if (needsTasks) items.push(asyncTaskRuntime, workerReadinessTypes, taskReadinessTypes);
+  const typedThrows = moduleTypedThrows || items.some(usesTypedThrowRuntime);
+  if (typedThrows || moduleLocalThrows || items.some((item) => item.includes("crate::JayessLocalThrow"))) {
+    items.push(localExceptionRuntime);
+  }
+  if (typedThrows) items.push(typedThrowRuntime);
   items.push(...support.items);
   if (initializers.length) items.push(emitInitialization(initializers));
   if (main) {
-    items.push(emitMain(main.rustName, initializers.length > 0, support.exitStatus));
+    items.push(emitMain(main, initializers.length > 0, support.exitStatus, typedThrows));
   }
   return [...modules.map((name) => `mod ${name};`), ...items].join("\n\n") + "\n";
 }

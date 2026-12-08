@@ -17,7 +17,7 @@ export function writeStatic(binding, code, initialize = false) {
   const assignment = initialize
     ? "*slot.borrow_mut() = Some(value)"
     : '*slot.borrow_mut().as_mut().expect("Jayess module binding is uninitialized") = value';
-  return `{ let value = ${code}; ${binding.staticName}.with(|slot| ${assignment}); }`;
+  return `{ let value = ${code}; ${binding.staticPath}.with(|slot| ${assignment}); }`;
 }
 
 export function emitInitialization(calls) {

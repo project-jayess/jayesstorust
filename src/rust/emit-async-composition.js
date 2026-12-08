@@ -1,9 +1,9 @@
 import { isNullableType, isUnionType } from "../semantic/value-types.js";
 import { emitAsyncWait, emitDeferredTask } from "./emit-async-task.js";
-import { emitThrow } from "./emit-exceptions.js";
 import { convertValue, matchUnion } from "./emit-union.js";
-import { exceptionMessage } from "./exception-payload.js";
 import { emitAsyncRetry } from "./emit-async-retry.js";
+import { emitCaughtTypedThrow, emitTypedThrow } from "./emit-typed-throw.js";
+import { rejectionReason } from "../semantic/task-rejections.js";
 
 function callbackResult(code, type, operation, finish) {
   if (isNullableType(type)) {
@@ -18,15 +18,13 @@ function callbackResult(code, type, operation, finish) {
 
 function emitRecovery(settlement, callback, sourceType, callbackType, result) {
   const finish = (value, type) => convertValue(value, type, result);
-  const argument = convertValue("reason", "string", callbackType.parameters[0]);
+  const reason = rejectionReason(sourceType.rejection);
+  const argument = convertValue("reason", reason, callbackType.parameters[0]);
   const run = callbackResult(`${callback}(${argument})`, callbackType.result, "async.catchError", finish);
   return `match ${settlement} {
     Ok(value) => ${finish("value", sourceType.result)},
     Err(payload) => {
-      let reason = match ${exceptionMessage("payload")} {
-        Some(message) => std::rc::Rc::<str>::from(message),
-        None => std::panic::resume_unwind(payload),
-      };
+      let reason = ${emitCaughtTypedThrow(sourceType.rejection, reason)};
       ${run}
     },
   }`;
@@ -41,14 +39,16 @@ function emitCleanup(settlement, callback, callbackType, operation) {
 }
 
 export function emitAsyncComposition(operation, args, types, result) {
+  if (operation === "async.resolved" || operation === "async.rejected") {
+    const readiness = "crate::JayessTaskReadiness::At { when: std::time::Instant::now(), dispatch: None }";
+    return emitDeferredTask(args, ([value]) => operation === "async.resolved" ? value : emitTypedThrow(value, types[0]), readiness);
+  }
   if (operation === "async.retry") {
     const invoke = callbackResult("callback()", types[0].result, operation,
       (value, type) => convertValue(value, type, result.result));
-    return emitAsyncRetry(args, invoke);
+    return emitAsyncRetry(args, invoke, result.rejection !== undefined);
   }
   return emitDeferredTask(args, ([input, callback]) => {
-    if (operation === "async.resolved") return input;
-    if (operation === "async.rejected") return `{ ${emitThrow(input)} }`;
     const [sourceType, callbackType] = types;
     const wait = emitAsyncWait(input, operation);
     const settlement = `std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| ${wait}))`;

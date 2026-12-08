@@ -3,6 +3,7 @@ import { sameType, typeName } from "./value-types.js";
 import { walkParameterBody } from "./walk-parameter-body.js";
 import { hasCallSpread } from "./call-argument-spread.js";
 import { arithmeticOperators, orderingOperators } from "./numeric-operators.js";
+import { callSymbol } from "./namespace-bindings.js";
 
 const operands = new Set([...arithmeticOperators, ...orderingOperators]);
 const evidence = new Set(["string", "number", "boolean", "bytes"]);
@@ -27,8 +28,7 @@ export function inferParameterUses(parameters, body, outer, symbols, fail) {
       const { callee, args } = node;
       if (hasCallSpread(args)) return;
       if (!shadowed.has(callee.name) && !parameterNames.has(callee.name) && !outer?.shadows(callee.name)) {
-        const symbol = symbols.get(callee.name);
-        const target = callee.member ? symbol?.namespace?.get(callee.member.name) : symbol;
+        const target = callSymbol(symbols, callee);
         const signature = target?.overloads?.get(args.length) ?? target;
         if (signature?.parameterTypes?.length === args.length && !signature.checkArguments) {
           args.forEach((arg, index) => record(arg, signature.parameterTypes[index], shadowed));

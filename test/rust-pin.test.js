@@ -8,12 +8,12 @@ import { compileFile, transpileFile } from "jayesstorust";
 import { rustExports } from "../src/modules/rust-signatures.js";
 import { cargoAvailable, fixture } from "./helpers/fixture.js";
 
-test("pinned signatures require an owned standard pointer and supported pointee", () => {
+test("pinned owners require a supported standard pointer and pointee", () => {
   assert.deepEqual(Object.keys(rustExports(`
     pub fn owned(value: Pin<Box<(String, i16)>>) -> Pin<Rc<(String, i16)>> {}
     pub fn shared(value: &core::pin::Pin<Arc<Vec<u8>>>) {}
-    pub fn unsupported(value: Pin<Box<str>>) {}
-    pub fn reference(value: Pin<&mut i16>) {}
+    pub fn unsupported(value: Pin<Box<Custom>>) {}
+    pub fn weak(value: Pin<std::rc::Weak<i16>>) {}
   `)), ["owned", "shared"]);
 });
 

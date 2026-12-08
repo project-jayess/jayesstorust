@@ -1,4 +1,5 @@
-import { rustAggregateFields, rustSizedBoxInner } from "../modules/rust-abi-types.js";
+import { rustAggregateFields } from "../modules/rust-abi-types.js";
+import { rustSizedBoxInner } from "../modules/rust-sized-box.js";
 import { rustOptionInner } from "../modules/rust-option-type.js";
 import { rustCollection } from "../modules/rust-collection-type.js";
 import { rustCowContent } from "../modules/rust-cow-type.js";

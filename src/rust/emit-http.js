@@ -11,10 +11,12 @@ import { emitHttpShortcut } from "./emit-http-shortcuts.js";
 import { emitHttpRouting } from "./emit-http-routing.js";
 import { emitHttpCompose } from "./emit-http-compose.js";
 import { emitHttpStatic } from "./emit-http-static.js";
+import { emitHttpSignedCookie } from "./emit-http-signed-cookies.js";
 
 export function emitHttp(operation, args, types) {
   const [input] = args;
   const [type] = types;
+  if (operation.startsWith("http.signedCookie.")) return emitHttpSignedCookie(operation, args, types);
   if (operation.startsWith("http.request")) return emitHttpRequest(operation, args, type);
   if (operation.startsWith("http.serverRequest.")) return emitHttpRequestField(operation, args);
   if (operation.startsWith("http.routing.")) return emitHttpRouting(operation, args, types);
@@ -22,10 +24,10 @@ export function emitHttp(operation, args, types) {
   if (operation === "http.serveStatic") return emitHttpStatic(args, types);
   if (operation === "http.send.notFound" || operation === "http.send.redirect") return emitHttpShortcut(operation, args);
   if (operation.startsWith("http.send.")) return emitHttpSend(operation, args, types);
-  if (["http.createServer", "http.dispatch", "http.localPort", "http.close"].includes(operation)) {
+  if (["http.createServer", "http.dispatch", "http.localPort", "http.state", "http.close"].includes(operation)) {
     return emitHttpServer(operation, args, types);
   }
-  if (["http.setStatus", "http.setHeader", "http.write", "http.end"].includes(operation)) {
+  if (["http.getStatus", "http.setStatus", "http.setHeader", "http.write", "http.end"].includes(operation)) {
     return emitHttpResponse(operation, args, types);
   }
   if (operation === "http.textBody" || operation === "http.bytesBody") return input;

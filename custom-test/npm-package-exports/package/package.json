@@ -1,0 +1,14 @@
+{
+  "name": "@jayess-probe/scores",
+  "exports": {
+    ".": {
+      "default": "./source/nested/value.jayess",
+      "jayess": ["./out/main.wasm", "./out/main.jayess", "./index.jayess"]
+    },
+    "./features/*": "./index.jayess",
+    "./features/*.js": ["./out/*.mjs", "./source/*.jayess"],
+    "./features/preferred/*": "./index.jayess",
+    "./features/pick.js": "./index.jayess",
+    "./features/private/*": null
+  }
+}

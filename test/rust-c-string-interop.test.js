@@ -23,7 +23,7 @@ test("Rust C strings require supported ownership and do not accept raw pointers"
     pub fn static_set(input: HashSet<&'static CStr>) {}
     pub fn nested_option(input: VecDeque<Option<Option<&CStr>>>) {}
     pub fn static_input(input: &'static CStr) {}
-  `)), ["borrowed", "owned", "boxed", "temporary_items", "optional_items", "set", "map"]);
+  `)), ["borrowed", "owned", "boxed", "temporary_items", "nested_items", "optional_items", "set", "map"]);
 });
 
 for (const [name, description] of [
