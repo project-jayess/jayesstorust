@@ -5,7 +5,7 @@ import { bindingTargets } from "../ast/binding-targets.js";
 import { inferScalarCall } from "./infer-scalar-call.js";
 import { patternKeyChoices } from "../ast/pattern-key-choices.js";
 import { inferParameterUses } from "./infer-parameter-uses.js";
-import { addRestFields, inferredRestLength, inferRestUses } from "./infer-rest-uses.js";
+import { addRestFields, inferRestUses } from "./infer-rest-uses.js";
 
 function parameterScope(bindings, parent, symbols, active) {
   const scope = {
@@ -33,13 +33,13 @@ export function callableParameterTypes(parameters, expected, node, fail, { outer
     [...bindingTargets(pattern)].map(({ target }) => [target.name, undefined])));
   const scope = parameterScope(bindings, outer, symbols, active);
   const value = body.length === 1 && body[0].kind === "return" ? body[0].value : undefined;
-  const parameterBody = value?.kind === "asyncTask" ? value.closure.body : body;
+  const parameterBody = value?.kind === "asyncTask" || value?.kind === "asyncGenerator" ? value.closure.body : body;
   const uses = inferParameterUses(parameters, parameterBody, outer, symbols, fail);
   const restUses = inferRestUses(parameters, parameterBody);
   return parameters.flatMap(({ pattern, rest, fallback }) => {
     if (rest) {
       if (pattern.kind !== "identifier") fail(pattern, "Destructured rest parameters require an expected signature");
-      return Array.from({ length: inferredRestLength(pattern, restUses, fail) }, () => "number");
+      return [uses.get(pattern.name) ?? { kind: "vector", element: "number", restMinimum: 0 }];
     }
     const type = fallback === null ? uses.get(pattern.name) ?? patternType(pattern, restUses, fail) : inferExpressionShape(fallback, scope);
     if (type === undefined) fail(fallback, "Cannot infer callable parameter default without an expected signature");

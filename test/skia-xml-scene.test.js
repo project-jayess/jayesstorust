@@ -22,6 +22,7 @@ test("emits the XML tree and scene modules when a project renders an XML scene",
   ]) {
     assert.ok(existsSync(join(output, "src", file)));
   }
+  assert.equal(existsSync(join(output, "src", "jayess_scene_query.rs")), false);
   assert.equal(existsSync(join(output, "target")), false);
 });
 

@@ -80,7 +80,7 @@ pub(crate) fn draw_image(
         whole(x, "transparentBlit") as f32,
         whole(y, "transparentBlit") as f32,
     );
-    let image = source.borrow_mut().image_snapshot();
+    let image = source.borrow_mut().snapshot();
     target.borrow_mut().draw(|canvas| {
         canvas.draw_image(&image, point, None);
     });

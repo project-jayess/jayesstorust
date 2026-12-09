@@ -22,7 +22,7 @@ for (const probe of ["for-do-loops", "switch", "iteration"]) {
 
 test("checks the loop scope, case labels, and control-transfer targets", () => {
   assert.throws(() => transpile("function main() { for (var i = 0; i < 2; i++) {} return i; }"), /Unknown binding 'i'/u);
-  assert.throws(() => transpile("switch (1) { case 1 + 1: break; }"), /requires a literal label/u);
+  assert.throws(() => transpile("switch (1) { case 1 + : break; }"), /Expected an expression/u);
   assert.throws(() => transpile("switch (1) { default: break; default: break; }"), /only one default/u);
   assert.throws(() => transpile("switch (1) { default: continue; }"), /requires an enclosing loop/u);
   assert.throws(() => transpile("for (;;) { const f = () => { break; }; break; }"), /requires an enclosing loop/u);

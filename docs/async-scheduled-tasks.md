@@ -19,7 +19,7 @@ function main() {
 }
 ```
 
-- A race compares recorded completion times across input types. Worker
+- A race compares recorded completion times across ready, timed, and worker inputs. Worker
   completions win exact ties with ready or timed tasks. Tied worker
   completions use publication order, and tied ready or timed tasks use
   their input order.
@@ -31,9 +31,10 @@ function main() {
   delayed values keep their identity. A selected rejection reaches the
   caller's `catch`.
 
-Use direct `await` or `waitSync` for ordinary async calls and deferred
-compositions. See [race input rules](async-race.md) and
-[deadline and cancellation rules](async-worker-controls.md).
+See [local async selection](async-local-selection.md) for selecting
+ordinary async calls and deferred compositions, and [local task
+controls](async-local-controls.md) for wrapping them with a deadline or
+cancellation token.
 
 Run `node custom-test/async-scheduled-tasks/run.js` to compare both compiler
 modes and save a native probe under `dist/`. It prints `42` and exits with

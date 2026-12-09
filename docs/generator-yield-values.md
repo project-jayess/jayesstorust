@@ -26,9 +26,10 @@ It also covers the entire [loop condition](generator-yield-loop-tests.md).
 In a counted `for` header, a [binding initializer or assignment](generator-yield-loop-headers.md)
 can suspend as well. See [suspending assignments](generator-assignment-targets.md)
 for evaluation order and examples with computed keys.
-Use `yield*` as a statement or
-in a [delegated return](generator-delegated-return.md). The iterator API
-currently resumes a direct yield with `null`.
+Use [`receive(yield item, example)`](generator-input.md) to read a typed
+input from the next pull.
+[Delegated expressions](generator-delegated-values.md) resume with the
+delegate's retained completion.
 
 Run `node custom-test/generator-yield-values/run.js` to compare
 transpile-only and native-build output and run the executable. The probe

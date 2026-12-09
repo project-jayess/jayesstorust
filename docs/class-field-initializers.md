@@ -24,10 +24,9 @@ Shared values retain their identity. If `shared = this.stats` follows
 `stats = { value: 19 }`, both fields refer to the same object. A second
 instance evaluates the literal again and receives an independent object.
 
-During initialization, `this` is available for reads of earlier fields
-through dot access. The compiler diagnoses forward reads and closures
-that capture `this` during a field initializer. Constructors and methods
-have the complete instance receiver, including method dispatch.
+During initialization, reads of later fields and closures that capture
+`this` directly in an initializer produce diagnostics. An initializer
+can also make a direct method call on the receiver. [Initializer method calls](class-initializer-methods.md)
 
 Run `node custom-test/class-field-initializers/run.js` to generate Rust
 and build the native probe. The executable in

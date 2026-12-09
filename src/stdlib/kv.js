@@ -4,6 +4,7 @@ import { capStdDependency } from "./cap-std-dependency.js";
 import { deferredBuiltins } from "./deferred-builtins.js";
 import { isJsonValue } from "./json.js";
 import { typedIntrinsic } from "./typed-intrinsic.js";
+import { publicFieldSlots } from "../ast/class-field-slots.js";
 
 const store = "kvHandle";
 const operation = (name, parameterTypes, returnType) =>
@@ -12,7 +13,7 @@ const operation = (name, parameterTypes, returnType) =>
 const open = operation("open", ["string"], store)[1];
 const openOptions = typedIntrinsic("kv.open", 2, ([path, options], args, fail) => {
   requireType(path, "string", args[0], "Store roots", fail);
-  if (options !== "null" && (options?.kind !== "record" || options.fields.length)) {
+  if (options !== "null" && (options?.kind !== "record" || publicFieldSlots(options).length)) {
     fail(args[1], "kv.open options must be null or an empty object");
   }
   return store;

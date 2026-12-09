@@ -4,14 +4,16 @@ import { emitIniParse } from "./emit-ini-parse.js";
 import { readStoredField } from "./emit-object.js";
 import { matchUnion, tryConvertValue } from "./emit-union.js";
 import { stringLiteral } from "./value-types.js";
+import { publicFieldSlots } from "../ast/class-field-slots.js";
 
 function visitObject(source, type, visit) {
   if (type.kind === "dictionary") {
     return `for (key, value) in ${source}.borrow().iter() { ${visit("key.clone()", "value.clone()", type.element)} }`;
   }
-  return type.fields.map(([name, fieldType], index) => {
+  return publicFieldSlots(type).map(({ name, keyIndex, index, type: fieldType }) => {
     const value = readStoredField(source, { index, type: fieldType });
-    const write = visit(stringLiteral(name), "value", fieldType);
+    const key = keyIndex === undefined ? stringLiteral(name) : `${readStoredField(source, { index: keyIndex, type: "string" })}.unwrap()`;
+    const write = visit(key, "value", fieldType);
     return type.sparse ? `if let Some(value) = ${value} { ${write} }`
       : `{ let value = ${value}; ${write} }`;
   }).join(" ");

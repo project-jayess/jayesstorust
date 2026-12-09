@@ -3,6 +3,8 @@ import { isUnionType } from "../semantic/value-types.js";
 import { emitAggregate } from "./emit-object.js";
 import { convertValue, matchUnion } from "./emit-union.js";
 import { rustType, stringLiteral } from "./value-types.js";
+import { hasRuntimeFields, publicFieldSlots } from "../ast/class-field-slots.js";
+import { storedFieldKey } from "./emit-class-field-keys.js";
 
 function project(operation, key, value, type, item) {
   if (operation === "object.keys") return key;
@@ -26,7 +28,17 @@ function fixedFields(source, type, item, project) {
     ${reads.join(" ")} items }`;
 }
 
-export function emitObjectSnapshot(source, type, item, project) {
+export function emitObjectSnapshot(source, type, item, project, omitted = []) {
+  if (hasRuntimeFields(type)) {
+    const fields = publicFieldSlots(type).filter(({ name }) => !omitted.includes(name));
+    const reads = fields.map((field) => `if let Some(value) = &slots.${field.index} {
+      let key = ${storedFieldKey(field, "slots")};
+      items.push((key.clone(), ${project("key", "value.clone()", field.type)}));
+    }`);
+    return `{ let slots = ${source}.borrow(); let mut items: Vec<(std::rc::Rc<str>, ${item})> = Vec::new();
+      ${reads.join(" ")} items.sort_by(|left, right| left.0.cmp(&right.0));
+      items.into_iter().map(|(_, value)| value).collect::<Vec<_>>() }`;
+  }
   if (type.kind === "record") return fixedFields(source, type, item, project);
   const value = project("key.clone()", "value.clone()", type.element);
   return `{ let slots = ${source}.borrow(); slots.iter().map(|(key, value)| ${value}).collect::<Vec<_>>() }`;

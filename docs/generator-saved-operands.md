@@ -35,6 +35,9 @@ evaluating the subscript, then reads the selected slot on resumption. If
 the binding is reassigned, the lookup still uses the saved receiver. Writes
 to that receiver through another alias are visible when the slot is read.
 
+[Chained reads on expression results](postfix-receivers.md) use the
+same rules when a call or another member access produces the receiver.
+
 An expression can [suspend multiple times](generator-expression-stages.md).
 [Later array and object entries](generator-literal-entries.md) also save values
 across suspension. [Lazy operands](generator-lazy-operands.md) suspend only when

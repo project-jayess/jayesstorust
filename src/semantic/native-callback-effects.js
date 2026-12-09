@@ -10,9 +10,10 @@ function hasThrowingCallback(type) {
   });
 }
 
-export function checkNativeCallbackEffects(types, args, name, fail) {
+export function checkNativeCallbackEffects(types, args, name, fail, synchronousCallback) {
   for (const [index, type] of types.entries()) {
-    if (hasThrowingCallback(type)) {
+    const unchecked = index === synchronousCallback && isFunctionType(type) ? type.result : type;
+    if (hasThrowingCallback(unchecked)) {
       fail(args[index], `'${name}' requires callbacks that catch non-string throws before returning`);
     }
   }

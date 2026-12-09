@@ -4,8 +4,10 @@ use crate::jayess_scene_layout::Layout;
 use crate::jayess_scene_shape::Shape;
 use crate::jayess_scene_shape_model::normalize_shapes;
 use crate::jayess_scene_size::{box_size, BOX_ATTRIBUTES};
+use crate::jayess_scene_viewport::{Overflow, ATTRIBUTES as OVERFLOW_ATTRIBUTES};
+use crate::jayess_scene_views::{GroupBox, SceneViews};
 use crate::jayess_xml_tree::Element;
-use skia_safe::{Color, Point};
+use skia_safe::{Color, Point, Rect};
 use std::{collections::BTreeSet, rc::Rc};
 
 pub(crate) struct SceneFrame {
@@ -14,6 +16,7 @@ pub(crate) struct SceneFrame {
     pub(crate) background: Color,
     pub(crate) antialias: bool,
     pub(crate) shapes: Vec<Vec<Shape>>,
+    pub(crate) views: SceneViews,
 }
 
 struct Placement {
@@ -56,13 +59,12 @@ pub(crate) fn normalize(
         return Err("scene dimensions must be positive integers".into());
     }
 
-    let mut scene = SceneFrame {
-        width,
-        height,
-        background: color(root, "background", Color::TRANSPARENT)?,
-        antialias: flag(root, "antialias", true)?,
-        shapes: Vec::new(),
-    };
+    let background = color(root, "background", Color::TRANSPARENT)?;
+    let antialias = flag(root, "antialias", true)?;
+    let mut shapes_by_slot = Vec::new();
+    let mut groups = Vec::new();
+    let mut view_parents = Vec::new();
+    let mut tree_parents = Vec::new();
     let mut children = vec![Vec::new(); tree.len()];
     for element in tree.iter().skip(1) {
         children[element.parent.ok_or("scene element has no parent")?].push(element);
@@ -74,7 +76,8 @@ pub(crate) fn normalize(
     }];
     let mut ids = BTreeSet::new();
     for (index, element) in tree.iter().enumerate().skip(1) {
-        let parent = &mut parents[element.parent.ok_or("scene element has no parent")?];
+        let parent_index = element.parent.ok_or("scene element has no parent")?;
+        let parent = &mut parents[parent_index];
         let parent_layout = parent
             .layout
             .as_mut()
@@ -85,11 +88,11 @@ pub(crate) fn normalize(
             }
         }
 
-        let basis = if element
+        let fixed = element
             .attributes
             .get("position")
-            .is_some_and(|value| value == "fixed")
-        {
+            .is_some_and(|value| value == "fixed");
+        let basis = if fixed {
             (width, height)
         } else {
             parent_layout.content_size
@@ -99,6 +102,7 @@ pub(crate) fn normalize(
         if !origin.is_finite() {
             return Err("scene coordinates overflowed".into());
         }
+        let mut group = None;
         let layout = if element.name == "group" {
             let mut allowed = vec![
                 "x", "y", "xy", "visible", "id", "layout", "position", "padding", "gap", "align",
@@ -106,15 +110,25 @@ pub(crate) fn normalize(
             ];
             allowed.extend_from_slice(BOX_ATTRIBUTES);
             allowed.extend_from_slice(FLEX_ATTRIBUTES);
+            allowed.extend_from_slice(OVERFLOW_ATTRIBUTES);
             attrs(element, &allowed)?;
-            Some(Layout::parse(
-                element,
-                match allocated {
-                    Some(size) => size,
-                    None => box_size(element, basis, Some(basis))?,
-                },
-                &children[index],
-            )?)
+            let size = match allocated {
+                Some(size) => size,
+                None => box_size(element, basis, Some(basis))?,
+            };
+            let overflow = Overflow::parse(element, true)?;
+            let bounds = Rect::from_xywh(origin.x, origin.y, size.0, size.1);
+            if !bounds.is_finite() {
+                return Err("group bounds must be finite".into());
+            }
+            if visible {
+                group = Some(GroupBox {
+                    id: element.attributes.get("id").map(|id| Rc::from(id.as_str())),
+                    bounds,
+                    overflow,
+                });
+            }
+            Some(Layout::parse(element, size, &children[index])?)
         } else {
             None
         };
@@ -135,8 +149,20 @@ pub(crate) fn normalize(
         if !visible {
             shapes.clear();
         }
-        scene.shapes.push(shapes);
+        shapes_by_slot.push(shapes);
+        groups.push(group);
+        let parent_slot = parent_index.checked_sub(1);
+        tree_parents.push(parent_slot);
+        view_parents.push(if fixed { None } else { parent_slot });
     }
-    Ok(scene)
+    let views = SceneViews::new(&shapes_by_slot, groups, view_parents, tree_parents);
+    Ok(SceneFrame {
+        width,
+        height,
+        background,
+        antialias,
+        shapes: shapes_by_slot,
+        views,
+    })
 }
 use crate::jayess_scene_image::{self as image, Images};

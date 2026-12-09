@@ -15,6 +15,7 @@ Both helpers accept fixed arrays, resizable arrays, and immutable sequences.
 They take a shallow snapshot after evaluating their arguments. Sorted
 items keep their identity, and comparator writes to the source leave the
 snapshot's slots intact.
+[Typed comparator exceptions](callback-throws.md) propagate to the caller.
 
 ```js
 import { join, sort } from "jayess:array";

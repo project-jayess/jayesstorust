@@ -1,10 +1,10 @@
 use crate::jayess_window::{NativeView, WindowHandle, WindowState};
-use crate::jayess_window_event::{named, normalize};
+use crate::jayess_window_event::named;
 use crate::jayess_window_frame::Presenter;
 use std::{
     cell::RefCell,
     rc::{Rc, Weak},
-    time::Duration,
+    time::{Duration, Instant},
 };
 use winit::{
     application::ApplicationHandler,
@@ -72,6 +72,7 @@ impl App {
                 .create_window(attrs)
                 .map_err(|error| error.to_string())
                 .and_then(|window| {
+                    window.set_ime_allowed(true);
                     let window = Rc::new(window);
                     Presenter::new(window.clone())
                         .map(|presenter| NativeView { window, presenter })
@@ -119,12 +120,7 @@ impl ApplicationHandler for App {
             state.request_close();
             return;
         }
-        if let WindowEvent::CursorMoved { position, .. } = &event {
-            state.pointer = (position.x, position.y);
-        }
-        if let Some(item) = normalize(&event, state.pointer) {
-            state.events.push_back(item);
-        }
+        state.queue_input(&event);
         if matches!(
             event,
             WindowEvent::Resized(_) | WindowEvent::ScaleFactorChanged { .. }
@@ -137,7 +133,11 @@ impl ApplicationHandler for App {
             let frame = state.render_queue.frame().cloned();
             let view = state.view.as_mut().expect("Redraw requires a native view");
             match view.presenter.render(&view.window, frame.as_ref()) {
-                Ok(true) => state.events.push_back(named("presented")),
+                Ok(true) => {
+                    state.render_queue.presented();
+                    state.frame_clock.presented(Instant::now());
+                    state.events.push_back(named("presented"));
+                }
                 Ok(false) => {}
                 Err(error) => state.error = Some(error.to_string()),
             }

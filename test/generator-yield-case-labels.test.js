@@ -7,12 +7,11 @@ import { compileFile, transpile, transpileFile } from "jayesstorust";
 import { cargoAvailable, fixture } from "./helpers/fixture.js";
 
 test("suspending case labels preserve switch syntax checks", () => {
-  const source = (body) => `function* values() { switch (0) { ${body} } }`;
-  assert.throws(() => transpile(source("case yield* [1]: break;")),
-    /Use yield\* as a generator statement or return value/u);
+  const source = (body) => `function* values() { switch (0) { ${body} } } function main() { values(); return 0; }`;
+  assert.throws(() => transpile(source("case yield* 1: break;")),
+    /Yield delegation requires an array, string, sequence, or iterator/u);
   assert.throws(() => transpile(source("default: break; case yield 1: break; default: break;")),
     /only one default/u);
-  assert.throws(() => transpile(source("case 1 + 1: break;")), /requires a literal label/u);
 });
 
 test("suspending case labels preserve lazy selection and switch transfers", { skip: !cargoAvailable }, async (t) => {

@@ -1,4 +1,4 @@
-export const usesWorkerWait = (operation) => operation === "async.spawn" ||
+export const usesWorkerWait = (operation) => operation === "async.spawn" || operation === "http.dispatch" ||
   operation === "subprocess.spawnPipeline" ||
   operation?.startsWith("background.fs.") || operation?.startsWith("http.request") ||
   operation?.startsWith("deferred.net.connectWith");

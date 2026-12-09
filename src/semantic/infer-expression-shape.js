@@ -1,4 +1,4 @@
-import { isNullableType, isScalarStorage, joinTypes, sameCallableTaskLayout, sameIteratorElement, sameTaskSignature, sameType } from "./value-types.js";
+import { isNullableType, isScalarStorage, joinTypes, sameAsyncIteratorLayout, sameCallableTaskLayout, sameIteratorElement, sameTaskSignature, sameType } from "./value-types.js";
 import { checkMemberRead } from "./member-read-layout.js";
 import { checkOptional } from "./check-optional.js";
 import { probeProjection } from "./probe-projection.js";
@@ -6,6 +6,7 @@ import { arithmeticOperators, orderingOperators } from "./numeric-operators.js";
 import { canSeedCallableResult } from "./callable-argument.js";
 import { inferAggregateShape, inferValueType, mergeConditionalAggregateEvidence } from "./infer-aggregate-shape.js";
 import { inferNamespaceMember } from "./namespace-bindings.js";
+import { inferSuperMemberValue } from "./super-member-value.js";
 
 const comparisons = new Set(["==", "!=", "===", "!==", ...orderingOperators]);
 const aggregates = new Set(["array", "record", "spreadArray", "recordConstruction"]);
@@ -17,6 +18,7 @@ export function inferExpressionShape(node, context) {
 function inferShape(node, context) {
   const infer = (child) => inferExpressionShape(child, context);
   const guarded = (child, condition, truth) => inferExpressionShape(child, context.guardedScope?.(condition, truth) ?? context);
+  if (node.readsInput) return "generatorResumePayload";
   if (isScalarStorage(node.kind)) return node.kind;
   if (node.kind === "caughtMessage") return node.type ?? "string";
   if (node.kind === "template") return "string";
@@ -29,14 +31,20 @@ function inferShape(node, context) {
     const task = infer(node.operand);
     return task?.kind === "asyncTask" ? task.result : undefined;
   }
+  if (node.kind === "asyncYield" && !node.delegate) return "null";
   if (node.kind === "iterationValue") return context.iterationType?.(node);
   if (node.kind === "identifier" && !node.member) {
     return context.shadows(node.name) ? context.lookup(node.name) : context.value?.(node);
   }
   if (node.kind === "closure") return context.value?.(node);
   if (node.kind === "call") return context.call(node);
+  if (node.kind === "member" && node.member.computedSuper) return inferSuperMemberValue(node, context);
   if (node.kind === "optionalCall" && context.recursiveEvidence) {
-    return probeProjection((unknown) => checkOptional({ ...node }, infer, unknown, canSeedCallableResult));
+    return probeProjection((unknown) => checkOptional({ ...node }, infer, unknown, { acceptsArgument: canSeedCallableResult }));
+  }
+  if (node.kind === "optionalMember") {
+    const callable = context.value?.(node);
+    if (callable) return callable;
   }
   if (node.kind === "member" || node.kind === "optionalMember" || node.kind === "optionalCall") {
     return probeProjection((unknown) => {
@@ -44,7 +52,8 @@ function inferShape(node, context) {
       if (node.kind !== "member") {
         return checkOptional({ ...node, member }, (child) => infer(child) ?? unknown(), unknown);
       }
-      return inferNamespaceMember(node, context) ?? checkMemberRead({ ...node, member }, infer(node.object), infer, unknown);
+      return inferNamespaceMember(node, context) ?? context.value?.(node)
+        ?? checkMemberRead({ ...node, member }, infer(node.object), infer, unknown);
     });
   }
   if (aggregates.has(node.kind)) {
@@ -58,7 +67,8 @@ function inferShape(node, context) {
     if (node.operator === "&&" || node.operator === "||") {
       const right = guarded(node.right, node.left, node.operator === "&&");
       if (sameType(left, right)) return left;
-      if (sameIteratorElement(left, right) || sameTaskSignature(left, right) || sameCallableTaskLayout(left, right)) {
+      if (sameIteratorElement(left, right) || sameAsyncIteratorLayout(left, right) ||
+          sameTaskSignature(left, right) || sameCallableTaskLayout(left, right)) {
         return joinTypes([left, right]);
       }
       // Logical operands must have the same type when the body is checked.

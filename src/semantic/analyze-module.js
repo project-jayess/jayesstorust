@@ -2,10 +2,14 @@ import { resolveBindings } from "./resolve-bindings.js";
 import { createModuleScope } from "./module-scope.js";
 import { registerSpecializations } from "./specialize-function.js";
 import { bindClassStatics, installClasses } from "./class-declarations.js";
+import { markModuleAwaits } from "../ast/module-await.js";
+import { linkClassBases } from "./class-inheritance.js";
+import { linkClassKeyChecks } from "./class-key-validation.js";
 
 export function analyzeModule(module, classes = new Map()) {
   const { fail } = module;
   const symbols = new Map();
+  const awaits = markModuleAwaits(module.initializers);
   installClasses(module, symbols, classes);
   const addSymbol = (identifier, value) => {
     const { name } = identifier;
@@ -29,13 +33,15 @@ export function analyzeModule(module, classes = new Map()) {
       }
     }
   }
+  linkClassBases(module, symbols);
+  linkClassKeyChecks(module, symbols);
   const scope = createModuleScope(module, symbols);
   bindClassStatics(module);
   module.exportsByName = collectExports(module, new Map([...symbols, ...scope.bindings]));
 
   for (const fn of module.functions) registerSpecializations(fn, symbols, scope, fail);
   if (module.initializers.length) {
-    module.initializer = { body: module.initializers, params: [] };
+    module.initializer = { body: module.initializers, params: [], awaits };
     resolveBindings(module.initializer, symbols, fail, scope);
   }
 }

@@ -39,6 +39,6 @@ Either loop accepts a `var` or `const` declaration, including a binding pattern.
 
 ## Switch
 
-The discriminant is evaluated once. Cases use literal numbers, strings, booleans, or `null`, matched with exact-kind equality. A switch may have one `default`, selected only when no case matches. Each arm has its own lexical scope and finishes without falling through. A `continue` inside a switch targets its enclosing loop, if present.
+The discriminant is evaluated once. Case expressions run in source order and use Jayess equality. A switch may have one `default`, selected only when no case matches. Each arm has its own lexical scope and finishes without falling through. A `continue` inside a switch targets its enclosing loop, if present. [Switch case expressions](switch-case-expressions.md)
 
 Inside generators, a [case label can also suspend](generator-yield-case-labels.md).

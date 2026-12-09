@@ -1,7 +1,7 @@
 {
   "name": "jayesstorust",
-  "version": "0.0.0",
-  "description": "Jayess-to-Rust compiler and native build tooling",
+  "version": "0.0.1",
+  "description": "Jayess to Rust compiler and native build tooling",
   "homepage": "https://github.com/project-jayess/jayesstorust#readme",
   "bugs": {
     "url": "https://github.com/project-jayess/jayesstorust/issues"

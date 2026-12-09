@@ -36,7 +36,8 @@ fresh operands.
 
 An inner yield in a yield operand runs first. For example,
 `yield ((yield "inner") ?? "outer");` yields `"inner"` and then `"outer"`.
-Use `yield*` as a statement or as the entire return expression.
+[Delegated expressions](generator-delegated-values.md) resume after the
+selected source finishes.
 
 Run `node custom-test/generator-expression-stages/run.js` to compare both
 compiler modes and build the native probe. The executable under the probe's

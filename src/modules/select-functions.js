@@ -12,7 +12,7 @@ export function selectFunctions({ entry, ordered }) {
   const reachable = new Set();
   while (pending.length) {
     const fn = pending.pop();
-    if (reachable.has(fn)) continue;
+    if (fn.analysisOnly || reachable.has(fn)) continue;
     reachable.add(fn);
     if (fn.calls) for (const callee of fn.calls) pending.push(callee);
   }

@@ -6,17 +6,17 @@ import { test } from "node:test";
 import { compileFile, transpile, transpileFile } from "jayesstorust";
 import { cargoAvailable, fixture } from "./helpers/fixture.js";
 
-test("yield initializers enforce binding initialization and delegation syntax", () => {
-  assert.throws(() => transpile(`
-    function main() {
-      const value = 42;
-      const generator = function* () { const value = yield value; };
-      generator();
-      return 0;
-    }
-  `), /Cannot use 'value' before its declaration/u);
-  assert.throws(() => transpile("function* values() { const chosen = yield* [42]; }"),
-    /Use yield\* as a generator statement or return value/u);
+test("yield initializers enforce binding initialization", () => {
+  for (const operator of ["yield", "yield*"]) {
+    assert.throws(() => transpile(`
+      function main() {
+        const value = [42];
+        const generator = function* () { const value = ${operator} value; };
+        generator();
+        return 0;
+      }
+    `), /Cannot use 'value' before its declaration/u);
+  }
 });
 
 test("direct yield expressions resume initializers, assignments, and returns", { skip: !cargoAvailable }, async (t) => {

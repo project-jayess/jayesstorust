@@ -1,8 +1,8 @@
-# Standard Library Porting Inventory
+# Standard library inventory
 
-This inventory carries forward the library surfaces from the original project. [Console](console.md), [Skia raster rendering](skia-canvas.md), [XML scenes](skia-xml-scene.md), and [native windows](window.md) have working slices in the Rust backend.
+This inventory links to the available `jayess:*` modules and their documented Rust backend behavior.
 
-| Module | Intended surface |
+| Module | Available surface |
 | --- | --- |
 | [`jayess:array`](resizable-arrays.md) | Resizable arrays, indexed reads, [searches](array-search.md), [copies](array-copies.md), [callback traversal](array-callbacks.md), [joining and sorting](array-ordering.md), and [type guards](mutable-bindings.md#branch-narrowing) |
 | [`jayess:archive`](archive.md) | Tar creation and extraction in memory, archive file I/O, and directory trees |
@@ -11,7 +11,7 @@ This inventory carries forward the library surfaces from the original project. [
 | [`jayess:buffer`](buffer.md) | Zero-filled buffers, shared byte handles, checked reads and writes, and concatenation |
 | [`jayess:bytes`](filesystem-binary.md) | Byte handles, UTF-8 conversion, indexed mutation, and [range and comparison helpers](byte-operations.md) |
 | [`jayess:channel`](channels.md) | Typed nonblocking channels shared across native threads |
-| [`jayess:canvas`](canvas-drawing.md) | Skia raster drawing, pixel snapshots and compositing, [registered-font text](canvas-text.md), and [XML scene rendering](skia-xml-scene.md) |
+| [`jayess:canvas`](canvas-drawing.md) | Skia raster drawing, pixel snapshots and compositing, [registered-font text](canvas-text.md), [XML scene rendering](skia-xml-scene.md), and [element queries](skia-scene-query.md) |
 | [`jayess:clipboard`](clipboard.md) | Native clipboard text reads, writes, and clearing |
 | [`jayess:compress`](compress.md) | Stored DEFLATE and minimal gzip helpers with checksum validation |
 | [`jayess:cli`](cli.md) | Explicit and native argument parsing, flags, options, and positionals |
@@ -31,13 +31,14 @@ This inventory carries forward the library surfaces from the original project. [
 | [`jayess:fs`](filesystem-text.md) | Synchronous text and [binary I/O](filesystem-binary.md), [directory operations](filesystem-directory.md), [file metadata and copies](filesystem-metadata.md), and [recursive copy and removal](filesystem-tree.md). |
 | [`jayess:fs/background`](background-filesystem.md) | Task-returning filesystem operations that start on native workers |
 | [`jayess:glob`](glob.md) | Path wildcard matching and sorted recursive filesystem results |
-| [`jayess:gpu`](../roadmap/gpu.md) | Planned. Optional accelerated rendering handles and draw commands |
+| [`jayess:gpu`](skia-gpu-canvas.md) | Off-screen Direct3D 12 canvases, GPU devices, window-backed drawing, validation, and software fallback. [GPU device API](gpu-frames.md) |
 | [`jayess:hash`](hash.md) | Hex digests for bytes, UTF-8 text, files, and readable streams |
 | [`jayess:html`](html.md) | HTML escaping, string construction, and [subset sanitization](html-sanitize.md) |
 | [`jayess:http`](http-client.md) | HTTP and [HTTPS client requests](https-client.md), response body helpers, [explicit server dispatch](http-server.md), and [signed cookies](http-signed-cookies.md) |
 | [`jayess:image`](skia-image-pixels.md) | Skia software pixels, transforms, compositing, static image decoding, PNG encoding, and animation loading |
 | [`jayess:ini`](ini.md) | Sectioned INI parsing, serialization, and typed lookup |
 | [`jayess:iter`](iter.md) | Iterator consumption, callbacks, concatenation, and numeric ranges |
+| [`jayess:iterator`](iterator-next.md) | Shared cursor pulls, typed generator completion, and [resumption inputs](generator-input.md) |
 | [`jayess:json`](json-log.md) | Compact and [pretty serialization](json-pretty.md), [validation](json-validation.md), and [parsing with typed accessors](json-parse.md) |
 | [`jayess:kv`](kv.md) | File-backed JSON key/value storage with sync and task-based operations |
 | [`jayess:layout`](layout.md) | Rectangle construction, containment, intersection, inset, and grid subdivision |
@@ -53,7 +54,7 @@ This inventory carries forward the library surfaces from the original project. [
 | [`jayess:process`](process.md) | Arguments, working directory, environment inspection, and explicit exit |
 | [`jayess:querystring`](querystring.md) | Query-string parsing, serialization, and mutation |
 | [`jayess:regex`](regex.md) | Pattern compilation, captures, splitting, and replacement |
-| [`jayess:sokol`](../roadmap/gpu.md#sokol-option) | Candidate window and GPU facade |
+| [`jayess:sokol`](sokol.md) | Managed window compatibility bindings and off-screen Skia backend selection. [Native SDK and GPU resource tasks](../checklist.md#optional-gpu-rendering) |
 | [`jayess:stream`](file-streams.md) | Synchronous and [task-returning](async-streams.md) file stream operations, subprocess output reads, [UTF-8 writing and piping](stream-text.md), [chunk iterators](stream-chunks.md), [tee and batch piping](stream-pipe-batch.md), [complete or bounded collection](stream-collection.md), and [bounded text and line reads](stream-read-text.md) |
 | [`jayess:string`](string.md) | Plain-text search, slicing, splitting, replacement, padding, repetition, and ASCII case conversion |
 | [`jayess:subprocess`](subprocess.md) | Synchronous execution, child handles, timeouts, and [captured text, bytes, and JSON](subprocess-stdout.md) |
@@ -75,4 +76,4 @@ This inventory carries forward the library surfaces from the original project. [
 | [`jayess:collections/map`](collections-map.md) | Insertion-ordered maps for scalars and byte-buffer identities, with snapshots and bulk operations |
 | [`jayess:collections/set`](collections-set.md) | Insertion-ordered sets for scalars and byte-buffer identities, with set algebra |
 
-See [standard-library architecture](standard-library.md) for integration policy and the [library roadmap](../roadmap/README.md#standard-library-and-rendering) for pending API details.
+See [standard-library architecture](standard-library.md) for integration policy and the [checklist](../checklist.md#pending-work) for pending API work.

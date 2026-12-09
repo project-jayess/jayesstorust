@@ -15,7 +15,6 @@ test("Rust dictionary discovery requires supported keys and values", () => {
     pub fn boxed(value: BTreeMap<Box<str>, i16>) -> HashMap<std::rc::Rc<str>, i16> {}
     pub fn borrowed_key(value: BTreeMap<&str, i16>) {}
     pub fn borrowed_pointer_key(value: BTreeMap<&std::sync::Arc<str>, i16>) {}
-    pub fn numeric_keys(value: BTreeMap<i16, String>) {}
     pub fn references(value: HashMap<String, &i16>) {}
     pub fn custom_hasher(value: HashMap<String, i16, CustomHasher>) {}
   `)), ["owned", "shared", "boxed", "borrowed_key"]);

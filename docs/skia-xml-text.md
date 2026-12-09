@@ -24,6 +24,8 @@ Closed shapes can put text above their fill and outline using direct character d
 </rectangle>
 ```
 
-Both labels and text boxes default to `text-wrap="wrap"`. The renderer wraps at whitespace, collapses whitespace between words to a single space, and retains explicit line breaks. Words wider than the padded box are clipped. Set `text-wrap="nowrap"` to preserve spacing and wrap only at explicit line breaks.
+Both labels and text boxes default to `text-wrap="wrap"`. Wrapping preserves spaces and explicit line breaks. A separator at a soft wrap stays in the text and contributes to caret positioning. Words wider than the padded box can be clipped or viewed with horizontal scrolling. Set `text-wrap="nowrap"` to break lines at explicit newlines.
 
 Run `node custom-test/skia-scene-label/run.js` to compare automatic wrapping with explicit line breaks and verify label updates.
+
+Use `text-input` and `mouse-select` to make scene text interactive. [Scene input](scene-input.md)

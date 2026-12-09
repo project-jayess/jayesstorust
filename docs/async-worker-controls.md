@@ -1,8 +1,9 @@
 # Timeouts and cancellation for selectable async tasks
 
-Use the controls from `jayess:async` with [ready and timed tasks](async-scheduled-tasks.md) and
-native worker tasks from `spawn`, `spawnPipeline`, and direct background
-filesystem operations such as `readText`.
+Use the controls from `jayess:async` with ready, timed, local, and native
+worker tasks. Native workers include `spawn`, `spawnPipeline`, and direct
+background filesystem operations such as `readText`.
+[Ready and timed tasks](async-scheduled-tasks.md) · [Local task controls](async-local-controls.md)
 
 | Control | Outcome |
 | --- | --- |
@@ -31,13 +32,14 @@ function main() {
 - Calling a control evaluates its arguments once and establishes any
   deadline. Durations follow the [async timing rules](async-timing.md).
 - `await` or `waitSync` validates and consumes the input handle. All its
-  aliases become consumed. Ordinary async calls and other deferred tasks
-  fail this validation and remain available to their original caller.
+  aliases become consumed. A deferred blocking task requires known
+  readiness and stays available when validation fails.
 - The waiter compares recorded times, including events that happened before
   consumption. Ties give priority to cancellation, then task completion,
   then the deadline. Due timer callbacks can run on the consuming thread
   while it waits.
-- An explicit `spawn` worker or a background filesystem operation can
+- A suspended local body is dropped if a control settles first.
+  An explicit `spawn` worker or a background filesystem operation can
   continue after the wait ends. A timed-out or cancelled pipeline drops
   its control handle, which requests that its subprocesses stop.
 

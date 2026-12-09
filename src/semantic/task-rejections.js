@@ -12,6 +12,12 @@ export function taskRejection(types) {
   return rejections.length ? joinTypes(rejections) : undefined;
 }
 
+export function callbackRejection(callback) {
+  const task = taskRejection([callback.result]);
+  if (callback.throws === undefined) return task;
+  return task === undefined ? callback.throws : joinTypes([callback.throws, task]);
+}
+
 export function rejectionReason(rejection) {
   return rejection === undefined ? "string" : joinTypes(["string", rejection]);
 }

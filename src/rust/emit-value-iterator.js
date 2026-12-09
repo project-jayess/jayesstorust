@@ -1,9 +1,12 @@
 import { readField } from "./emit-object.js";
 import { convertValue, matchUnion } from "./emit-union.js";
 import { quotedString, rustType } from "./value-types.js";
+import { emitClassFieldKeys } from "./emit-class-field-keys.js";
 
-export function emitValueIterator(source, iteration, element) {
+export function emitValueIterator(source, iteration, element, forwardsInput = false) {
   switch (iteration.kind) {
+    case "classKeys":
+      return emitClassFieldKeys(source, iteration.fields);
     case "keys": {
       const keys = iteration.keys.map(quotedString);
       if (!keys.length) return "std::iter::empty::<std::rc::Rc<str>>()";
@@ -20,7 +23,7 @@ export function emitValueIterator(source, iteration, element) {
       const boxed = `Box<dyn Iterator<Item = ${rustType(element)}>>`;
       return matchUnion(source, iteration.type, "source", (value, type) => {
         const plan = iteration.alternatives[iteration.type.members.indexOf(type)];
-        const items = emitValueIterator(value, plan.iteration, plan.element);
+        const items = emitValueIterator(value, plan.iteration, plan.element, forwardsInput);
         const converted = convertValue("item", plan.element, element);
         return `{ let items: ${boxed} = Box::new((${items}).map(|item| ${converted})); items }`;
       });
@@ -38,7 +41,8 @@ export function emitValueIterator(source, iteration, element) {
     case "sequence":
       return `(0..${source}.len()).map(move |index| ${source}[index].clone())`;
     case "iterator":
-      return `std::iter::from_fn(move || ${source}.borrow_mut().next())`;
+      return forwardsInput ? `crate::jayess_delegate_iterator(${source})`
+        : `std::iter::from_fn(move || ${source}.borrow_mut().next())`;
     case "vector":
       return `{ let snapshot = ${source}.borrow().clone(); snapshot.into_iter() }`;
     case "characters":

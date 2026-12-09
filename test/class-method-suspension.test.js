@@ -31,9 +31,8 @@ test("class methods keep the selected receiver when their cursors or tasks run l
   });
 });
 
-test("class constructors stay synchronous and async generators are diagnosed", () => {
-  for (const member of ["async constructor() {}", "*constructor() {}"]) {
+test("class constructors stay synchronous", () => {
+  for (const member of ["async constructor() {}", "*constructor() {}", "async *constructor() {}"]) {
     assert.throws(() => transpile(`class Score { ${member} }`), /A class constructor must be synchronous and cannot yield/u);
   }
-  assert.throws(() => transpile("class Score { static async * steps() {} }"), /Async generators are unsupported/u);
 });

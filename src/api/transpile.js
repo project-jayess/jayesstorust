@@ -24,6 +24,7 @@ export function transpile(source, { filename = "<source>" } = {}) {
   validateWorkers([module]);
   const reachable = selectFunctions({ entry: module, ordered: [module] });
   for (const target of reachable) {
+    if (target.assetArgument) fail({ offset: 0 }, "Packaged assets require transpileFile()");
     const dependency = target.dependency ?? target.dependencies?.[0];
     if (dependency) fail({ offset: 0 }, `Cargo dependency '${dependency.name}' requires transpileFile()`);
   }

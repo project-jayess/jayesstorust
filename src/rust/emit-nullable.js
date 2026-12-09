@@ -1,4 +1,4 @@
-import { isAggregateType, isFunctionType, isNativeHandleType, isNullableType, isUnionType, sameCallableSignature, sameCallableTaskLayout, sameIteratorElement, sameTaskSignature, sameType } from "../semantic/value-types.js";
+import { isAggregateType, isFunctionType, isNativeHandleType, isNullableType, isUnionType, sameAsyncIteratorLayout, sameCallableSignature, sameCallableTaskLayout, sameIteratorElement, sameTaskSignature, sameType } from "../semantic/value-types.js";
 import { convertValue, matchUnion } from "./emit-union.js";
 import { collectionMember } from "../semantic/collection-member.js";
 
@@ -35,7 +35,7 @@ export function emitEquality(left, right, leftType, rightType) {
   }
   if (!sameType(leftType, rightType) && !sameCallableSignature(leftType, rightType) &&
       !sameIteratorElement(leftType, rightType) && !sameTaskSignature(leftType, rightType) &&
-      !sameCallableTaskLayout(leftType, rightType)) {
+      !sameCallableTaskLayout(leftType, rightType) && !sameAsyncIteratorLayout(leftType, rightType)) {
     return `{ let _ = ${left}; let _ = ${right}; false }`;
   }
   if (leftType?.kind === "channel") return `std::sync::Arc::ptr_eq(&${left}, &${right})`;

@@ -6,6 +6,11 @@ function readSubject(state) {
   return state.subject;
 }
 
+function* lastLabel() {
+  yield "last test";
+  return 3;
+}
+
 function* select(state) {
   choice: switch ((yield "subject") ?? readSubject(state)) {
     case 0: yield "first literal";
@@ -14,7 +19,7 @@ function* select(state) {
     case 5: yield "middle literal";
     case state.skip ?? ((yield "number test") ?? 2):
       try { break choice; } finally { yield "cleanup"; }
-    case (yield "last test") ?? 3: yield "three";
+    case (yield* lastLabel()) ?? 3: yield "three";
     case 9: yield "last literal";
   }
   return 42;

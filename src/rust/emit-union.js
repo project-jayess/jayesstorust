@@ -1,8 +1,8 @@
-import { canAssign, canForgetStorageSafety, canWidenStorageDepth, canWidenTaskRejection, isNullableType, isUnionType, sameType } from "../semantic/value-types.js";
+import { canAssign, canForgetStorageSafety, canWidenAsyncIteratorRejection, canWidenStorageDepth, canWidenTaskRejection, isNullableType, isUnionType, sameType } from "../semantic/value-types.js";
 
 const sameRepresentation = (actual, expected) =>
   sameType(actual, expected) || canForgetStorageSafety(actual, expected) ||
-  canWidenStorageDepth(actual, expected) || canWidenTaskRejection(actual, expected);
+  canWidenStorageDepth(actual, expected) || canWidenTaskRejection(actual, expected) || canWidenAsyncIteratorRejection(actual, expected);
 
 export function inject(index, count, code) {
   let result = index + 1 === count ? code : `Ok(${code})`;

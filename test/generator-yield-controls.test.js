@@ -32,12 +32,11 @@ test("yield in a loop header keeps the initializer binding pending", () => {
   `), /Cannot use 'index' before its declaration/u);
 });
 
-test("generator control operands diagnose delegated yields", () => {
-  for (const statement of ["if (yield* [1]) yield 2;", "switch (yield* [1]) {}", "while (yield* [1]) {}"]) {
-    assert.throws(() => transpile(`function* values() { ${statement} }`), /Use yield\* as a generator statement or return value/u);
+test("delegated control operands require an iterable", () => {
+  for (const statement of ["if (yield* 1) yield 2;", "switch (yield* 1) {}", "while (yield* 1) {}"]) {
+    assert.throws(() => transpile(`function* values() { ${statement} } function main() { values(); return 0; }`),
+      /Yield delegation requires an array, string, sequence, or iterator/u);
   }
-  assert.throws(() => transpile("function* values() { return (yield* [1]) ?? 42; }"),
-    /A delegated yield must be the entire return value/u);
 });
 
 test("a short-circuit test checks the types of its resumed operands", () => {

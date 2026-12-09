@@ -1,9 +1,9 @@
 # Generator and async class methods
 
-Named classes support `*method(...)` and `async method(...)` on the
-instance and class sides. Add `static` before either form to declare a
-class-side method. Call a generator method to create a cursor, or call
-an async method to create a one-shot task.
+Named classes support `*method(...)`, `async method(...)`, and
+`async *method(...)`. Add `static` before any of these forms to declare
+a class-side method. Generator methods create cursors. An async method
+without a star creates a one-shot task.
 
 ```js
 import { waitSync } from "jayess:async";
@@ -36,9 +36,10 @@ task retains that receiver even if the caller later reassigns its
 binding. Reads inside the body see the receiver's live field values.
 Generator methods use the usual yield, return, and cleanup rules. Async
 methods use the same deferred execution and `await` behavior as async
-functions. Constructors stay synchronous. The roadmap tracks async
-generators and shared scheduling. [Generators](generator-yields.md) ·
-[Async functions](async-await.md) · [Async roadmap](../roadmap/async.md)
+functions. Async generator methods keep the receiver across both yield
+and await suspensions. Constructors stay synchronous.
+[Generators](generator-yields.md) · [Async functions](async-await.md) ·
+[Async generators](async-generators.md)
 
 Run `node custom-test/class-method-suspension/run.js` to build the probe.
 It verifies instance and static calls, receiver retention, generator

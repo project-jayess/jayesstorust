@@ -1,5 +1,45 @@
 # Rust compiler implementation checklist
 
+## Pending work
+
+All tracked implementation items are complete.
+
+## Completed compiler work
+
+### XML scene interaction
+
+Build on the existing scene model and event loop. [Scene input](docs/scene-input.md) · [Scene scrolling](docs/scene-scrolling.md) · [Renderer metrics](docs/scene-rendering-metrics.md) · [Window callbacks](docs/window-callbacks.md)
+
+- [x] Forward normalized window events to scene dispatch. Keep window listeners, scene listeners, and element state explicit, and send scene mutations through incremental repaint and deferred window presentation.
+- [x] Insert committed `textInput` text and use `keyDown` for navigation, deletion, and shortcuts. Preserve host layout, dead keys, modifiers, and Unicode input.
+- [x] Add caret movement and temporary pointer selection to focused editable elements. Keep persistent XML selection independent, select all with Ctrl+A or Meta+A on selectable focused elements, and emit selection changes for clipboard actions.
+- [x] Share measured line geometry between painting, point-to-index hit testing, vertical navigation, and caret scrolling. Preserve visual-line affinity at wrap boundaries, the desired horizontal position across short lines, and original offsets across repeated lines.
+- [x] Preserve spaces during wrapping and normalize committed newline input.
+- [x] Group undo history by editing session and define redo behavior.
+- [x] Drive caret blink with a monotonic frame clock and repaint when the visible state changes.
+- [x] Keep overflow axes independent. Allow offsets on `auto` and `scroll` axes and keep `hidden` and `visible` axes at the origin. Share range and clamping rules across track clicks, thumb drags, wheel input, and caret-follow.
+- [x] Use horizontal wheel deltas when available and allow vertical deltas on horizontal-only panes. A nested pane consumes a wheel event when its offset changes.
+- [x] Scroll the caret into view on enabled axes, accounting for visible width and height. Queue repaint for changed content and verify host input, wrapped caret movement, scrolling, redraw, and presentation in an interactive probe.
+- [x] Add renderer counters for full redraws, dirty-region redraws, scroll copies, and cached presents in performance probes.
+- [x] Plan frame controls such as `setFps`, `currentFps`, `cancelFrame`, and `runFrame` around the window dispatch loop and one-shot callback ownership. Track target FPS and measured throughput separately and support cancellation for pending frame work.
+
+### Optional GPU rendering
+
+Use the existing canvas and window ownership rules. [GPU frames](docs/gpu-frames.md) · [GPU resources](docs/gpu-resources.md) · [Managed Sokol bindings](docs/sokol.md) · [Raw Sokol SDK](docs/sokol-raw.md)
+
+- [x] Add a deterministic validation backend for command and resource tests. Report host capabilities explicitly.
+- [x] Add `createDevice(options)` and `createSurface(window)`. Report the capabilities of the selected device and the window-backed surface using the existing backend selection rules.
+- [x] Add one native presentation adapter through an existing window handle. Verify clear and presentation before adding shader, resource, and draw support, with native handles managed by Jayess.
+- [x] Add `createBuffer(device, { size, usage })` with positive byte sizes and vertex, index, uniform, or storage usage. Validate uploaded bytes and capacity in `uploadBuffer` and zero-fill the unused portion after short uploads.
+- [x] Add `rgba8unorm` textures and `uploadImage(texture, image)` for copying pixels from a same-sized Jayess image.
+- [x] Add vertex and fragment shaders through `createShader(device, { stage, source })` and build pipelines from shader pairs with triangle or line primitives. Use the selected backend's shader format and target rules.
+- [x] Enforce one open-to-ended frame lifecycle across `beginFrame`, `clear`, `draw`, and `endFrame`. Present the frame when it ends.
+- [x] Validate `vertexBuffers: [{ slot, buffer }]` and `textures: [{ slot, texture }]` against frame ownership and backend capabilities. Require vertex usage for bound buffers and uploaded pixels for bound textures. Default omitted slots to descriptor positions.
+- [x] Extend the managed Sokol facade as window-backed GPU resources become available.
+- [x] Integrate the raw Sokol graphics SDK with a headless backend, version metadata, and the original license.
+
+### Earlier implementation work
+
 - [x] Create the JavaScript ESM package entry and source diagnostics with locations.
 - [x] Parse an entry function with a numeric return expression and emit Rust with source-generation tests.
 - [x] Emit a Cargo project and native entry wrapper for a Jayess `main()`. Verify a minimal executable builds and runs.
@@ -18,6 +58,7 @@
 - [x] Resolve missing registry crate sources during explicit compilation while keeping transpile-only generation Cargo-free.
 - [x] Resolve unlocked registry version ranges with Cargo during native compilation and pin the selected source in generated projects.
 - [x] Implement top-level bindings, live value imports, ordered module initialization, side-effect imports, and initializer reachability.
+- [x] Support [top-level `await`](docs/module-await.md) with dependency-first initialization, awaited cleanup, and failure propagation.
 - [x] Implement fixed-shape arrays, existing-field mutation through aliases, and ownership checks for aggregate writes.
 - [x] Support [fixed array and object literal spread](docs/aggregate-spread.md) with ordered evaluation and shallow copying.
 - [x] Preserve [field presence during object spread](docs/aggregate-spread.md), including computed keys and object rest.
@@ -124,6 +165,8 @@
 - [x] Infer [additional fixed rest fields and positions](docs/callable-computed-keys.md) from object reads and numeric array uses.
 - [x] Infer [fixed signatures for standalone rest parameters](docs/callable-computed-keys.md) from required numeric indices.
 - [x] Allow [first-class callables with numeric rest parameters](docs/variadic-callables.md) to accept different argument counts.
+- [x] Infer [rest element types](docs/variadic-callables.md#rest-element-types) from typed index reads, including nonnumeric payloads and optional positions.
+- [x] Infer rest shapes through finite computed indices and adapt [variadic values to native callback contracts](docs/variadic-native-callbacks.md).
 - [x] Implement `for...of` for fixed arrays and strings and `for...in` for fixed arrays and objects. Verify destructured bindings, evaluation order, and alias writes.
 - [x] Extend `for...of` to lazy Rust iterator handles with shared cursor ownership.
 - [x] Import [qualified Rust iterator traits and thread-safety bounds](docs/rust-iterator-bounds.md) while preserving lazy forward iteration.
@@ -172,6 +215,9 @@
 - [x] Support [delegated generator returns](docs/generator-delegated-return.md) with shared completion values and yielding cleanup.
 - [x] Resume [suspending delegated return operands](docs/generator-delegated-return.md#suspending-the-source-expression) before iteration, completion forwarding, and cleanup.
 - [x] Delegate [conditional generator return arms](docs/generator-delegated-return.md#conditional-return-arms) after suspended tests and preserve their completions through cleanup.
+- [x] Resume [delegation inside expressions](docs/generator-delegated-values.md) with default completion values after the selected delegate finishes.
+- [x] Infer [shaped delegated completions](docs/generator-shaped-delegation.md) through direct calls, immutable aliases, and delegated returns while retaining shared identity.
+- [x] Carry [cursor completion types into direct call parameters](docs/generator-cursor-parameters.md) and unreassigned local bindings, with an opaque fallback when recursion changes the evidence.
 - [x] Preserve [Skia raster surface and scene identity](docs/iterator-next.md) in generator completion values.
 - [x] Preserve [native channel and thread handle identity](docs/iterator-next.md) in generator completion values.
 - [x] Preserve [callback-based TCP listener identity and scheduled dispatch](docs/iterator-next.md) in generator completion values.
@@ -182,7 +228,8 @@
 - [x] Retain [cycle-safe iterator handles](docs/generator-iterator-completion.md) as generator completion values while preserving their cursor and checking ownership through chains and mixed expressions.
 - [x] Retain [cycle-safe async tasks](docs/generator-task-completion.md) through generator completion, preserving task identity, one-shot settlement, and typed rejections.
 - [x] Retain [deferred async bodies and task callbacks with safe captures](docs/generator-deferred-completion.md) as generator completion values.
-- [ ] Extend Jayess generators to remaining nested control flow and additional completion value types.
+- [x] Retain [shaped delegation completions through nested generator resumption](docs/generator-nested-completion.md), including suspended branches and multiple earlier yields.
+- [x] Infer [cursor completion shapes through local reassignments and fixed slot aliases](docs/generator-cursor-flow.md), including branches and async delegation.
 - [x] Resume [generator expressions that start with a yield](docs/generator-yield-operands.md), including loop tests and iteration sources.
 - [x] Save [earlier operands across generator yields](docs/generator-saved-operands.md) in eager right operands, template interpolations, and loop tests.
 - [x] Resume [multiple yields within a generator expression](docs/generator-expression-stages.md) in order, including nested yield operands, lazy branches, and loop tests.
@@ -191,22 +238,35 @@
 - [x] Suspend [later generator literal entries](docs/generator-literal-entries.md) with shallow spread snapshots and saved computed keys.
 - [x] Suspend [generator scene markup interpolations](docs/generator-scene-markup.md) while preserving evaluation order and component selection.
 - [x] Preserve the receiver of [suspending generator subscripts](docs/generator-saved-operands.md) and read the selected slot on resume.
+- [x] Support [chained property and subscript access](docs/postfix-receivers.md) on expression results, saving the evaluated receiver across a generator yield.
 - [x] Suspend selected [lazy generator expression branches](docs/generator-lazy-operands.md) in short-circuit operands, conditional arms, and optional subscripts.
 - [x] Suspend [generator call arguments](docs/generator-call-arguments.md) while preserving callable selection, evaluation order, spread slots, and callback typing.
+- [x] Support [optional member calls](docs/optional-member-calls.md) in ordinary expressions and generators, including suspended keys and arguments.
 - [x] Suspend [generator assignments](docs/generator-assignment-targets.md) in member subscripts and right-hand values, including in counted loop headers and destructuring right-hand values.
 - [x] Suspend [generator switch case labels](docs/generator-yield-case-labels.md) while preserving the discriminant, lazy matching, and transfers from the selected arm.
+- [x] Evaluate [computed switch case labels](docs/switch-case-expressions.md) lazily in ordinary and suspended generator switches.
 - [x] Resume suspended operands before [yielding, delegating, or throwing from a generator](docs/generator-yield-literals.md).
 - [x] Allow [early generator transfers](docs/generator-yields.md) before the end of a block and exclude unreachable yields from the inferred element type.
 - [x] Support [typed scalar, nullable, and mixed generator completions](docs/iterator-next.md) through an inferred shape example.
+- [x] Deliver [typed inputs to suspended generators](docs/generator-input.md) through direct pulls and delegation, including cancelled async pulls.
 - [x] Route [labeled generator transfers](docs/generator-yields.md) to enclosing loops and switches across yielding cleanup.
 - [x] Support [single-statement generator branches and loops](docs/generator-yields.md), including nested conditionals and empty bodies.
 - [x] Support [named classes with public instance fields, constructors, and direct instance methods](docs/classes.md), preserving instance identity across calls, closures, and yielding arguments.
 - [x] Support [instance field initializers that read earlier fields](docs/class-field-initializers.md), preserving evaluation order, module scope, and shared value identity.
+- [x] Call [instance methods during field initialization](docs/class-initializer-methods.md), with inherited dispatch, private access, and checks for pending fields and receiver ownership.
 - [x] Support [public class static fields, methods, and initialization blocks](docs/class-statics.md), including source-ordered initialization and writes across Jayess imports.
 - [x] Support [instance and static generator and async methods](docs/class-method-suspension.md), retaining the selected receiver through iteration and deferred task execution.
 - [x] Support [private instance methods](docs/class-private-methods.md) with lexical class lookup, same-class receiver checks, and receiver retention across yielding arguments.
 - [x] Support [private instance fields](docs/class-private-fields.md) with ordered initialization, lexical reads and writes, public projections, and complete worker copies.
-- [ ] Implement the remaining language features in the [development roadmap](roadmap/README.md), including classes, generators, and async functions.
+- [x] Support [private static fields and methods](docs/class-private-statics.md) with lexical receiver checks, ordered initialization, and suspended assignments.
+- [x] Support [public method values](docs/class-method-values.md) with bound instance identity, nullable reads, and callback specialization.
+- [x] Support [computed class names with a fixed string key](docs/class-computed-keys.md), definition-time evaluation, and literal bracket access for public members.
+- [x] Support [static inheritance](docs/class-static-inheritance.md) through earlier declarations and imports, including public reads, calls, and static `super`.
+- [x] Construct [derived instances](docs/class-instance-inheritance.md) on one receiver, with ordered base initialization, private field ownership, and bound instance `super`.
+- [x] Allow [runtime-selected superclass calls](docs/class-super-dispatch.md) in instance and static methods, preserving inherited lookup and keys across suspension.
+- [x] Read [runtime-selected superclass member values](docs/class-super-values.md), including bound methods and live static fields.
+- [x] Select [runtime-computed class member names](docs/class-computed-keys.md) from finite string choices, including inherited field and method access.
+- [x] Support [computed class keys from unrestricted strings](docs/unrestricted-class-keys.md), including definition-time validation, inherited dispatch, and runtime field enumeration.
 - [x] Implement string `throw` messages and `try`/`catch` with returns and rethrows.
 - [x] Allow [catch handlers without an error binding](docs/catch-without-binding.md) in ordinary functions and generators.
 - [x] Run `finally` on normal completion, return, and throw. Preserve pending completion unless cleanup overrides it.
@@ -215,9 +275,10 @@
 - [x] Propagate [explicit typed task rejections](docs/typed-task-rejections.md) through composition and into local catches or recovery callbacks.
 - [x] Infer [typed rejections from escaping async throws and awaits](docs/async-worker-rejections.md).
 - [x] Infer and propagate [typed throws that escape ordinary functions](docs/typed-function-throws.md).
+- [x] Propagate [typed throws from synchronous array and iterator callbacks](docs/callback-throws.md) to their callers, preserving the original value and iterator position.
 - [x] Infer [escaping typed throws and rejections across recursive call cycles](docs/recursive-throws.md).
 - [x] Port the archived numeric operations and strict number helpers in [jayess:math](docs/math.md) and [jayess:number](docs/number.md).
-- [ ] Port the remaining modules in the [standard-library inventory](docs/standard-library-matrix.md) as verified language support becomes available.
+- [x] Register the modules in the [standard-library inventory](docs/standard-library-matrix.md), including the [managed Sokol facade](docs/sokol.md) over the verified window and off-screen canvas APIs.
 - [x] Port [custom bitmap font construction, metrics, and drawing](docs/bitmap-font.md) through Skia.
 - [x] Bundle a [deterministic default bitmap font and named registry](docs/font-registry.md) with runtime default selection.
 - [x] Draw [aligned multiline bitmap text](docs/bitmap-font-alignment.md) with per-line horizontal alignment and clipping.
@@ -321,6 +382,7 @@
 - [x] Port [regex helpers and regex-backed string replacement](docs/regex.md).
 - [x] Add [callback timeouts and intervals](docs/timer-callbacks.md) with cancellation, completion tasks, and explicit same-thread dispatch.
 - [x] Pass [typed timer callback arguments](docs/timer-callbacks.md) with fixed-array snapshots for timeouts and intervals.
+- [x] Propagate [typed failures from timer callbacks](docs/timer-typed-failures.md) through their completion tasks.
 - [x] Port [`jayess:assert`](docs/assertions.md) with truthiness, exact equality, and catchable failures.
 - [x] Port [lexical path helpers](docs/path.md) with target-native component and separator rules.
 - [x] Port [`jayess:path` parsing and formatting](docs/path.md) with typed path records.
@@ -349,7 +411,11 @@
 - [x] [Dispatch timer callbacks while HTTP requests are pending](docs/http-scheduled-client.md), including same-thread streaming replies and scheduled cancellation.
 - [x] Service [scheduled callbacks while HTTP dispatch awaits a request](docs/http-server-lifecycle.md), including listener closure from a callback.
 - [x] Expose [HTTP listener state and configured reply status](docs/http-server-lifecycle.md) through shared native handles.
-- [ ] Integrate HTTP producers with the shared scheduler for concurrent async bodies.
+- [x] Run [HTTP request waits and async body producers](docs/http-local-scheduler.md) through the shared scheduler, including sibling cancellation and streamed chunk production.
+- [x] Suspend [HTTP listener acceptance](docs/http-dispatch-local.md) alongside sibling tasks and support deadlines, cancellation, and peer closure.
+- [x] Run [async HTTP handlers](docs/http-async-handler.md) on the dispatch scheduler and seal replies when an accepted dispatch is cancelled.
+- [x] Suspend [HTTP request-body reads and buffered response writes](docs/http-cooperative-transport.md) during native transport, preserving body limits and local task cutoffs.
+- [x] Apply [backpressure to streamed HTTP responses](docs/http-stream-backpressure.md), keeping producer tasks on the local scheduler and stopping pulls on dispatch cancellation or peer disconnect.
 - [x] Port [TCP connections, explicit accepts, byte I/O, and endpoint inspection](docs/tcp.md).
 - [x] Add [cancellable TCP reads and writes](docs/tcp-cancellation.md).
 - [x] Add [TCP connection timeouts and cancellable connection waits](docs/tcp-connect-control.md).
@@ -369,6 +435,7 @@
 - [x] Start subprocesses as typed async tasks with explicit synchronous result collection.
 - [x] Await subprocess tasks and named async functions inside async function declarations.
 - [x] Support [async function expressions and async arrows](docs/async-expressions.md) with lexical captures, deferred execution, and typed await results.
+- [x] Support [async generators](docs/async-generators.md) with lazy pulls, awaitable cleanup, typed completion, delegation, and `for await...of`.
 - [x] Port [ready tasks, recovery, and cleanup](docs/async-composition.md) to `jayess:async`, including task detection and typed callback settlement.
 - [x] Add [async sleep and delay](docs/async-timing.md) to `jayess:async` using the existing timer queue, with runtime emission for reachable timed tasks.
 - [x] Add [task-based cancellation waits and cancellable sleep](docs/async-cancellation.md) using the timer queue and native worker wakeups.
@@ -381,9 +448,13 @@
 - [x] Apply [deadlines and shared cancellation tokens](docs/async-worker-controls.md) to native worker tasks, preserving the earliest outcome and releasing wake subscriptions on settlement.
 - [x] Select outcomes from [ready tasks and scheduled delays](docs/async-scheduled-tasks.md) alongside native workers in races, timeouts, and cancellation controls.
 - [x] Select the [first successful task](docs/async-any.md) and preserve ordered rejection reasons when every input fails.
-- [ ] Add a shared scheduler for concurrent Jayess async bodies and scheduled callbacks.
+- [x] Select [local async tasks](docs/async-local-selection.md) in races and first-success waits, with atomic handle consumption and release of pending local bodies.
+- [x] Apply [deadlines and cancellation to local async tasks](docs/async-local-controls.md) without blocking peer tasks in the scheduler.
+- [x] Drive [concurrent Jayess async bodies and due timer callbacks](docs/async-local-scheduler.md) on a shared scheduler, including cancellation events and awaited cleanup.
 - [x] Share the [timer deadline queue](docs/timer-callbacks.md) with awaited sleeps and the native window loop.
 - [x] Run [async timer callbacks](docs/timer-callbacks.md) to completion, keeping awaited results and propagating callback errors.
+- [x] Suspend [timer completion waits](docs/timer-local-wait.md) at pending deadlines and wake them on completion or cancellation.
+- [x] Run [async timer callbacks cooperatively](docs/async-timer-cooperation.md), preserving peer progress, interval ordering, cancellation, and per-timer results.
 - [x] Port [`jayess:process`](docs/process.md) arguments, working directory, environment inspection, and explicit exit.
 - [x] Port synchronous UTF-8 reads, writes, appends, and existence checks in [jayess:fs](docs/filesystem-text.md).
 - [x] Create directory trees, list sorted entries, rename paths, and remove files with synchronous [filesystem operations](docs/filesystem-directory.md).
@@ -483,10 +554,13 @@
 - [x] Import mutable Rust byte slice and vector parameters with checked borrow conflicts and visible in-place updates.
 - [x] Import mutable fixed-size byte array parameters and copy returned mutable Rust byte references.
 - [x] Import [Rust functions with const array lengths](docs/rust-const-functions.md), inferring `usize` dimensions from fixed Jayess arguments before native compilation.
-- [ ] Extend Rust interop to additional aggregates and generic types, and support richer shared-library parameters and returns.
+- [x] Extend Rust interop to [additional aggregates and generic types](docs/native-interop.md), and support richer [shared-library parameters and returns](docs/native-export-integers.md).
 - [x] Bind [destructured, defaulted, and rest parameters](docs/native-export-parameters.md) through explicit fixed shared-library signatures.
 - [x] Import [Rust `Poll<T>` states](docs/rust-poll.md) through owned and shared signatures, preserving ready nullable payloads and sequence entries.
 - [x] Bridge [Rust `ControlFlow` and `Bound` variants](docs/rust-payload-enums.md) with checked named fields, borrowed payloads, and owned sequence entries.
+- [x] Accept [Rust `Result` parameters](docs/rust-result-parameters.md) with checked variant records, call-scoped shared borrows, and owned sequence entries.
+- [x] Project [fallible Rust collection returns](docs/rust-fallible-collections.md) through the regular return conversion, including borrowed fields in map values.
+- [x] Bridge [fallible entries in fixed Rust arrays](docs/rust-fallible-collections.md) with bounded expansion and direction-specific element checks.
 - [x] Import [Rust unit arrays and collections](docs/rust-unit.md) as null entries with their usual shape and collection semantics.
 - [x] Bridge [nested Rust options and optional unit values](docs/rust-option-presence.md) with distinct presence states in arguments, returns, aggregates, and sequences.
 - [x] Bridge [shared Rust option references](docs/rust-borrowed-options.md), preserving nested presence, call-scoped inputs, and copied results.
@@ -519,6 +593,7 @@
 - [x] Bridge [Rust once-initialized cells](docs/rust-once-cells.md) and distinguish empty cells from stored null values.
 - [x] Bridge [Rust copyable cells](docs/rust-cell.md) with owned and shared results.
 - [x] Bridge [Rust string-keyed maps](docs/rust-dictionaries.md) to typed Jayess mutable dictionaries.
+- [x] Bridge [Rust maps with typed keys](docs/rust-map-rows.md) as ordered key and value pairs, with recursive conversion and call-scoped borrowed values.
 - [x] Bridge [borrowed Rust string map keys](docs/rust-borrowed-map-keys.md) with call-scoped input borrows and copied results.
 - [x] Bridge [Rust sequences of maps with borrowed string keys](docs/rust-borrowed-map-sequences.md) with call-scoped row storage and nullable rows.
 - [x] Bridge [Rust maps with boxed and shared string keys](docs/rust-dictionaries.md) through the existing text conversions.
@@ -559,6 +634,7 @@
 - [x] Declare [named C constants for ABI union tags](docs/native-export-unions.md) and diagnose export name collisions.
 - [x] Generate [whole-result release functions](docs/native-export-release.md) for owned aggregate and status returns.
 - [x] Add [opt-in status returns for shared-library exports](docs/native-export-status.md), with owned error messages and failed-initialization handling.
+- [x] Expose [fixed-width C integer parameters and returns](docs/native-export-integers.md), including nullable values and recoverable range errors.
 
 ## Skia GUI and rendering
 
@@ -599,4 +675,6 @@
 - [x] Support XML animation frame and time ranges with proportional duration overrides.
 - [x] Load reusable animated image handles and accept them alongside raster handles in scene image maps.
 - [x] Clip Skia XML scene updates to changed bounds and fall back to a full redraw after immediate-mode drawing.
-- [ ] Add optional GPU-backed Skia surfaces and verify software fallback for automatic backend selection.
+- [x] Add optional [GPU-backed Skia canvases](docs/skia-gpu-canvas.md) and verify software fallback for automatic backend selection.
+- [x] Query [XML scene elements by ID and hit test](docs/skia-scene-query.md) using the attached surface's layout, paint order, and Skia geometry.
+- [x] Embed [XML and raster assets](docs/skia-packed-assets.md) through the common project packing pipeline and render scenes without the original files at runtime.

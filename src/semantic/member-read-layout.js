@@ -1,5 +1,6 @@
 import { checkMember } from "./check-member.js";
 import { isRecordType, isUnionType, joinTypes } from "./value-types.js";
+import { hasRuntimeFields } from "../ast/class-field-slots.js";
 
 export function checkMemberRead(expression, receiver, check, fail, optional = false) {
   if (!isUnionType(receiver)) return readMember(receiver, expression.member, check, fail, optional);
@@ -15,7 +16,7 @@ export function checkMemberRead(expression, receiver, check, fail, optional = fa
 
 function readMember(receiver, member, check, fail, optional) {
   if (optional && member.kind !== "privateName" && !member.subscript && isRecordType(receiver) &&
-      !receiver.fields.some(([name]) => name === member.name)) {
+      !hasRuntimeFields(receiver) && !receiver.fields.some(([name]) => name === member.name)) {
     member.index = -1;
     member.type = "null";
     return "null";

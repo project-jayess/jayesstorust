@@ -1,12 +1,12 @@
 import { checkExpression, requireType } from "./check-expression.js";
-import { canAssign, containsFunction, joinTypes, valueAlternatives } from "./value-types.js";
+import { canAssign, containsClosure, joinTypes, valueAlternatives } from "./value-types.js";
 
 export function checkAssignedValue(target, actual, value, { type, subject, fields }, fail) {
   if (fields) {
     const alternatives = valueAlternatives(actual);
     const possible = fields.filter((field) => alternatives.some((option) => canAssign(option, field.slotType)));
     if (!possible.length) requireType(actual, type, value, subject, fail);
-    if (possible.every((field) => containsFunction(field.slotType))) {
+    if (possible.every((field) => containsClosure(field.slotType))) {
       fail(target, "Assigning a field that can hold a closure may create an ownership cycle");
     }
     target.assignmentConversion = { actual };
@@ -26,7 +26,13 @@ export function checkAssignmentTarget(target, context) {
     return { type: binding.type, subject: "Assignments to this binding" };
   }
 
-  checkExpression(target, { ...context, memberRefinement: undefined });
+  const saved = target.savedReceiver;
+  if (saved && !saved.selection.dynamic) target.object = saved.source;
+  checkExpression(target, { ...context, memberRefinement: undefined, writtenMember: target });
+  if (target.runtimeClassValue) {
+    const fields = target.runtimeClassValue.matches.map(({ type }) => ({ slotType: type }));
+    return { type: joinTypes(fields.map(({ slotType }) => slotType)), fields, subject: "Assignments to this class field" };
+  }
   if (target.staticBinding) {
     if (!target.staticBinding.classStaticField) fail(target, "Cannot assign a namespace import");
     return { type: target.staticBinding.type, subject: "Assignments to this static field" };
@@ -40,6 +46,6 @@ export function checkAssignmentTarget(target, context) {
   const fields = member.dynamicFields;
   const type = fields ? joinTypes(fields.map((field) => field.slotType)) : member.slotType;
   if (fields) return { type, fields, subject: "Assignments to this field" };
-  if (containsFunction(type)) fail(target, "Assigning a field that can hold a closure may create an ownership cycle");
+  if (containsClosure(type)) fail(target, "Assigning a field that can hold a closure may create an ownership cycle");
   return { type, subject: "Assignments to this field" };
 }

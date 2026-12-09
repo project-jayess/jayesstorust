@@ -1,7 +1,9 @@
 import { isCollectionMember } from "./collection-member.js";
 import { storedFields } from "../ast/aggregate-fields.js";
 import { isTransferable } from "./thread-values.js";
-import { isAggregateType, isFunctionType, isNativeHandleType, valueAlternatives } from "./value-types.js";
+import { isAggregateType, isFunctionType, isNativeHandleType, joinTypes, valueAlternatives } from "./value-types.js";
+
+export const defaultCompletionType = joinTypes(["null", "boolean", "number", "string", "bytes"]);
 
 // These handles cannot gain a reference to the iterator retaining them.
 const closedHandles = new Set([

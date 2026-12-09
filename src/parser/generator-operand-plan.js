@@ -1,7 +1,7 @@
 import { prepareGeneratorChoice, preparedGeneratorField, resumeGeneratorChoice } from "./generator-choice.js";
-import { finishGeneratorReturn, finishGeneratorStages, isTerminalGeneratorStage } from "./generator-return-plan.js";
+import { forwardGeneratorReturn, finishGeneratorStages, suspendedGeneratorValue } from "./generator-return-plan.js";
 
-export function generatorOperandPlan(cursor, readYield) {
+export function generatorOperandPlan(cursor, readYield, forwardReturn) {
   const stages = [];
   let nextBinding = 0;
 
@@ -15,10 +15,17 @@ export function generatorOperandPlan(cursor, readYield) {
   return {
     readAtom() {
       if (cursor.current.text !== "yield") return undefined;
-      const stage = readYield();
-      const placeholder = { kind: "null", offset: stage.offset };
-      stages.push({ ...stage, before: [], placeholder });
-      return placeholder;
+      const stage = { ...readYield(), before: [] };
+      const { offset } = stage;
+      if (stage.delegate) {
+        stage.delegateSource = stage.value;
+        stage.value = save(stage, stage.value);
+        stage.resumed = { kind: "generatorDelegatedValue", source: { ...stage.value }, offset };
+      } else {
+        stage.resumed = { kind: "null", generatorResume: true, offset };
+      }
+      stages.push(stage);
+      return stage.resumed;
     },
     readAfter(read, preserve) {
       const start = stages.length;
@@ -31,25 +38,21 @@ export function generatorOperandPlan(cursor, readYield) {
       const start = stages.length;
       const resumed = read();
       const branch = stages.splice(start);
-      if (branch.some(isTerminalGeneratorStage)) {
-        return { resumed: finishGeneratorReturn(branch, resumed, cursor.failAt, returnArm), terminal: true };
-      }
-      return { resumed, stages: finishGeneratorStages(branch) };
+      const forwarded = forwardReturn && returnArm ? forwardGeneratorReturn(branch, resumed) : undefined;
+      return { resumed, stages: finishGeneratorStages(branch), forwarded };
     },
     choose(operator, test, branches, offset) {
-      if (branches.some(({ terminal }) => terminal)) {
-        const placeholder = { kind: "null", offset };
-        stages.push({ offset, before: [], placeholder, returnChoice: { test, branches } });
-        return placeholder;
-      }
       const stage = { offset, prepared: true, before: [] };
       const plan = save(stage, prepareGeneratorChoice(operator, test, branches, offset));
       stage.value = preparedGeneratorField(plan, 0);
+      stage.resumed = resumeGeneratorChoice(plan);
+      if (branches.some(({ forwarded }) => forwarded)) stage.returnChoice = { test, branches };
       stages.push(stage);
-      return resumeGeneratorChoice(plan);
+      return stage.resumed;
     },
     finish(resumed) {
-      return finishGeneratorReturn(stages, resumed, cursor.failAt);
+      return (forwardReturn && forwardGeneratorReturn(stages, resumed))
+        || suspendedGeneratorValue(finishGeneratorStages(stages), resumed);
     },
   };
 }

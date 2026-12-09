@@ -1,5 +1,6 @@
-import { canAssign, functionType, isFunctionType, nullable, sequenceType } from "../semantic/value-types.js";
-import { typedIntrinsic } from "./typed-intrinsic.js";
+import { canAssign, isFunctionType, nullable, sequenceType } from "../semantic/value-types.js";
+import { synchronousCallbackIntrinsic } from "./typed-intrinsic.js";
+import { nativeCallbackContext } from "../semantic/native-callback-projection.js";
 
 const results = {
   map: (_, callback) => sequenceType(callback.result),
@@ -18,7 +19,7 @@ export function iteratorElement(type, arg, fail) {
 
 function callbackOperation(name, result) {
   const fold = name === "reduce";
-  const intrinsic = typedIntrinsic(`iter.${name}`, fold ? 3 : 2, ([source, callback, initial], args, fail) => {
+  const intrinsic = synchronousCallbackIntrinsic(`iter.${name}`, fold ? 3 : 2, 1, ([source, callback, initial], args, fail) => {
     const element = iteratorElement(source, args[0], fail);
     const parameters = fold ? [initial, element] : [element];
     if (!isFunctionType(callback) || callback.parameters.length !== parameters.length ||
@@ -34,7 +35,7 @@ function callbackOperation(name, result) {
       const iterator = check(source);
       const element = iteratorElement(iterator, source, fail);
       const parameters = fold ? [check(initial), element] : [element];
-      const callable = check(callback, functionType(parameters, "null"));
+      const callable = check(callback, nativeCallbackContext(parameters));
       return fold ? [iterator, callable, parameters[0]] : [iterator, callable];
     },
   }];

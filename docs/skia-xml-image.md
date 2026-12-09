@@ -16,7 +16,9 @@ The scene takes a Skia snapshot of each supplied `jayess:canvas` or `jayess:imag
 
 When an explicit `src` has no matching raster handle, the generated program tries it as a local file. Relative paths resolve from the executable process's working directory. Skia decodes the file to a static raster, and the scene caches that raster under the source string. Create a fresh scene to pick up changes to a file already cached in a scene. An omitted `src` uses `id` only as a handle key.
 
-Missing, unreadable, or undecodable images produce a runtime diagnostic during initial rendering. During a stable-ID update they reject the update and preserve the previous scene. URL sources and direct UNC paths are rejected by the file loader. Transpiling and building the program do not open image assets.
+Missing, unreadable, or undecodable images produce a runtime diagnostic during initial rendering. During a stable-ID update they reject the update and preserve the previous scene. URL sources and direct UNC paths are rejected by the file loader.
+
+Use `packXml` and `packImage` to embed the scene text and named images in the executable. [Packed scene assets](skia-packed-assets.md)
 
 Run `node custom-test/skia-scene-image/run.js` to build the probe and compare PNGs for snapshot isolation and source changes.
 

@@ -12,16 +12,18 @@ class ProvisionalDiagnostic {
 export function resolveRecursiveSignatures(check, fail, name) {
   // Keep only the final check's variants and lowering annotations.
   const assumptions = new Map();
+  const erasedCursorArguments = new Set();
   let otherRechecks = 0;
   while (true) {
-    const pass = new SignaturePass(assumptions);
+    const pass = new SignaturePass(assumptions, erasedCursorArguments);
     const variant = pass.check(() => check(pass));
     const changes = pass.updateAssumptions() ?? pass.restoreStaticEvidence();
-    if (!changes) {
+    if (!changes && !pass.retryCursorArguments) {
       pass.finish(check);
       return variant;
     }
     pass.discardVariants();
+    if (pass.retryCursorArguments) continue;
     if (!changes.widening && ++otherRechecks > maxOtherRechecks) {
       fail(name, changes.result ? unstableResult : "Recursive typed throws require a stable payload type");
     }
@@ -34,9 +36,15 @@ class SignaturePass {
   needsResult = new Set();
   callables = new Set();
 
-  constructor(assumptions, diagnosticOnly = false) {
+  constructor(assumptions, erasedCursorArguments, diagnosticOnly = false) {
     this.assumptions = assumptions;
+    this.erasedCursorArguments = erasedCursorArguments;
     this.diagnosticOnly = diagnosticOnly;
+  }
+
+  eraseCursorArguments(declaration) {
+    this.erasedCursorArguments.add(declaration);
+    this.retryCursorArguments = true;
   }
 
   track(declaration, variant) {
@@ -75,7 +83,8 @@ class SignaturePass {
 
   findAssumption(variant) {
     const entries = this.assumptions.get(this.entries.get(variant));
-    return entries?.find(({ args, variadic }) => variadic?.minimum === variant.variadic?.minimum &&
+    return entries?.find(({ args, variadic, cursorKey, analysisOnly }) => analysisOnly === variant.analysisOnly && cursorKey === variant.cursorKey &&
+      variadic?.minimum === variant.variadic?.minimum &&
       args.length === variant.argumentTypes.length &&
       args.every((type, index) => sameType(type, variant.argumentTypes[index])));
   }
@@ -103,7 +112,8 @@ class SignaturePass {
       else {
         const declaration = this.entries.get(variant);
         const entries = this.assumptions.get(declaration) ?? [];
-        entries.push({ args: variant.argumentTypes, variadic: variant.variadic, throws, rejection, returnType });
+        entries.push({ args: variant.argumentTypes, variadic: variant.variadic, cursorKey: variant.cursorKey,
+          analysisOnly: variant.analysisOnly, throws, rejection, returnType });
         this.assumptions.set(declaration, entries);
       }
     }
@@ -131,7 +141,7 @@ class SignaturePass {
       // This pass cannot supply a return signature or emit code.
       if ([...this.needsResult].some((variant) => this.findAssumption(variant)?.returnType === undefined)) {
         this.discardVariants();
-        const probe = new SignaturePass(this.assumptions, true);
+        const probe = new SignaturePass(this.assumptions, this.erasedCursorArguments, true);
         probe.check(() => check(probe));
         if (probe.diagnostic) probe.diagnostic.report();
       }

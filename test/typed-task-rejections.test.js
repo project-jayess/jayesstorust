@@ -6,12 +6,12 @@ import { test } from "node:test";
 import { compileFile, transpile, transpileFile } from "jayesstorust";
 import { cargoAvailable, fixture } from "./helpers/fixture.js";
 
-test("scheduled callbacks require tasks with string rejections", () => {
+test("test cases require tasks with string rejections", () => {
   assert.throws(() => transpile(`
     import { rejected } from "jayess:async";
-    import { setTimeout } from "jayess:timers";
-    function main() { setTimeout(() => rejected(42), 0); return 0; }
-  `), /timers\.setTimeout requires tasks with string rejections/u);
+    import { test } from "jayess:test";
+    function main() { test("case", () => rejected(42)); return 0; }
+  `), /test\.test requires tasks with string rejections/u);
 });
 
 test("typed task rejections survive composition and preserve shared identity", async (t) => {

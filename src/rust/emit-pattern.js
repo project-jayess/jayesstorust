@@ -5,6 +5,8 @@ import { emitAssignment } from "./emit-assignment.js";
 import { quotedString } from "./value-types.js";
 import { convertValue } from "./emit-union.js";
 import { copyRestTail, readRestIndex } from "./emit-rest-array.js";
+import { emitRuntimeObjectRest } from "./emit-runtime-object-rest.js";
+import { emitMemberKey } from "./emit-member-key.js";
 
 export function newCell(value) {
   return `std::rc::Rc::new(std::cell::RefCell::new(${value}))`;
@@ -49,13 +51,17 @@ export function emitPattern(pattern, source, { bindingName, emitExpression, assi
       const { member, fallback, useFallback } = projection;
       let field = member.restIndex ? readRestIndex(name, `${member.subscript.value}.0_f64`, member) : readField(name, member);
       if (member.restTail) field = copyRestTail(name, member.restFrom);
+      if (member.runtimeObjectRest) {
+        for (const key of member.restExcludedKeys ?? []) saveKey(key, excluded);
+        field = emitRuntimeObjectRest(name, member, excluded);
+      }
       if (member.restFields) {
         for (const key of member.restExcludedKeys ?? []) saveKey(key, excluded);
         field = emitAggregate(member.restFields.map((item) =>
           member.restSparse ? restSlot(name, item, excluded) : readField(name, item)));
       }
       if (member.dynamicFields) {
-        const key = saveKey(member.subscript, excluded);
+        const key = member.subscript ? saveKey(member.subscript, excluded) : emitMemberKey(member, emitExpression);
         // The record may still be needed by subsequent projections in this pattern.
         field = readDynamicIndex(`${name}.clone()`, `${key}.clone()`, member);
       }

@@ -4,11 +4,16 @@ import { argv } from "jayess:process";
 import { readTextSync } from "jayess:fs";
 import { print } from "jayess:console";
 import { toUtf8 } from "jayess:bytes";
+import { get } from "jayess:object";
 import { join, spawn, stdout } from "jayess:subprocess";
 import { readChunkSync } from "jayess:stream";
 import { replaceFirst, trim } from "jayess:string";
 
-function reply(request, response) {
+async function reply(request, response) {
+  if (request.url === "/stream") {
+    await http.sendTextStream(response, "42", {}, 1);
+    return;
+  }
   http.sendText(response, "42");
 }
 
@@ -21,6 +26,7 @@ function serve(certPath, keyPath) {
   const tls = { certificate: certificate, privateKey: readTextSync(keyPath) };
   const server = http.createServer(reply, { tls: tls });
   print(http.localPort(server));
+  waitSync(http.dispatch(server));
   waitSync(http.dispatch(server));
   http.close(server);
   return 0;
@@ -44,9 +50,13 @@ function main() {
   const child = spawn(argument(0), [cert, key, ca, "--serve"], { timeoutMillis: 6000 });
   const port = trim(toUtf8(readChunkSync(stdout(child), 64)));
   const url = replaceFirst("https://127.0.0.1:PORT/", "PORT", port);
-  const response = waitSync(http.request({ url: url, tls: { trustAnchors: [readTextSync(ca)] }, timeoutMillis: 3000 }));
+  const tls = { trustAnchors: [readTextSync(ca)] };
+  const response = waitSync(http.request({ url, tls, timeoutMillis: 3000 }));
+  const streamed = waitSync(http.request({ url: `${url}stream`, tls, timeoutMillis: 3000 }));
   const stopped = join(child);
   if (response.statusCode !== 200 || http.text(response) !== "42" || stopped.exitCode !== 0) { return 3; }
+  if (streamed.statusCode !== 200 || http.text(streamed) !== "42" ||
+      get(streamed.headers, "transfer-encoding") !== "chunked") { return 4; }
   print(42);
   return 42;
 }

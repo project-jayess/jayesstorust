@@ -1,10 +1,12 @@
 # Suspending generator case labels
 
-A generator `switch` can use a literal or a suspending expression as a
+A generator `switch` can use an ordinary or a suspending expression as a
 case label. Jayess saves the discriminant once and evaluates labels in
 source order until it finds a match. When a label yields, the next pull
 resumes the expression with `null`. The finished expression supplies
 the value for the case comparison.
+A [delegated label](generator-delegated-values.md) uses the delegate's
+completion after its items finish.
 
 ```js
 import { completion, next } from "jayess:iterator";

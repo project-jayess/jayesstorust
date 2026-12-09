@@ -27,7 +27,7 @@ export function parseGeneratorBody(cursor, parameters, { nested = false, control
   const { open, suspend } = scopes;
   const startsDeclaration = () => ["var", "const"].includes(cursor.current.text);
   const startsStatement = () => (cursor.current.kind === "identifier" && !startsGeneratorLabel(cursor))
-    || ["var", "const", "[", "(", "new", "this"].includes(cursor.current.text);
+    || ["var", "const", "[", "(", "new", "this", "super"].includes(cursor.current.text);
   const names = new Set(parameters.flatMap(({ pattern }) => [...bindingTargets(pattern)].map(({ target }) => target.name)));
   const patternBindings = [];
   const openScope = (prefix) => {

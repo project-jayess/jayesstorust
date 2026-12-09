@@ -35,6 +35,8 @@ A bare return exits a constructor with its instance.
 
 Call a method directly on a binding with a known class type, as in
 `score.add(23)`. Methods can call other methods through `this`.
+[Public method values](class-method-values.md) can retain an instance
+for a later call.
 [Private fields](class-private-fields.md) and [methods](class-private-methods.md)
 use `#` names scoped to their declaring class.
 Arrow functions created inside methods can capture `this` and keep
@@ -45,10 +47,11 @@ Named classes can be exported and imported by other Jayess modules.
 Constructors are synchronous. Methods with simple names can also return
 [generator cursors and async tasks](class-method-suspension.md). Field
 initializers use module bindings and can [read earlier fields](class-field-initializers.md).
+[Computed member names](class-computed-keys.md) use string expressions evaluated at class definition.
 See [class statics](class-statics.md)
-for class-side fields, calls, and initialization. Inheritance, private
-static members, computed keys, and first-class method extraction are
-tracked in the [class roadmap](../roadmap/classes.md).
+for class-side fields, calls, and initialization. The
+[derived instance guide](class-instance-inheritance.md) covers base
+construction and instance `super`.
 
 Run `node custom-test/classes/run.js` to compare transpile-only and
 native output. The probe exercises cross-module method calls, instance

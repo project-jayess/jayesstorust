@@ -13,5 +13,6 @@
 `reduce(iterator, callback, initial)` calls the callback with the accumulator and the current element. The callback's result must fit the initial accumulator type. On an empty iterator, `reduce` returns the initial value.
 
 `some` and `find` stop at the first truthy callback result, and `every` stops at the first falsey result. The matching or failing element is consumed, so iteration resumes at the following element. On an empty iterator, `some` returns false, `find` returns `null`, and `every` returns true. Callback exceptions propagate to the caller.
+[Typed callback exceptions](callback-throws.md) retain their values.
 
 Run `node custom-test/iter/run.js` or `node custom-test/iter-callbacks/run.js` to build the corresponding probe. Each prints `42` and saves the executable in its `dist/` directory.

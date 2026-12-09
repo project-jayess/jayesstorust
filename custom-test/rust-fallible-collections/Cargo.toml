@@ -1,0 +1,2 @@
+[dependencies]
+fallible-collections = { package = "jayess-fallible-collections-probe", path = "native" }

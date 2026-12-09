@@ -40,6 +40,9 @@ later supplies a different callable. A call can
 [suspend multiple times](generator-expression-stages.md) while evaluating
 its arguments. The same rules apply to call statements inside a generator.
 
+[Optional member calls](optional-member-calls.md) can suspend while
+selecting a computed key and while evaluating arguments.
+
 Run `node custom-test/generator-call-arguments/run.js` for evaluation order
 and typed callbacks, `node custom-test/generator-call-target/run.js` for
 live module bindings and spread slots, and `node custom-test/generator-optional-call/run.js`

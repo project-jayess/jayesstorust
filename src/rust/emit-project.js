@@ -3,6 +3,9 @@ import { emitNativeExports } from "./emit-native-exports.js";
 import { readRuntime } from "./read-runtime.js";
 import { entrySupport } from "./entry-support.js";
 import { usesTypedThrowRuntime } from "./typed-throw-runtime.js";
+import { usesLocalTaskRuntime } from "./local-task-runtime.js";
+import { usesAsyncIteratorRuntime } from "./async-iterator-runtime.js";
+import { nativeBuild } from "./native-build.js";
 
 export function emitProject(graph, main, reachable, sharedLibrary, catchExportErrors) {
   const dependencies = new Set([...reachable].flatMap((fn) => fn.dependencies ?? (fn.dependency ? [fn.dependency] : [])));
@@ -23,12 +26,15 @@ export function emitProject(graph, main, reachable, sharedLibrary, catchExportEr
   const entryFile = main ? "main.rs" : "lib.rs";
   if (graph.entry.initializer) initializers.push("jayess_init_module");
   const moduleIterators = [...sources.values()].some((source) => source.includes("crate::JayessIterator"));
+  const moduleAsyncIterators = [...sources.values()].some(usesAsyncIteratorRuntime);
   const moduleTasks = [...sources.values()].some((source) => source.includes("crate::JayessTask"));
+  const moduleLocalTasks = graph.ordered.some(({ initializer }) => initializer?.awaits) ||
+    [...sources.values()].some(usesLocalTaskRuntime);
   const moduleLocalThrows = [...sources.values()].some((source) => source.includes("crate::JayessLocalThrow"));
   const moduleTypedThrows = [...sources.values()].some(usesTypedThrowRuntime);
-  const support = entrySupport(graph.ordered, reachable);
+  const support = entrySupport(graph.ordered, reachable, runtime);
   let entrySource = emitEntry(graph.entry, main, {
-    modules, initializers, support, moduleIterators, moduleTasks, moduleLocalThrows, moduleTypedThrows,
+    modules, initializers, support, moduleIterators, moduleAsyncIterators, moduleTasks, moduleLocalTasks, moduleLocalThrows, moduleTypedThrows,
   });
   let header;
   if (sharedLibrary) {
@@ -37,5 +43,5 @@ export function emitProject(graph, main, reachable, sharedLibrary, catchExportEr
     header = native.header;
   }
   sources.set(entryFile, entrySource);
-  return { entryFile, sources, dependencies, sharedLibrary, header };
+  return { entryFile, sources, dependencies, sharedLibrary, header, ...nativeBuild(dependencies) };
 }

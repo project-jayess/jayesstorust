@@ -26,4 +26,4 @@ Jayess uses JavaScript-like syntax and compiles to native code through Rust. Jay
 - Regex literals and ambient `RegExp`. Regex functionality belongs in `jayess:regex`.
 - Browser layout and HTML/CSS rendering in canvas, a bundled GUI toolkit, and a built-in database module or SQLite adapter.
 
-The [development roadmap](roadmap/README.md) provides design details for later implementation slices.
+The [implementation checklist](checklist.md#pending-work) tracks pending work.

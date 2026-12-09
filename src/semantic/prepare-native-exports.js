@@ -1,5 +1,6 @@
 import { hasNumericSignature } from "./function-signature.js";
 import { arrayType, isAggregateType, isNullableType, isUnionType, joinTypes, nullable, recordType } from "./value-types.js";
+import { nativeIntegerAbi } from "../modules/native-integer-abi.js";
 
 const containerKinds = new Map([["$sequence", "sequence"], ["$vector", "vector"], ["$dictionary", "dictionary"]]);
 
@@ -45,33 +46,50 @@ function parameterShape(type, active = new Set()) {
   }
 }
 
-export function prepareNativeExports(module, signatures = {}) {
-  if (!signatures || typeof signatures !== "object" || Array.isArray(signatures)) {
-    throw new TypeError("exportParameters must map exported names to parameter type arrays");
-  }
+export function prepareNativeExports(module, { exportParameters = {}, exportReturns = {} } = {}) {
   const location = { offset: 0 };
-  for (const name of Object.keys(signatures)) {
-    if (!module.exportsByName.has(name)) module.fail(location, `Unknown shared-library export '${name}'`);
+  for (const [option, fields, expected] of [
+    ["exportParameters", exportParameters, "parameter type arrays"],
+    ["exportReturns", exportReturns, "integer return types"],
+  ]) {
+    if (!fields || typeof fields !== "object" || Array.isArray(fields)) {
+      throw new TypeError(`${option} must map exported names to ${expected}`);
+    }
+    for (const name of Object.keys(fields)) {
+      if (!module.exportsByName.has(name)) module.fail(location, `Unknown shared-library export '${name}'`);
+    }
   }
   module.nativeExports = new Map();
   for (const [name, fn] of module.exportsByName) {
     if (!fn.specialize) module.fail(location, `Export '${name}' must be a Jayess function for the native ABI`);
     if (fn.classRole) module.fail(location, `Class export '${name}' is only supported in Jayess modules`);
-    const explicit = Object.hasOwn(signatures, name);
+    const explicit = Object.hasOwn(exportParameters, name);
     if (!explicit && !hasNumericSignature(fn)) {
       module.fail(location, `Export '${name}' requires an explicit exportParameters signature for patterns, defaults, or rest parameters`);
     }
-    const parameters = explicit ? signatures[name] : fn.parameters.map(() => "number");
+    const parameters = explicit ? exportParameters[name] : fn.parameters.map(() => "number");
     const shapes = argumentShapes(fn.parameters, parameters, (message) => module.fail(location, `Export '${name}' ${message}`));
-    module.nativeExports.set(name, fn.specialize(shapes));
+    const result = Object.hasOwn(exportReturns, name) ? nativeIntegerAbi(exportReturns[name]) : undefined;
+    if (Object.hasOwn(exportReturns, name) && !result) {
+      module.fail(location, `Export '${name}' requires a fixed-width integer descriptor in exportReturns`);
+    }
+    module.nativeExports.set(name, {
+      fn: fn.specialize(shapes.map(({ type }) => type)),
+      parameters: shapes.map(({ integer }) => integer),
+      result,
+    });
   }
 }
 
 function argumentShapes(parameters, descriptors, fail) {
   const minimum = parameters.findLastIndex(({ fallback, rest }) => !rest && fallback === null) + 1;
   const maximum = parameters.at(-1)?.rest ? Infinity : parameters.length;
-  const shapes = Array.isArray(descriptors) ? [...descriptors].map((type) => parameterShape(type)) : null;
-  if (!shapes || shapes.length < minimum || shapes.length > maximum || shapes.includes(undefined)) {
+  const shapes = Array.isArray(descriptors) ? [...descriptors].map((descriptor) => {
+    const integer = nativeIntegerAbi(descriptor);
+    const type = integer?.valueType ?? parameterShape(descriptor);
+    return { type, integer };
+  }) : null;
+  if (!shapes || shapes.length < minimum || shapes.length > maximum || shapes.some(({ type }) => !type)) {
     const arity = minimum === maximum ? minimum : maximum === Infinity ? `at least ${minimum}` : `${minimum} to ${maximum}`;
     fail(`requires ${arity} parameter types using supported scalars or fixed aggregate shapes`);
   }

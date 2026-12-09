@@ -3,7 +3,7 @@ import { isRustWideInteger, rustIntegerWrapper } from "../modules/rust-number-ty
 
 const safeLimit = Number.MAX_SAFE_INTEGER;
 
-export function emitRustNumberArgument(type, value, lifted) {
+export function emitRustNumberArgument(type, value, lifted, subject = `Rust ${type} argument`) {
   const wrapper = rustIntegerWrapper(type);
   if (wrapper) {
     const wrap = (source) => emitWrappedArgument(wrapper, emitRustNumberArgument(wrapper.integer, source, false));
@@ -17,7 +17,7 @@ export function emitRustNumberArgument(type, value, lifted) {
   const check = (source) => `{
     let value: f64 = ${source};
     if !((${bound("MIN")}..=${bound("MAX")}).contains(&value) && value.fract() == 0.0${safe}) {
-      ${emitThrow(`"Rust ${type} argument requires ${requirement}"`)}
+      ${emitThrow(JSON.stringify(`${subject} requires ${requirement}`))}
     }
     value as ${type}
   }`;
@@ -32,7 +32,7 @@ function emitWrappedArgument({ name, integer }, value) {
   })`;
 }
 
-export function emitRustNumberResult(type, value) {
+export function emitRustNumberResult(type, value, subject = `Rust ${type} result`) {
   const wrapper = rustIntegerWrapper(type);
   if (wrapper) {
     const field = wrapper.name === "NonZero" ? "get()" : "0";
@@ -45,7 +45,7 @@ export function emitRustNumberResult(type, value) {
   return `{
     let integer = (${value}) as ${comparison};
     if !(${range}).contains(&integer) {
-      ${emitThrow(`"Rust ${type} result is outside the Jayess safe integer range"`)}
+      ${emitThrow(JSON.stringify(`${subject} is outside the Jayess safe integer range`))}
     }
     integer as f64
   }`;

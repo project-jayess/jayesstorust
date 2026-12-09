@@ -26,8 +26,9 @@ export function splitGeneratorSuspensions(statement) {
   return [...target, ...value];
 }
 
-export function generatorYieldStep({ offset, value, pendingBindings, prepared }, prefix = []) {
-  return generatorStage([...prefix, { kind: "return", value, offset }], offset, { pendingBindings, delegate: prepared });
+export function generatorYieldStep({ offset, value, pendingBindings, prepared, delegate }, prefix = []) {
+  return generatorStage([...prefix, { kind: "return", value, offset }], offset,
+    { pendingBindings, delegate: prepared || delegate, forwardsInput: delegate && !prepared });
 }
 
 export function suspendedGeneratorSteps(suspensions, prefix, resume) {

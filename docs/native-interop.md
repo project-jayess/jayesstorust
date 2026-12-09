@@ -84,7 +84,11 @@ See [Rust shared pointers](rust-shared-pointers.md) for `Rc<T>` and `Arc<T>` imp
 
 Imported Rust functions can return `Result<T, E>` for supported return types, including unit and options. Jayess converts `Ok(value)` using the ordinary return rules and throws the display text from `Err(error)`. Jayess code can catch it with `try/catch`.
 
+Use a checked variant record to pass `Result<T, E>` into an imported Rust function. [Rust `Result` parameters](rust-result-parameters.md)
+
 Recognized error types include `String`, `&str`, `&'static str`, `Box<str>`, `std::io::Error`, and `Box<dyn std::error::Error>` with optional `Send` and `Sync` bounds. Qualified `std::io::Result<T>` is also recognized. Results can appear inside supported return wrappers, such as a tuple field or an option. Signature discovery recognizes these spellings directly.
+
+Collections can also return [fallible entries and borrowed fields](rust-fallible-collections.md).
 
 Run `node custom-test/rust-scalar-interop/run-result.js` to verify successful returns, `Ok(None)`, and recoverable errors.
 
@@ -187,6 +191,8 @@ Run `node custom-test/shared-library/run.js` to build a native host and verify s
 Both file APIs write `jayess.h` alongside the shared-library project's `Cargo.toml` and return its absolute `headerPath`. Include the generated header from C or C++ for function prototypes and aggregate layouts. Export names must be usable as identifiers in both languages. The manual probe copies the header beside the built library and host.
 
 See [shared-library parameter binding](native-export-parameters.md) for destructured parameters, defaults, and fixed native signatures for rest parameters.
+
+See [fixed-width C integers](native-export-integers.md) for explicit integer parameters and checked return layouts.
 
 See [shared-library strings and bytes](native-export-buffers.md) for pointer-and-length parameters, owned results, and the generated release function.
 

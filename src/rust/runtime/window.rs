@@ -2,9 +2,17 @@ use crate::jayess_skia_raster::RasterSurface;
 use crate::jayess_window_callbacks::{dispatch_pending, Callbacks};
 use crate::jayess_window_event::{named, Event};
 use crate::jayess_window_frame::Presenter;
+use crate::jayess_window_frame_schedule::Frames;
+use crate::jayess_window_input::Input;
 use crate::jayess_window_loop::{attach, pump};
+use crate::jayess_window_pacing::FrameClock;
 use crate::jayess_window_render_queue::RenderQueue;
-use std::{cell::RefCell, collections::VecDeque, rc::Rc, time::Duration};
+use std::{
+    cell::RefCell,
+    collections::VecDeque,
+    rc::Rc,
+    time::{Duration, Instant},
+};
 use winit::window::Window;
 
 type Settings = (Rc<str>, f64, f64, bool);
@@ -23,11 +31,17 @@ pub(crate) struct WindowState {
     pub(crate) render_queue: RenderQueue,
     pub(crate) error: Option<String>,
     pub(crate) events: VecDeque<Event>,
-    pub(crate) pointer: (f64, f64),
+    pub(crate) input: Input,
     pub(crate) callbacks: Callbacks,
+    pub(crate) frames: Frames,
+    pub(crate) frame_clock: FrameClock,
 }
 
 impl WindowState {
+    pub(crate) fn queue_input(&mut self, event: &winit::event::WindowEvent) {
+        self.input.queue(event, &mut self.events);
+    }
+
     pub(crate) fn request_close(&mut self) {
         if !self.closing {
             self.closing = true;
@@ -51,8 +65,10 @@ pub(crate) fn create(settings: Settings) -> WindowHandle {
         render_queue: RenderQueue::default(),
         error: None,
         events: VecDeque::new(),
-        pointer: (0.0, 0.0),
+        input: Input::default(),
         callbacks: Callbacks::default(),
+        frames: Frames::default(),
+        frame_clock: FrameClock::default(),
     }));
     attach(&state);
     pump(&state, Duration::ZERO);
@@ -108,8 +124,8 @@ pub(crate) fn close(handle: WindowHandle) {
     state.request_close();
     state.visible = false;
     state.view = None;
-    state.render_queue = RenderQueue::default();
-    state.callbacks.frames.clear();
+    state.render_queue.release();
+    state.frames = Frames::default();
 }
 
 pub(crate) fn present(handle: WindowHandle, surface: RasterSurface) {
@@ -186,25 +202,28 @@ pub(crate) fn run(handle: WindowHandle) {
             if state.closing {
                 break;
             }
-            if state.callbacks.frames.is_empty() {
-                250
+            let idle = Duration::from_millis(250);
+            if state.frames.pending() {
+                idle.min(state.frame_clock.wait(Instant::now()))
             } else {
-                16
+                idle
             }
         };
-        pump(
-            &handle,
-            crate::jayess_window_timer_timeout(Duration::from_millis(timeout)),
-        );
-        if handle.borrow().callbacks.has_work() {
-            dispatch_pending(&handle);
+        pump(&handle, crate::jayess_window_timer_timeout(timeout));
+        if has_work(&handle) {
+            dispatch_pending(&handle, false);
         }
         if !handle.borrow().closing {
             crate::jayess_window_dispatch_timers();
         }
     }
-    if handle.borrow().callbacks.has_work() {
-        dispatch_pending(&handle);
+    if has_work(&handle) {
+        dispatch_pending(&handle, false);
     }
     close(handle);
+}
+
+fn has_work(handle: &WindowHandle) -> bool {
+    let state = handle.borrow();
+    state.callbacks.has_listeners() || state.frames.pending()
 }

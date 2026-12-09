@@ -31,6 +31,10 @@ export function iteratorType(element, storageSafe = false) {
   return { kind: "iterator", element, ...(storageSafe ? { storageSafe } : {}) };
 }
 
+export function asyncIteratorType(element, result, rejection) {
+  return { kind: "asyncIterator", element, result, ...(rejection === undefined ? {} : { rejection }) };
+}
+
 export function taskType(result, rejection, storageSafe = false) {
   return {
     kind: "asyncTask", result, ...(rejection === undefined ? {} : { rejection }),
@@ -70,15 +74,17 @@ export function joinTypes(types) {
       add(type.inner);
     } else if (isUnionType(type)) {
       for (const member of type.members) add(member);
-    } else if (type?.kind === "asyncTask") {
-      const resultShape = { kind: type.kind, result: type.result };
+    } else if (type?.kind === "asyncTask" || type?.kind === "asyncIterator") {
+      const iterator = type.kind === "asyncIterator";
+      const resultShape = iterator ? asyncIteratorType(type.element, type.result) : { kind: type.kind, result: type.result };
       const key = JSON.stringify(resultShape);
       const previous = members.get(key);
       if (!previous) members.set(key, type);
       else {
         const rejection = previous.rejection === undefined ? type.rejection
           : type.rejection === undefined ? previous.rejection : joinTypes([previous.rejection, type.rejection]);
-        members.set(key, taskType(type.result, rejection, previous.storageSafe && type.storageSafe));
+        members.set(key, iterator ? asyncIteratorType(type.element, type.result, rejection)
+          : taskType(type.result, rejection, previous.storageSafe && type.storageSafe));
       }
     } else {
       const key = JSON.stringify(joinShape(type));
@@ -110,12 +116,16 @@ export function nullable(type) {
   return type === "null" || isNullableType(type) ? type : { kind: "nullable", inner: type };
 }
 
-export function containsFunction(type) {
-  if (type?.kind === "sequence") return containsFunction(type.element);
-  if (isNullableType(type)) return containsFunction(type.inner);
-  if (isUnionType(type)) return type.members.some(containsFunction);
-  return isFunctionType(type) || (isAggregateType(type) && storedFields(type).some(([, field]) => containsFunction(field)));
+function containsStoredType(type, matches) {
+  if (type?.kind === "sequence") return containsStoredType(type.element, matches);
+  if (isNullableType(type)) return containsStoredType(type.inner, matches);
+  if (isUnionType(type)) return type.members.some((member) => containsStoredType(member, matches));
+  return matches(type) || (isAggregateType(type) && storedFields(type).some(([, field]) => containsStoredType(field, matches)));
 }
+
+const isAsyncIterator = (type) => type?.kind === "asyncIterator";
+export const containsAsyncIterator = (type) => containsStoredType(type, isAsyncIterator);
+export const containsClosure = (type) => containsStoredType(type, (member) => isFunctionType(member) || isAsyncIterator(member));
 
 export function sameType(left, right) {
   if (left === right) return true;
@@ -129,6 +139,7 @@ export function sameType(left, right) {
   if (left?.kind === "asyncTask" && right?.kind === "asyncTask") {
     return left.storageSafe === right.storageSafe && sameTaskSignature(left, right);
   }
+  if (sameAsyncIteratorLayout(left, right)) return sameType(left.rejection, right.rejection);
   if (left?.kind === "channel" && right?.kind === "channel") return sameType(left.element, right.element);
   if (left?.kind === "vector" && right?.kind === "vector") {
     return left.restMinimum === right.restMinimum && sameType(left.element, right.element);
@@ -147,7 +158,10 @@ export function sameType(left, right) {
   }
   if (!isAggregateType(left) || left.kind !== right?.kind) return false;
   if (left.classIdentity?.id !== right.classIdentity?.id) return false;
-  if (left.sparse !== right.sparse || left.fields.length !== right.fields.length) return false;
+  if (left.sparse !== right.sparse || left.classSlots !== right.classSlots || left.fields.length !== right.fields.length) return false;
+  const optional = left.optionalClassFields ?? [];
+  const otherOptional = right.optionalClassFields ?? [];
+  if (optional.length !== otherOptional.length || optional.some((name, index) => name !== otherOptional[index])) return false;
   const fields = storedFields(left);
   const otherFields = storedFields(right);
   return fields.length === otherFields.length && fields.every(([name, type], index) => {
@@ -180,6 +194,16 @@ export function sameCallableSignature(left, right) {
 
 export function sameIteratorElement(left, right) {
   return left?.kind === "iterator" && right?.kind === "iterator" && sameType(left.element, right.element);
+}
+
+export function sameAsyncIteratorLayout(left, right) {
+  return left?.kind === "asyncIterator" && right?.kind === "asyncIterator" &&
+    sameType(left.element, right.element) && sameType(left.result, right.result);
+}
+
+export function canWidenAsyncIteratorRejection(actual, expected) {
+  return sameAsyncIteratorLayout(actual, expected) &&
+    (actual.rejection === undefined || (expected.rejection !== undefined && canAssign(actual.rejection, expected.rejection)));
 }
 
 export function sameTaskSignature(left, right) {
@@ -222,6 +246,7 @@ export function typeName(type) {
   if (type?.kind === "iterator") {
     return `iterator of ${typeName(type.element)}${type.storageSafe ? " with cycle-safe storage" : ""}`;
   }
+  if (type?.kind === "asyncIterator") return `async iterator of ${typeName(type.element)} returning ${typeName(type.result)}`;
   if (type?.kind === "threadHandle") return `thread handle returning ${typeName(type.result)}`;
   if (type?.kind === "asyncTask") {
     const rejection = type.rejection === undefined ? "" : ` and rejecting with ${typeName(type.rejection)} or string`;
@@ -248,7 +273,8 @@ export function typeName(type) {
 export function isSharedType(type) {
   if (isNullableType(type)) return isSharedType(type.inner);
   if (isUnionType(type)) return type.members.some(isSharedType);
-  return type === "string" || type === "markup" || ["sequence", "vector", "dictionary"].includes(type?.kind) || isNativeHandleType(type) || isFunctionType(type) || isAggregateType(type);
+  return type === "string" || type === "markup" || type === "generatorResumePayload" ||
+    ["sequence", "vector", "dictionary"].includes(type?.kind) || isNativeHandleType(type) || isFunctionType(type) || isAggregateType(type);
 }
 
 const nativeHandles = new Set([
@@ -257,6 +283,7 @@ const nativeHandles = new Set([
   "cancellationToken", "timerToken", "rasterSurface", "nativeWindow", "skiaScene", "skiaAnimation", "jsonValue", "regexHandle", "dateHandle",
   "hashHandle",
   "fontHandle",
+  "gpuDevice", "gpuSurface", "gpuBuffer", "gpuTexture", "gpuShader", "gpuPipeline", "gpuFrame",
   "validationSchema",
   "watchHandle",
   "kvHandle",
@@ -267,6 +294,6 @@ const nativeHandles = new Set([
 ]);
 
 export function isNativeHandleType(type) {
-  return nativeHandles.has(type) || type?.kind === "eventEmitter"
-    || type?.kind === "threadHandle" || type?.kind === "asyncTask" || type?.kind === "channel" || type?.kind === "iterator";
+  return nativeHandles.has(type) || type?.kind === "eventEmitter" || type?.kind === "threadHandle" ||
+    ["asyncTask", "channel", "iterator", "asyncIterator"].includes(type?.kind);
 }

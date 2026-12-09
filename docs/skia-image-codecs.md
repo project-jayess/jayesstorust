@@ -10,6 +10,8 @@ Malformed data, format mismatches, and images above 16,777,216 decoded pixels ra
 
 The generic loaders also recognize [ASCII PPM and PGM](skia-image-netpbm.md).
 
+Use `packImage(path)` to embed a static image in the executable. [Packed XML and images](skia-packed-assets.md)
+
 See [static WebP](skia-image-webp.md) for lossless byte and file encoding.
 
 Run `node custom-test/skia-image-codec/run.js` to compare compiler modes and build the native probe. It prints `42` from a writable working directory.

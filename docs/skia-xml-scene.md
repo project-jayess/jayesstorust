@@ -40,6 +40,11 @@ Run `node custom-test/skia-xml-scene/run.js` to compare PNGs from automatic rend
 
 Use `canvas.setAttribute(surface, id, name, value)` for one attribute and `canvas.setAttributes(surface, id, attributes)` for a fixed object with string values. Both methods keep the target ID stable. A successful update returns `true`. An invalid attribute, unknown ID, or surface without a scene returns `false` and preserves its pixels and scene state. Each surface maintains its own updates, even when several surfaces start from the same parsed scene.
 
+Use `findElement` to look up an ID and `hitElement` or `hitElements` to
+query the scene at a surface coordinate. [Element queries](skia-scene-query.md)
+
+Forward window events for pointer state and editing, and configure per-axis overflow on groups and text. [Scene input](scene-input.md) · [Scene scrolling](scene-scrolling.md)
+
 ```js
 canvas.setAttribute(surface, "tile", "x", "24");
 canvas.setAttributes(surface, "tile", { width: "96", fill: "#35c9ac" });

@@ -23,5 +23,5 @@ export function parseGeneratorSuspension(cursor, token, prefix) {
     cursor.expect(";");
   }
   if (completion) return generatorReturnSteps(value, prefix, token.offset);
-  return suspendGeneratorStatement({ kind: "return", value, offset: token.offset }, prefix, { delegate });
+  return suspendGeneratorStatement({ kind: "return", value, offset: token.offset }, prefix, { delegate, forwardsInput: delegate });
 }

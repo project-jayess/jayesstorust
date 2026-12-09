@@ -1,4 +1,5 @@
 import { emitNativeTags } from "./native-export-tags.js";
+import { nativeIntegerAbi } from "../modules/native-integer-abi.js";
 
 const guard = "JAYESS_GENERATED_LIBRARY_H";
 const cTypes = new Map([
@@ -17,14 +18,15 @@ const reserved = new Set(`
 `.trim().split(/\s+/u));
 
 export function nativeExportName(name) {
-  return /^[A-Za-z_][A-Za-z0-9_]*$/u.test(name) && name !== guard && !reserved.has(name);
+  return /^[A-Za-z_][A-Za-z0-9_]*$/u.test(name) && name !== guard && !reserved.has(name) &&
+    !/^u?int(?:8|16|32|64)_t$/u.test(name);
 }
 
 function cType(type) {
   if (type === undefined) return "void";
   const pointer = /^\*(const|mut) (.+)$/u.exec(type);
   if (pointer) return `${pointer[1] === "const" ? "const " : ""}${cType(pointer[2])} *`;
-  return cTypes.get(type) ?? `struct ${type}`;
+  return cTypes.get(type) ?? nativeIntegerAbi(type)?.cType ?? `struct ${type}`;
 }
 
 export function emitNativeHeader(structs, exports) {

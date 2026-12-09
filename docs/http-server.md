@@ -4,7 +4,10 @@
 
 `dispatch(server)` returns a task that processes one request when consumed with `await` or `waitSync`. The handler receives a request with `method`, `url`, lowercase `headers`, and buffered `body` bytes, plus a response handle. Dispatch waits for a task returned by the handler. Requests exceeding the configured body limit receive status `413` before the handler runs.
 
-See [listener state, reply status, and scheduled waits](http-server-lifecycle.md) for inspecting handles and closing a listener from a timer while dispatch is waiting.
+See [listener state and reply status](http-server-lifecycle.md) for inspecting handles. [Local listener waits](http-dispatch-local.md) and [async handlers](http-async-handler.md) can suspend alongside other tasks.
+
+Request-body reads and response writes also suspend while native
+transport progresses. [Cooperative HTTP transport](http-cooperative-transport.md)
 
 Use the [request helpers](http-request-fields.md) to inspect headers, decode query parameters, or apply a smaller body limit in a handler.
 

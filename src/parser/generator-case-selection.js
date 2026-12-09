@@ -13,24 +13,24 @@ export function generatorCaseSelection(discriminant, cases, offset) {
   const target = { kind: "identifier", name: `#switch-${offset}`, offset };
   const save = { kind: "declaration", target, value: discriminant, offset, mutable: false };
   let fallback = cases.find(({ label }) => label === null).body;
-  let literals = [];
+  let consecutiveCases = [];
 
-  // A run of literals can use one ordinary switch. Its default reaches the next test.
+  // Group consecutive labels without yields. The default advances to the next test.
   for (let index = cases.length - 1; index >= 0; index--) {
     const { label, body } = cases[index];
     if (!label) continue;
     if (label.kind !== "directYield") {
-      literals.push(cases[index]);
+      consecutiveCases.push(cases[index]);
       continue;
     }
 
-    const remaining = switchBody(target, literals.reverse(), fallback);
+    const remaining = switchBody(target, consecutiveCases.reverse(), fallback);
     const steps = splitGeneratorControlValue(label, [], (resumed) => generatorStage(
       switchBody(target, [{ label: resumed, body }], remaining), label.offset, { delegate: true },
     ));
     const value = { kind: "generator", steps, offset: label.offset };
     fallback = [{ kind: "return", value, offset: label.offset }];
-    literals = [];
+    consecutiveCases = [];
   }
-  return [save, ...switchBody(target, literals.reverse(), fallback)];
+  return [save, ...switchBody(target, consecutiveCases.reverse(), fallback)];
 }

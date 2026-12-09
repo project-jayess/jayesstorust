@@ -36,7 +36,7 @@ pub(crate) fn crop(image: RasterSurface, x: f64, y: f64, width: f64, height: f64
     let x = whole(x, operation);
     let y = whole(y, operation);
     let (width, height) = size(width, height, operation);
-    let source = image.borrow_mut().image_snapshot();
+    let source = image.borrow_mut().snapshot();
     if x < 0 || y < 0 || width > source.width().saturating_sub(x) || height > source.height().saturating_sub(y) {
         failure(operation, "crop rectangle is outside the image");
     }
@@ -47,7 +47,7 @@ pub(crate) fn crop(image: RasterSurface, x: f64, y: f64, width: f64, height: f64
 
 pub(crate) fn resize_nearest(image: RasterSurface, width: f64, height: f64) -> RasterSurface {
     let (width, height) = size(width, height, "resizeNearest");
-    let source = image.borrow_mut().image_snapshot();
+    let source = image.borrow_mut().snapshot();
     transformed(width, height, |canvas| {
         canvas.draw_image_rect_with_sampling_options(
             &source, None, Rect::from_wh(width as f32, height as f32),
@@ -71,15 +71,15 @@ fn flip(source: Image, horizontal: bool) -> RasterSurface {
 }
 
 pub(crate) fn flip_horizontal(image: RasterSurface) -> RasterSurface {
-    flip(image.borrow_mut().image_snapshot(), true)
+    flip(image.borrow_mut().snapshot(), true)
 }
 
 pub(crate) fn flip_vertical(image: RasterSurface) -> RasterSurface {
-    flip(image.borrow_mut().image_snapshot(), false)
+    flip(image.borrow_mut().snapshot(), false)
 }
 
 pub(crate) fn rotate_90(image: RasterSurface) -> RasterSurface {
-    let source = image.borrow_mut().image_snapshot();
+    let source = image.borrow_mut().snapshot();
     transformed(source.height(), source.width(), |canvas| {
         canvas.translate((source.height() as f32, 0.0));
         canvas.rotate(90.0, None);

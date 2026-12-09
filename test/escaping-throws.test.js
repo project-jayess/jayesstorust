@@ -39,8 +39,8 @@ test("rejects untransferable values thrown from a worker", () => {
 
 test("diagnoses typed throws at unchecked callback boundaries", () => {
   assert.throws(() => transpile(`
-    import { setTimeout } from "jayess:timers";
-    function main() { setTimeout(() => { throw 42; }, 0); return 0; }
+    import { throws } from "jayess:assert";
+    function main() { throws(() => { throw 42; }); return 0; }
   `), /requires callbacks that catch non-string throws/u);
 });
 

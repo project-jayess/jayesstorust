@@ -1,5 +1,5 @@
 use crate::jayess_canvas_state::CanvasState;
-use skia_safe::{BlendMode, Canvas, Color, EncodedImageFormat, Paint, Rect, Surface};
+use skia_safe::{BlendMode, Canvas, Color, EncodedImageFormat, Image, Paint, Rect, Surface};
 use std::{
     any::Any,
     cell::RefCell,
@@ -10,15 +10,27 @@ use std::{
 
 pub(crate) type RasterSurface = Rc<RefCell<Raster>>;
 type Channels = (f64, f64, f64, f64);
+type Readback = Box<dyn FnMut(&mut Surface) -> Option<Image>>;
+
+pub(crate) struct SurfaceDevice {
+    pub(crate) name: &'static str,
+    pub(crate) readback: Readback,
+}
 
 pub(crate) struct Raster {
+    // Drop the surface before releasing its device.
     surface: Surface,
+    device: Option<SurfaceDevice>,
     pub(crate) state: CanvasState,
     attachment: Option<Rc<dyn Any>>,
     attachment_changed: bool,
 }
 
 impl Raster {
+    pub(crate) fn device_backed(&self) -> bool {
+        self.device.is_some()
+    }
+
     pub(crate) fn draw(&mut self, paint: impl FnOnce(&Canvas)) {
         self.state.current().draw(self.canvas(), paint);
     }
@@ -44,6 +56,22 @@ impl Raster {
         self.attachment_changed = true;
         self.surface.canvas()
     }
+
+    fn try_snapshot(&mut self) -> Option<Image> {
+        match &mut self.device {
+            Some(device) => (device.readback)(&mut self.surface),
+            None => Some(self.surface.image_snapshot()),
+        }
+    }
+
+    pub(crate) fn snapshot(&mut self) -> Image {
+        self.try_snapshot().unwrap_or_else(|| {
+            std::panic::resume_unwind(Box::new((
+                "jayess:throw",
+                "Skia surface readback failed".to_owned(),
+            )))
+        })
+    }
 }
 
 impl Deref for Raster {
@@ -65,15 +93,29 @@ pub(crate) fn create_canvas(width: f64, height: f64) -> RasterSurface {
 }
 
 pub(crate) fn create_image(width: f64, height: f64, background: Channels) -> RasterSurface {
-    let mut surface = Surface::new_raster_n32_premul((dimension(width), dimension(height)))
+    let surface = Surface::new_raster_n32_premul(dimensions(width, height))
         .expect("Jayess image could not allocate a Skia surface");
+    from_surface(surface, None, background)
+}
+
+pub(crate) fn from_surface(
+    mut surface: Surface,
+    device: Option<SurfaceDevice>,
+    background: Channels,
+) -> RasterSurface {
     surface.canvas().clear(color(background));
     Rc::new(RefCell::new(Raster {
         surface,
+        device,
         state: CanvasState::default(),
         attachment: None,
         attachment_changed: false,
     }))
+}
+
+pub(crate) fn backend(surface: RasterSurface) -> Rc<str> {
+    let surface = surface.borrow();
+    Rc::from(surface.device.as_ref().map_or("software", |device| device.name))
 }
 
 pub(crate) fn width(surface: RasterSurface) -> f64 {
@@ -143,8 +185,12 @@ pub(crate) fn save_png(surface: RasterSurface, path: Rc<str>) -> bool {
 }
 
 pub(crate) fn png_data(surface: RasterSurface) -> Option<skia_safe::Data> {
-    let snapshot = surface.borrow_mut().image_snapshot();
+    let snapshot = surface.borrow_mut().try_snapshot()?;
     snapshot.encode_to_data(EncodedImageFormat::PNG)
+}
+
+pub(crate) fn dimensions(width: f64, height: f64) -> (i32, i32) {
+    (dimension(width), dimension(height))
 }
 
 fn dimension(value: f64) -> i32 {

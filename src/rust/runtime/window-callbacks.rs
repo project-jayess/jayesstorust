@@ -1,22 +1,24 @@
 use crate::jayess_window::WindowHandle;
 use crate::jayess_window_dispatch::coalesce;
 use crate::jayess_window_event::Event;
+pub(crate) use crate::jayess_window_frame_schedule::request_frame;
 use crate::jayess_window_loop::pump;
-use std::{cell::Cell, rc::Rc, time::Duration};
+use std::{
+    rc::Rc,
+    time::{Duration, Instant},
+};
 
 type Listener = Rc<dyn Fn(Event, WindowHandle)>;
-type Frame = Rc<dyn Fn(WindowHandle)>;
 
 #[derive(Default)]
 pub(crate) struct Callbacks {
     listeners: Vec<(Rc<str>, Listener)>,
-    pub(crate) frames: Vec<Frame>,
-    dispatching: Rc<Cell<bool>>,
+    dispatching: bool,
 }
 
 impl Callbacks {
-    pub(crate) fn has_work(&self) -> bool {
-        !self.listeners.is_empty() || !self.frames.is_empty()
+    pub(crate) fn has_listeners(&self) -> bool {
+        !self.listeners.is_empty()
     }
 }
 
@@ -37,43 +39,44 @@ pub(crate) fn remove_listener(handle: WindowHandle, name: Rc<str>, callback: Lis
     (before - listeners.len()) as f64
 }
 
-pub(crate) fn request_frame(handle: WindowHandle, callback: Frame) {
-    let mut state = handle.borrow_mut();
-    if !state.closing {
-        state.callbacks.frames.push(callback);
-    }
-}
+struct DispatchGuard<'a>(&'a WindowHandle);
 
-struct DispatchGuard(Rc<Cell<bool>>);
-
-impl Drop for DispatchGuard {
+impl Drop for DispatchGuard<'_> {
     fn drop(&mut self) {
-        self.0.set(false);
+        let mut state = self.0.borrow_mut();
+        state.frames.release_ready();
+        state.callbacks.dispatching = false;
     }
 }
 
 pub(crate) fn dispatch_registered(handle: WindowHandle) -> Rc<Vec<Event>> {
-    if handle.borrow().callbacks.dispatching.get() {
+    if handle.borrow().callbacks.dispatching {
         return Rc::new(Vec::new());
     }
     pump(&handle, Duration::ZERO);
-    dispatch_pending(&handle)
+    dispatch_pending(&handle, true)
 }
 
-pub(crate) fn dispatch_pending(handle: &WindowHandle) -> Rc<Vec<Event>> {
-    let (events, listeners, frames, _guard) = {
+pub(crate) fn dispatch_pending(handle: &WindowHandle, force_frames: bool) -> Rc<Vec<Event>> {
+    let (events, listeners, _guard) = {
         let mut state = handle.borrow_mut();
-        if state.callbacks.dispatching.replace(true) {
+        if state.callbacks.dispatching {
             return Rc::new(Vec::new());
         }
-        let guard = DispatchGuard(state.callbacks.dispatching.clone());
+        state.callbacks.dispatching = true;
         let events = state.events.drain(..).collect::<Vec<_>>();
-        let frames = std::mem::take(&mut state.callbacks.frames);
+        let now = Instant::now();
+        if !state.closing
+            && state.frames.pending()
+            && (force_frames || state.frame_clock.wait(now).is_zero())
+        {
+            state.frames.stage();
+            state.frame_clock.tick(now);
+        }
         (
             coalesce(&events),
             state.callbacks.listeners.clone(),
-            frames,
-            guard,
+            DispatchGuard(handle),
         )
     };
     for event in &events {
@@ -84,10 +87,16 @@ pub(crate) fn dispatch_pending(handle: &WindowHandle) -> Rc<Vec<Event>> {
             }
         }
     }
-    for callback in frames {
-        if handle.borrow().closing {
-            break;
-        }
+    loop {
+        let callback = {
+            let mut state = handle.borrow_mut();
+            if state.closing {
+                None
+            } else {
+                state.frames.next()
+            }
+        };
+        let Some(callback) = callback else { break };
         callback(handle.clone());
     }
     Rc::new(events)

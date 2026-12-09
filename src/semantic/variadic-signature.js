@@ -3,10 +3,10 @@ import { isFunctionType } from "./value-types.js";
 export function callableSignature(parameters, types, expected) {
   if (isFunctionType(expected) || !parameters.at(-1)?.rest) return { types };
   const fixed = parameters.length - 1;
-  const restMinimum = types.length - fixed;
+  const { restMinimum } = types.at(-1);
   const required = parameters.slice(0, fixed).findLastIndex(({ fallback }) => fallback === null) + 1;
   return {
-    types: [...types.slice(0, fixed), { kind: "vector", element: "number", restMinimum }],
+    types,
     variadic: { minimum: restMinimum ? fixed + restMinimum : required },
   };
 }

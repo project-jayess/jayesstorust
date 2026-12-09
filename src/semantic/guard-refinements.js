@@ -9,21 +9,30 @@ function collectTargets(target, names) {
 export function scanRefinementWrites(body) {
   const byNode = new WeakMap();
   const closureWrites = new Set();
-  function visit(node, insideClosure) {
+  const capturedWrites = new WeakMap();
+  function visit(node, insideClosure, outerWriters) {
     const names = new Set();
     if (!node || typeof node !== "object") return names;
+    const boundary = node.kind === "closure" && !node.generatorStage;
+    const writers = boundary ? new Set() : outerWriters;
     if (node.kind === "assignment" || node.kind === "patternAssignment") {
       collectTargets(node.target, names);
       if (insideClosure) for (const name of names) closureWrites.add(name);
     }
     for (const child of Object.values(node)) {
-      for (const name of visit(child, insideClosure || node.kind === "closure")) names.add(name);
+      for (const name of visit(child, insideClosure || node.kind === "closure", writers)) names.add(name);
+    }
+    if (boundary) {
+      capturedWrites.set(node, writers);
+      for (const name of names) outerWriters.add(name);
     }
     if (names.size) byNode.set(node, names);
     return names;
   }
-  visit(body, false);
-  return { byNode, closureWrites };
+  const writers = new Set();
+  visit(body, false, writers);
+  capturedWrites.set(body, writers);
+  return { byNode, closureWrites, capturedWrites };
 }
 
 function entry(identifier, refinement, writes) {

@@ -1,0 +1,6 @@
+[package]
+name = "jayess-map-rows-probe"
+version = "1.0.0"
+edition = "2021"
+
+[workspace]

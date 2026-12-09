@@ -26,12 +26,14 @@ function emitProjection(code, type, projection, emitExpression) {
     const clone = isSharedType(type.fields[position][1]) ? ".clone()" : "";
     return `fields.${position}${clone}`;
   };
+  if (["items", "entries"].includes(projection.kind) && projection.fields.length === 0) {
+    return `{ let _ = ${code}; vec![] }`;
+  }
   if (projection.kind === "items") {
     const items = projection.fields.map((item, index) =>
       emitProjection(field(index), type.fields[index][1], item, emitExpression));
     return `{ let source = ${code}; let fields = source.borrow(); vec![${items.join(", ")}] }`;
   }
-  if (projection.kind === "entries" && projection.fields.length === 0) return `{ let _ = ${code}; vec![] }`;
   const projected = projection.kind === "entries"
     ? `vec![${projection.fields.map(({ key, position, wrapper, projection: entryProjection }) => {
       const value = emitProjection(field(position), type.fields[position][1], entryProjection, emitExpression);

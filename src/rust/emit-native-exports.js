@@ -5,6 +5,8 @@ import { nativeSequenceSupport } from "./native-export-sequence-support.js";
 import { nativeExportStatus } from "./native-export-status.js";
 import { nativeRelease } from "./native-export-release.js";
 import { isNativeExportUnion } from "./native-export-union.js";
+import { nativeIntegerParameter, nativeIntegerResult } from "./emit-native-integer.js";
+import { canAssign } from "../semantic/value-types.js";
 
 export function emitNativeExports(module, initialize, catchExportErrors = false) {
   if (!module.exportsByName.size) module.fail({ offset: 0 }, "A shared library requires at least one function export");
@@ -15,13 +17,21 @@ export function emitNativeExports(module, initialize, catchExportErrors = false)
   const declare = ({ declaration, declarations: nested }) => {
     for (const type of nested ?? (declaration ? [declaration] : [])) declarations.set(type.name, type);
   };
-  for (const [name, fn] of module.nativeExports) {
-    const parameters = fn.argumentTypes.map((type, index) => nativeExportShape(type, `arg_${index}`, name, index));
+  for (const [name, signature] of module.nativeExports) {
+    const { fn, parameters: integers, result } = signature;
+    const parameters = fn.argumentTypes.map((type, index) => integers[index]
+      ? nativeIntegerParameter(integers[index], `arg_${index}`) : nativeExportShape(type, `arg_${index}`, name, index));
     parameters.forEach(declare);
     const inputs = parameters.map(({ input }) => input);
     const init = initialize ? "    jayess_initialize();\n" : "";
     const call = `${fn.rustPath}(${inputs.join(", ")})`;
-    const value = nativeExportShape(fn.returnType, call, name);
+    if (result && !canAssign(fn.returnType, result.valueType)) {
+      module.fail(fn.name, `Export '${name}' requires a return type of ${result.optional ? "number or null" : "number"} for its integer ABI`);
+    }
+    if (!catchExportErrors && (result || integers.some((integer) => integer?.wide))) {
+      module.fail(fn.name, `Export '${name}' requires catchExportErrors for checked integer conversion`);
+    }
+    const value = result ? nativeIntegerResult(result, call, fn.returnType) : nativeExportShape(fn.returnType, call, name);
     if (!nativeExportName(name) || !value || fn.dependency) {
       module.fail(fn.name ?? { offset: 0 }, `Export '${name}' requires a C identifier and a supported scalar, nullable scalar return, or fixed aggregate of ABI scalars`);
     }

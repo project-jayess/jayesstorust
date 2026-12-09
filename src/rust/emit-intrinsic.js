@@ -71,10 +71,11 @@ import { emitCancellation } from "./emit-cancellation.js";
 import { emitStream } from "./emit-stream.js";
 import { emitTypePredicate } from "./emit-type-predicate.js";
 import { typePredicate } from "../semantic/type-predicate.js";
-import { emitIteratorCompletion, emitIteratorNext } from "./emit-iterator-next.js";
+import { iteratorIntrinsics, emitIteratorIntrinsic } from "./emit-iterator-next.js";
 import { emitAsyncWait, emitDeferredTask } from "./emit-async-task.js";
 import { emitAsyncComposition } from "./emit-async-composition.js";
 import { emitAsyncBatch } from "./emit-async-batch.js";
+import { concurrentBatchOperation, emitConcurrentBatch } from "./emit-concurrent-batch.js";
 import { emitAsyncSelection } from "./emit-async-selection.js";
 import { asyncTaskControls } from "../stdlib/async-task-control.js";
 import { emitAsyncTaskControl } from "./emit-async-task-control.js";
@@ -92,14 +93,14 @@ export function emitIntrinsic(operation, args, types, result) {
     const test = emitTypePredicate("subject", types[0], predicate, operation);
     return `{ let subject = ${args[0]}; ${args.slice(1).map((arg) => `let _ = ${arg};`).join(" ")} ${test} }`;
   }
-  if (operation === "iterator.next") return emitIteratorNext(args[0], types[0].element, result);
-  if (operation === "iterator.completion") return emitIteratorCompletion(args, result);
+  if (iteratorIntrinsics.has(operation)) return emitIteratorIntrinsic(operation, args, types, result);
   if (operation === "async.waitSync") return emitAsyncWait(args[0]);
   if (timerTaskOperations.has(operation)) return emitTimerTask(operation, args);
   if (cancellationTaskOperations.has(operation)) return emitCancellationTask(operation, args);
   if (operation === "async.all" || operation === "async.allSettled") {
     return emitAsyncBatch(operation, args[0], types[0], result.result);
   }
+  if (operation === concurrentBatchOperation) return emitConcurrentBatch(args[0], types[0], result.result);
   if (operation === "async.race" || operation === "async.any") return emitAsyncSelection(operation, args[0], types[0], result);
   if (asyncTaskControls.has(operation)) return emitAsyncTaskControl(operation, args);
   if (operation.startsWith("async.")) return emitAsyncComposition(operation, args, types, result);

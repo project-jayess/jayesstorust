@@ -41,7 +41,10 @@ export const fontBuiltins = new Map([
     overloads: new Map([[3, fileFont("load_with_options", ["string", "string", {
       projectedFields: [fontSize],
     }])]]) }],
-  ["packFont", { ...fileFont("packed", ["string", { projectedFields: [{ name: "name", type: "string" }, fontSize] }]), assetArgument: 0 }],
+  ["packFont", {
+    ...fileFont("packed", ["string", { projectedFields: [{ name: "name", type: "string" }, fontSize] }]),
+    assetArgument: { index: 0, kind: "font" },
+  }],
   ["defaultFont", registry("default_font", [], font)],
   ["registerFont", registry("register", [font], "null")],
   ["getFont", registry("get", ["string"], font)],

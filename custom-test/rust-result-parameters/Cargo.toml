@@ -1,0 +1,2 @@
+[dependencies]
+result-probe = { package = "jayess-result-parameter-probe", path = "native" }

@@ -1,7 +1,8 @@
 import { requireType } from "../semantic/check-expression.js";
 import { isScalarStorage, sequenceType } from "../semantic/value-types.js";
-import { acceptsArrayCallback, arrayElement, checkArrayCallback } from "./array-types.js";
-import { typedIntrinsic } from "./typed-intrinsic.js";
+import { acceptsArrayCallback, arrayElement } from "./array-types.js";
+import { synchronousCallbackIntrinsic, typedIntrinsic } from "./typed-intrinsic.js";
+import { nativeCallbackContext } from "../semantic/native-callback-projection.js";
 
 function scalarElement(operation, source, node, fail) {
   const element = arrayElement(source, node, operation, fail);
@@ -20,7 +21,7 @@ function join(arity) {
 const sort = typedIntrinsic("array.sort", 1, ([source], [node], fail) =>
   sequenceType(scalarElement("array.sort", source, node, fail)));
 
-const sortWithComparator = typedIntrinsic("array.sort", 2, ([source, callback], args, fail) => {
+const sortWithComparator = synchronousCallbackIntrinsic("array.sort", 2, 1, ([source, callback], args, fail) => {
   const element = arrayElement(source, args[0], "array.sort", fail);
   if (!acceptsArrayCallback(callback, [element, element])) {
     fail(args[1], "array.sort requires a comparator accepting array elements");
@@ -36,7 +37,7 @@ export const arrayOrderingBuiltins = [
     checkArguments([source, callback], check, fail) {
       const input = check(source);
       const element = arrayElement(input, source, "array.sort", fail);
-      return [input, checkArrayCallback(check, callback, [element, element])];
+      return [input, check(callback, nativeCallbackContext([element, element], { allowParameterPrefix: true }))];
     },
   }]]) }],
 ];

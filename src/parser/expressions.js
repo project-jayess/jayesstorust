@@ -3,10 +3,13 @@ import { parseArrowFunction } from "./arrow-function.js";
 import { startsAsyncFunction } from "./async-body.js";
 import { parseSceneMarkup } from "./scene-markup.js";
 import { parseAggregateLiteral } from "./aggregate-literal.js";
-import { parseCallArguments, parseNamedCall } from "./call-arguments.js";
+import { parseNamedCall } from "./call-arguments.js";
 import { parseTemplateLiteral, startsTemplate } from "./template-literal.js";
 import { instanceFieldReceiver, parseInstanceFieldRead } from "./instance-field-receiver.js";
-import { parsePrivateAccess, readPrivateUse } from "./private-member.js";
+import { parsePrivateAccess } from "./private-member.js";
+import { parseIndexedMember, parsePostfix } from "./postfix.js";
+import { parseSuperAccess } from "./super-access.js";
+import { readYieldOperand } from "./yield-operand.js";
 
 const precedence = new Map([
   ["??", 1], ["||", 1], ["&&", 2],
@@ -20,6 +23,9 @@ const shortCircuit = new Set(["??", "||", "&&"]);
 
 export function parseExpression(cursor, minimum = 1, generator) {
   if (minimum === 1) {
+    if (cursor.asyncGenerator && cursor.current.text === "yield") {
+      return { kind: "asyncYield", ...readYieldOperand(cursor, parseExpression) };
+    }
     const arrow = parseArrowFunction(cursor, parseExpression);
     if (arrow) return arrow;
   }
@@ -52,7 +58,7 @@ export function parseExpression(cursor, minimum = 1, generator) {
     const yes = readBranch();
     cursor.expect(":");
     const no = readBranch();
-    if (yes.terminal || no.terminal || yes.stages?.length || no.stages?.length) {
+    if (yes.stages?.length || no.stages?.length) {
       return generator.choose("?:", left, [yes, no], offset);
     }
     return { kind: "conditional", condition: left, consequent: yes.resumed, alternate: no.resumed, offset };
@@ -67,31 +73,8 @@ function primary(cursor, generator, allowFirstAtom = true) {
     cursor.advance();
     return { kind: "unary", operator: text, operand: primary(cursor, generator, false), offset };
   }
-  let value = (allowFirstAtom ? generator?.readAtom() : undefined) ?? atom(cursor, generator);
-  while (cursor.consume("?.")) {
-    if (cursor.consume("(")) {
-      const read = (input) => parseExpression(input, 1, generator);
-      const readArgs = () => parseCallArguments(cursor, read, generator);
-      const branch = generator ? generator.readBranch(readArgs) : { resumed: readArgs() };
-      value = branch.stages?.length ? generator.choose("?.()", value, [branch], branch.stages[0].offset)
-        : { kind: "optionalCall", receiver: value, args: branch.resumed, offset };
-    } else {
-      let member;
-      if (cursor.consume("[")) {
-        const readIndex = () => parseExpression(cursor, 1, generator);
-        const branch = generator ? generator.readBranch(readIndex) : { resumed: readIndex() };
-        cursor.expect("]");
-        if (branch.stages?.length) {
-          value = generator.choose("?.[]", value, [branch], branch.resumed.offset);
-          continue;
-        }
-        member = { subscript: branch.resumed, offset: branch.resumed.offset };
-      } else {
-        member = cursor.current.kind === "privateName" ? readPrivateUse(cursor, "read") : cursor.identifier();
-      }
-      value = { kind: "optionalMember", receiver: value, member, offset };
-    }
-  }
+  const target = (allowFirstAtom ? generator?.readAtom() : undefined) ?? atom(cursor, generator);
+  const value = parsePostfix(cursor, target, offset, (input) => parseExpression(input, 1, generator), generator);
   if (startsTemplate(cursor.current)) cursor.fail("Tagged template literals are unsupported");
   return value;
 }
@@ -108,6 +91,7 @@ function atom(cursor, generator) {
     return expression;
   }
   if (text === "function" || startsAsyncFunction(cursor)) return cursor.closure();
+  if (text === "super") return parseSuperAccess(cursor, firstExpression, generator);
   if (cursor.consume("new")) {
     const callee = cursor.identifier();
     if (cursor.consume(".")) callee.member = cursor.identifier();
@@ -125,12 +109,10 @@ function atom(cursor, generator) {
       identifier = { kind: "identifier", name: cursor.classReceiver, sourceName: "this", offset };
     } else identifier = cursor.identifier();
     if (cursor.consume("[")) {
-      const { offset: indexOffset } = cursor.current;
-      let object = identifier;
-      const readIndex = () => firstExpression(cursor);
-      const index = generator ? generator.readAfter(readIndex, (save) => { object = save(object); }) : readIndex();
-      cursor.expect("]");
-      return { kind: "member", object, member: { subscript: index, offset: indexOffset }, offset };
+      const access = parseIndexedMember(cursor, identifier, offset, firstExpression, generator);
+      if (!cursor.consume("(")) return access;
+      const { object, member } = access;
+      return parseNamedCall(cursor, { ...object, member }, firstExpression, generator, offset);
     }
     if (cursor.consume(".")) {
       if (cursor.current.kind === "privateName") return parsePrivateAccess(cursor, identifier, firstExpression, generator, offset);

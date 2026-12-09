@@ -1,8 +1,8 @@
-import { emitDeferredTask } from "./emit-async-task.js";
+import { emitDeferredLocalTask } from "./emit-async-task.js";
 import { emitThrow } from "./emit-exceptions.js";
 import { emitHttpDispatch } from "./emit-http-dispatch.js";
 import { emitHttpServerOptions } from "./emit-http-server-options.js";
-import { normalizeHttpHandler } from "./emit-http-handler.js";
+import { normalizeHttpDispatchHandler } from "./emit-http-handler.js";
 
 export function emitHttpServer(operation, [first, second], types) {
   const fail = (reason) => emitThrow(`format!("${operation}: {}", ${reason})`);
@@ -19,7 +19,7 @@ export function emitHttpServer(operation, [first, second], types) {
         ${fail('"expected a nonnegative whole body size in range"')}
       }
       let server = ${bind};
-      let callback = ${normalizeHttpHandler("handler", types[0], "http.dispatch")};
+      let callback = ${normalizeHttpDispatchHandler("handler", types[0])};
       std::rc::Rc::new(std::cell::RefCell::new(Some((server, callback, max_body as usize))))
     }`;
   }
@@ -35,5 +35,5 @@ export function emitHttpServer(operation, [first, second], types) {
     let address = server.server_addr().to_ip().unwrap_or_else(|| { ${fail('"expected a TCP server"')} });
     f64::from(address.port())
   }`;
-  return emitDeferredTask([first], ([server]) => emitHttpDispatch(open(server), checked, fail));
+  return emitDeferredLocalTask([first], ([server]) => emitHttpDispatch(open(server), checked, fail));
 }

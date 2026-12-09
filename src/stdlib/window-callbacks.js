@@ -3,10 +3,10 @@ import { functionType } from "../semantic/value-types.js";
 export function windowCallbackBuiltins({ native, window, event, batch }) {
   const listener = functionType([event, window], "null");
   const frame = functionType([window], "null");
-  const callback = (symbol, parameterTypes, returnType, stored) => {
+  const callback = (symbol, parameterTypes, returnType, stored, module = "callbacks") => {
     const operation = {
       ...native(symbol, parameterTypes, returnType),
-      rustPath: `crate::jayess_window_callbacks::${symbol}`,
+      rustPath: `crate::jayess_window_${module}::${symbol}`,
     };
     if (!stored) return operation;
     return {
@@ -24,7 +24,9 @@ export function windowCallbackBuiltins({ native, window, event, batch }) {
     entries: [
       ["addEventListener", callback("add_listener", [window, "string", listener], { ...listener, storageSafe: true }, true)],
       ["removeEventListener", callback("remove_listener", [window, "string", listener], "number")],
-      ["requestFrame", callback("request_frame", [window, frame], "null", true)],
+      ["requestFrame", callback("request_frame", [window, frame], "number", true)],
+      ["cancelFrame", callback("cancel_frame", [window, "number"], "boolean", false, "frame_schedule")],
+      ["runFrame", callback("dispatch_registered", [window], batch)],
     ],
   };
 }

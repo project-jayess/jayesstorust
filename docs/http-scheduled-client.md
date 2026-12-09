@@ -37,6 +37,9 @@ token and time budget after each callback returns. A callback runs to
 completion, including any nested waits it performs. The transport can
 finish in the background if the consumer exits the wait early.
 
+Use `allSettledConcurrent` to advance several request waits on one
+consuming thread. [HTTP tasks and the local scheduler](http-local-scheduler.md)
+
 Run `node custom-test/http-scheduled-client/run.js` to verify source-only
 generation and native compilation. The executable in `dist/` streams a
 reply to both plain and timed requests, checks scheduled cancellation,

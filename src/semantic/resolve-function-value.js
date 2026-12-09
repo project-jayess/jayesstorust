@@ -1,19 +1,25 @@
-import { functionType } from "./value-types.js";
-import { callableSignature } from "./variadic-signature.js";
+import { declaredCallableSignature, declaredCallableType } from "./callable-value-signature.js";
 
-export function resolveFunctionValue(identifier, symbols, calls, fail, expected, inference) {
+export function resolveFunctionValue(identifier, symbols, context, expected) {
   const declaration = symbols.get(identifier.name);
   if (!declaration?.specialize) return undefined;
   if (declaration.classRole === "constructor") {
-    fail(identifier, `Use 'new' to construct class '${declaration.name.name}'`);
+    context.fail(identifier, `Use 'new' to construct class '${declaration.name.name}'`);
   }
-  const inferred = declaration.callableParameterTypes(expected, identifier, fail, new Set([declaration]));
-  const { types, variadic } = callableSignature(declaration.parameters, inferred, expected);
-  const variant = declaration.specialize(types, inference, variadic);
-  if (!variant.returnType) fail(identifier, "Cannot infer a recursive function value");
-  if (inference) inference.callables.add(variant);
-  else variant.asCallable = true;
-  identifier.functionValue = variant;
+  return resolveDeclaredFunctionValue(identifier, declaration, context, expected);
+}
+
+export function resolveDeclaredFunctionValue(node, declaration, { calls, fail, inference }, expected, receiver) {
+  const signature = declaredCallableSignature(declaration, expected, node, fail, new Set([declaration]), receiver);
+  const argumentsWithReceiver = receiver ? [receiver, ...signature.types] : signature.types;
+  const variant = declaration.specialize(argumentsWithReceiver, inference, signature.variadic);
+  if (!variant.returnType) fail(node, "Cannot infer a recursive function value");
+  if (receiver) node.boundMethod = variant;
+  else {
+    if (inference) inference.callables.add(variant);
+    else variant.asCallable = true;
+    node.functionValue = variant;
+  }
   calls.add(variant);
-  return functionType(variant.argumentTypes, variant.returnType, true, variant.throws, variadic);
+  return declaredCallableType(signature, variant.returnType, variant.throws, receiver);
 }

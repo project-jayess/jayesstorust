@@ -29,7 +29,18 @@ function main() {
 | `requestClose(view)`, `isClosing(view)`, `shouldClose(view)`, `close(view)` | Signal, check, or complete closure. Repeated requests queue one close event. |
 | `run(view)` | Show the window, pump native events, and release the native window on close |
 
-The event record always has a `type`. Other fields are nullable. The first slice reports `close`, `presented`, `resize` with `width` and `height`, `scaleFactor` with `scaleFactor`, `mouseMove` with `x` and `y`, `mouseDown` and `mouseUp` with pointer coordinates and `button`, and `keyDown` and `keyUp` with `key`. Display initialization and presentation errors produce a runtime diagnostic.
+Every event has a `type` and boolean `ctrlKey`, `shiftKey`, `altKey`, `metaKey`, and `isComposing` fields. Other fields are nullable.
+
+| Events | Payload |
+| --- | --- |
+| `mouseMove`, `mouseDown`, `mouseUp` | Physical pixel coordinates in `x` and `y`, with `button` on press and release |
+| `wheel` | Pointer coordinates, `deltaX`, `deltaY`, and `deltaMode` of `"line"` or `"pixel"`. Positive deltas advance the viewport right or down. |
+| `keyDown`, `keyUp` | Normalized logical `key`, such as `"left"` or `"delete"` |
+| `textInput` | Committed `text` from the host keyboard layout or input method |
+| `resize`, `scaleFactor` | Physical `width` and `height`, or the current `scaleFactor` |
+| `mouseLeave`, `blur`, `close`, `presented` | Pointer exit, focus loss, close intent, and successful canvas presentation |
+
+Text input uses the host's committed Unicode text. A dead key or IME preedit can wait for more input before producing a commit. Display initialization and presentation errors produce a runtime diagnostic.
 
 An event batch can be saved, passed to a function, and iterated with `for...of` more than once. Empty batches are falsey. Batch containers currently expose iteration and truthiness. Events use the same record shape as single-event polling.
 

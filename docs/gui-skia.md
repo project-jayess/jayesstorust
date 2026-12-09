@@ -7,9 +7,9 @@ Use Skia via `skia-safe` for Jayess 2D drawing. Start with CPU raster surfaces. 
 | `jayess:image` | Pixel storage, dimensions, and image encoding |
 | `jayess:canvas` | Jayess drawing API and XML scene rendering over Skia surfaces |
 | `jayess:window` | Window lifecycle, input, DPI changes, and frame presentation through a native adapter |
-| `jayess:gpu` | Optional accelerated surfaces and graphics resources |
+| `jayess:gpu` | [Off-screen GPU canvases](skia-gpu-canvas.md) and software fallback |
 
-Use `winit` for native windows and events. The CPU window probe reads pixels from the Skia raster surface and presents them through Softbuffer. It redraws on resize or DPI changes and exits on close. Keep the app responsible for deciding when to redraw and present. Add GPU-backed Skia surfaces through the same boundary. [Winit windowing guide](https://docs.rs/winit/latest/winit/) · [Softbuffer](https://docs.rs/softbuffer/0.4.8/softbuffer/)
+Use `winit` for native windows and events. The window presenter reads a raster snapshot from a Skia canvas and presents it through Softbuffer. The window probe redraws on resize or DPI changes and exits on close. Keep the app responsible for deciding when to redraw and present. [Winit windowing guide](https://docs.rs/winit/latest/winit/) · [Softbuffer](https://docs.rs/softbuffer/0.4.8/softbuffer/)
 
 ## Run the probes
 

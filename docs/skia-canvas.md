@@ -9,4 +9,6 @@
 
 Pass colors as objects with numeric `red`, `green`, and `blue` byte channels and `alpha` between zero and one. Field order is arbitrary. Canvas starts transparent. Image rectangle fills replace pixels, and canvas drawing composites over the existing surface. `savePng()` writes the given path and reports success as a boolean.
 
+Use `jayess:gpu.createCanvas` to select an accelerated backend for an off-screen surface. [GPU-backed Skia canvases](skia-gpu-canvas.md)
+
 Run `node custom-test/skia-canvas/run.js` to verify the output in `custom-test/skia-canvas/dist/canvas.png`. Run the copied executable from its `dist` directory to regenerate that image. The same raster surface works with the [window API](window.md) and [XML scene API](skia-xml-scene.md).

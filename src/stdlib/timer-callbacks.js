@@ -1,12 +1,12 @@
 import { requireType } from "../semantic/check-expression.js";
-import { functionType, isFunctionType, isScalarStorage, nullable, recordType } from "../semantic/value-types.js";
+import { isFunctionType, isScalarStorage, nullable, recordType, taskType } from "../semantic/value-types.js";
 import { typedIntrinsic } from "./typed-intrinsic.js";
 import { canPassCallableArgument } from "../semantic/callable-argument.js";
-import { requireStringTaskRejections } from "../semantic/task-rejections.js";
+import { callbackRejection } from "../semantic/task-rejections.js";
+import { nativeCallbackContext } from "../semantic/native-callback-projection.js";
 
 const token = "timerToken";
-const task = (result) => ({ kind: "asyncTask", result });
-const timer = (result) => recordType([["done", task(nullable(result))], ["token", token]]);
+const timer = (result, rejection) => recordType([["done", taskType(nullable(result), rejection)], ["token", token]]);
 
 function argumentTypes(type, arg, fail) {
   if (!arg) return [];
@@ -22,17 +22,17 @@ function scheduleOperation(name, arity) {
         !parameters.every((type, index) => canPassCallableArgument(type, callback.parameters[index]))) {
       fail(args[0], "Timer callback parameter types must match the argument array");
     }
-    requireStringTaskRejections(callback.result, args[0], `timers.${name}`, fail);
     const result = callback.result?.kind === "asyncTask" ? callback.result.result : callback.result;
     if (!isScalarStorage(result)) fail(args[0], "Timer callbacks must return a scalar or null, directly or through an async task");
     if (!callback.storageSafe) fail(args[0], "Timer callbacks require cycle-safe captures");
-    return timer(result);
+    return timer(result, callbackRejection(callback));
   });
   return {
     ...operation,
+    acceptsThrowingCallbacks: true,
     checkArguments([callback, delay, values], check, fail) {
       const input = values && check(values);
-      const expected = functionType(argumentTypes(input, values, fail), "null");
+      const expected = nativeCallbackContext(argumentTypes(input, values, fail));
       return [check(callback, expected), check(delay, "number"), ...(values ? [input] : [])];
     },
   };

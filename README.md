@@ -23,5 +23,4 @@ Use `npm run dev -- <entry-file> [project-directory]` to rebuild and restart a n
 - [Jayess programming language brief](docs/jayess-programming-language-brief.md)
 - [Jayess language design](Jayess.md)
 - [Rust backend documentation](docs/overview.md)
-- [Implementation checklist](checklist.md)
-- [Development roadmap](roadmap/README.md)
+- [Implementation checklist](checklist.md#pending-work)

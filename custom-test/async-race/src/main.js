@@ -44,11 +44,12 @@ function checkValidation() {
   try { waitSync(race([task, task])); return false; } catch (reason) {
     if (reason !== "async.race requires distinct tasks") { return false; }
   }
-  const deferred = ordinary();
-  try { waitSync(race([task, deferred])); return false; } catch (reason) {
-    if (reason !== "async.race: expected a ready, timed, or native worker task") { return false; }
+  const completed = ordinary();
+  if (waitSync(completed) !== 1) { return false; }
+  try { waitSync(race([task, completed])); return false; } catch (reason) {
+    if (reason !== "async.race: task already consumed") { return false; }
   }
-  return waitSync(task) === 42 && waitSync(deferred) === 1;
+  return waitSync(task) === 42;
 }
 
 async function checkRejection(count, expected) {

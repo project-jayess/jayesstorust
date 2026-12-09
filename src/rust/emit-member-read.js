@@ -1,11 +1,12 @@
 import { readDynamicIndex, readField } from "./emit-object.js";
 import { convertValue, matchUnion } from "./emit-union.js";
 import { readRestIndex } from "./emit-rest-array.js";
+import { emitMemberKey } from "./emit-member-key.js";
 
 export function emitMemberRead(expression, receiver, valueType, resultType, emit) {
   const read = (name, member, index) => {
     if (member.restIndex) return readRestIndex(name, index ?? emit(member.subscript), member);
-    if (member.dynamicFields) return readDynamicIndex(name, index ?? emit(member.subscript), member);
+    if (member.dynamicFields) return readDynamicIndex(name, index ?? emitMemberKey(member, emit), member);
     return readField(name, member);
   };
   const { member, memberAlternatives } = expression;
@@ -18,6 +19,6 @@ export function emitMemberRead(expression, receiver, valueType, resultType, emit
     const { member, type } = memberAlternatives[valueType.members.indexOf(alternative)];
     return convertValue(read(name, member, index), type, resultType);
   });
-  const key = index ? `let ${index} = ${emit(member.subscript)}; ` : "";
+  const key = index ? `let ${index} = ${emitMemberKey(member, emit)}; ` : "";
   return `{ let ${object} = ${receiver}; ${key}${access} }`;
 }

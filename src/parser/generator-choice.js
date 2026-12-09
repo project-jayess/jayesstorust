@@ -36,5 +36,5 @@ export function preparedGeneratorField(plan, index) {
 }
 
 export function resumeGeneratorChoice(plan) {
-  return invoke(preparedGeneratorField(plan, 1), plan.offset);
+  return { ...invoke(preparedGeneratorField(plan, 1), plan.offset), generatorResume: true };
 }

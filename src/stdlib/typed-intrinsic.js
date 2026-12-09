@@ -7,3 +7,10 @@ export function typedIntrinsic(name, arity, result, throwEffect) {
     },
   };
 }
+
+export function synchronousCallbackIntrinsic(name, arity, callbackIndex, result) {
+  return {
+    ...typedIntrinsic(name, arity, result, (types) => types[callbackIndex].throws),
+    synchronousCallback: callbackIndex,
+  };
+}

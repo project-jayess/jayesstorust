@@ -38,7 +38,8 @@ out of instance fields and key enumeration.
 A call keeps its selected receiver if a generator suspends while
 evaluating an argument. This slice supports direct instance calls.
 Use [private fields](class-private-fields.md) for instance storage.
-Private statics and method extraction remain on the [class roadmap](../roadmap/classes.md).
+Class-side calls can use [private static methods](class-private-statics.md).
+Public methods support [reads as callable values](class-method-values.md).
 
 Run `node custom-test/class-private-methods/run.js` to compare the
 transpile-only output with the native build. The executable in

@@ -1,7 +1,10 @@
 import { consoleBuiltins } from "./console.js";
 import { imageBuiltins } from "./skia.js";
 import { canvasBuiltins } from "./canvas.js";
+import { gpuBuiltins } from "./gpu.js";
 import { windowBuiltins } from "./window.js";
+import { sokolBuiltins } from "./sokol.js";
+import { rawSokolBuiltins } from "./sokol-raw.js";
 import { sceneBuiltins } from "./skia-scene.js";
 import { fontBuiltins } from "./font.js";
 import { mathBuiltins, numberBuiltins } from "./numeric.js";
@@ -136,7 +139,10 @@ const modules = new Map([
   ["jayess:number", { exportsByName: numberBuiltins }],
   ["jayess:image", { exportsByName: imageBuiltins, fileOnly: true }],
   ["jayess:canvas", { exportsByName: new Map([...canvasBuiltins, ...sceneBuiltins]), fileOnly: true }],
+  ["jayess:gpu", { exportsByName: gpuBuiltins, fileOnly: true }],
   ["jayess:window", { exportsByName: windowBuiltins, fileOnly: true }],
+  ["jayess:sokol", { exportsByName: sokolBuiltins, fileOnly: true }],
+  ["jayess:sokol/raw", { exportsByName: rawSokolBuiltins, fileOnly: true }],
 ]);
 
 export function resolveBuiltin(edge, fail) {

@@ -3,14 +3,20 @@ use crate::jayess_scene_geometry::{attrs, color, number};
 use crate::jayess_scene_shape::{Geometry, Shape};
 use crate::jayess_scene_size::{box_size, Size, BOX_ATTRIBUTES};
 use crate::jayess_scene_style::Style;
+use crate::jayess_scene_text_focus::Overlay;
 use crate::jayess_scene_text_font::SceneFont;
-use crate::jayess_scene_text_lines::lines;
+use crate::jayess_scene_text_layout::TextLayout;
+use crate::jayess_scene_text_lines::normalize_newlines;
+use crate::jayess_scene_text_options::TextOptions;
+use crate::jayess_scene_viewport::{Offset, Viewport, ATTRIBUTES as OVERFLOW_ATTRIBUTES};
 use crate::jayess_xml_tree::Element;
 use skia_safe::{Canvas, Color, Paint, Rect};
+use std::rc::Rc;
 
 #[derive(PartialEq)]
 pub(crate) struct Text {
-    content: String,
+    pub(crate) content: Rc<str>,
+    pub(crate) options: TextOptions,
     font: SceneFont,
     padding: f32,
     horizontal: f32,
@@ -28,6 +34,9 @@ pub(crate) const TEXT_ATTRIBUTES: &[&str] = &[
     "text-align-x",
     "text-align-y",
     "text-wrap",
+    "text-input",
+    "mouse-select",
+    "text-select",
 ];
 
 pub(crate) fn normalize(
@@ -39,6 +48,7 @@ pub(crate) fn normalize(
 ) -> Result<Shape, String> {
     let mut allowed = vec!["x", "y", "xy", "id", "visible", "position", "fill"];
     allowed.extend_from_slice(TEXT_ATTRIBUTES);
+    allowed.extend_from_slice(OVERFLOW_ATTRIBUTES);
     allowed.extend_from_slice(BOX_ATTRIBUTES);
     allowed.extend_from_slice(FLEX_ATTRIBUTES);
     attrs(element, &allowed)?;
@@ -64,7 +74,12 @@ pub(crate) fn normalize(
 }
 
 pub(crate) fn label(element: &Element) -> Result<Option<Text>, String> {
-    if element.attributes.contains_key("text") || !element.text.trim().is_empty() {
+    if ["text", "text-input", "mouse-select", "text-select"]
+        .iter()
+        .chain(OVERFLOW_ATTRIBUTES)
+        .any(|name| element.attributes.contains_key(*name))
+        || !element.text.trim().is_empty()
+    {
         return parse_text(element, true).map(Some);
     }
     Ok(None)
@@ -90,12 +105,14 @@ fn parse_text(element: &Element, label: bool) -> Result<Text, String> {
     } else {
         color(element, "fill", Color::BLACK)?
     };
+    let source = element
+        .attributes
+        .get("text")
+        .map_or_else(|| element.text.trim(), String::as_str);
+    let content = normalize_newlines(source);
     Ok(Text {
-        content: element
-            .attributes
-            .get("text")
-            .cloned()
-            .unwrap_or_else(|| element.text.trim().to_owned()),
+        options: TextOptions::parse(element, &content)?,
+        content: Rc::from(content),
         font: SceneFont::select(family, requested_size),
         padding,
         horizontal: alignment(element, "text-align-x", ["left", "center", "right"], label)?,
@@ -119,30 +136,110 @@ fn alignment(element: &Element, key: &str, names: [&str; 3], label: bool) -> Res
 }
 
 impl Text {
-    pub(crate) fn draw(&self, canvas: &Canvas, bounds: Rect) {
+    pub(crate) fn content_bounds(&self, bounds: Rect) -> Option<Rect> {
         let mut content = bounds;
         content.inset((self.padding, self.padding));
-        if content.is_empty() || self.color.a() == 0 || self.content.is_empty() {
+        (!content.is_empty()
+            && (self.options.editable
+                || self.options.selectable
+                || self.options.selection.is_some()
+                || self
+                    .options
+                    .overflow
+                    .enabled()
+                    .into_iter()
+                    .any(|enabled| enabled)
+                || (self.color.a() > 0 && !self.content.is_empty())))
+        .then_some(content)
+    }
+
+    pub(crate) fn view(&self, bounds: Rect) -> Option<(Viewport, TextLayout<'_>)> {
+        Some(Viewport::measure(
+            self.content_bounds(bounds)?,
+            self.options.overflow,
+            |visible| {
+                let layout = TextLayout::new(
+                    visible,
+                    &self.font,
+                    &self.content,
+                    self.wrap,
+                    self.horizontal,
+                    self.vertical,
+                );
+                let size = layout.size();
+                (layout, size)
+            },
+        ))
+    }
+
+    pub(crate) fn overflow_ink(&self, bounds: Rect) -> Option<Rect> {
+        self.options
+            .overflow
+            .visible()
+            .into_iter()
+            .any(|axis| axis)
+            .then(|| {
+                let (viewport, layout) = self.view(bounds)?;
+                Some(viewport.clip(layout.ink()))
+            })
+            .flatten()
+    }
+
+    pub(crate) fn draw(
+        &self,
+        canvas: &Canvas,
+        bounds: Rect,
+        overlay: Option<&Overlay>,
+        offset: Offset,
+    ) {
+        let Some((viewport, layout)) = self.view(bounds) else {
             return;
-        }
+        };
+        let offset = viewport.clamp(offset);
+        let Some(clip) = canvas.local_clip_bounds() else {
+            return;
+        };
         let mut paint = Paint::default();
         paint.set_color(self.color).set_anti_alias(true);
-        let (cell_height, advance) = self.font.layout();
-        let lines = lines(
-            &self.content,
-            |line| self.font.width(line),
-            content.width(),
-            self.wrap,
-        );
-        let height = cell_height + (lines.len().saturating_sub(1) as f32) * advance;
-        let mut y = content.top + self.vertical * (content.height() - height).max(0.0);
         let saved = canvas.save();
-        canvas.clip_rect(content, None, false);
-        for line in lines {
-            let x = content.left + self.horizontal * (content.width() - line.width).max(0.0);
-            self.font.draw(canvas, &paint, line.text.as_ref(), x, y);
-            y += advance;
+        canvas.clip_rect(viewport.clip(clip), None, false);
+        canvas.translate((-offset[0], -offset[1]));
+        let mut highlight = Paint::default();
+        for (selection, color) in [
+            (
+                self.options.selection.as_ref(),
+                Color::from_argb(115, 65, 135, 230),
+            ),
+            (
+                overlay.map(|view| &view.selection),
+                Color::from_argb(155, 40, 178, 150),
+            ),
+        ] {
+            if let Some(selection) = selection {
+                highlight.set_color(color);
+                for rect in layout.highlights(selection.clone()) {
+                    canvas.draw_rect(rect, &highlight);
+                }
+            }
+        }
+        for (index, line) in layout.lines.iter().enumerate() {
+            let origin = layout.origin(index);
+            self.font
+                .draw(canvas, &paint, line.text, origin.x, origin.y);
+        }
+        if let Some(caret) = overlay.and_then(|view| view.caret) {
+            let mut rect = layout.caret_rect(caret);
+            let visible_right = layout.viewport.right + offset[0];
+            if rect.left <= visible_right
+                && rect.right > visible_right
+                && !viewport.overflow.visible()[0]
+            {
+                rect.offset((visible_right - rect.right, 0.0));
+            }
+            paint.set_anti_alias(false);
+            canvas.draw_rect(rect, &paint);
         }
         canvas.restore_to_count(saved);
+        crate::jayess_scene_bars::paint(canvas, &viewport, offset);
     }
 }

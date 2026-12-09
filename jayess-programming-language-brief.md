@@ -169,7 +169,15 @@ written in Jayess and focused Rust primitives for platform operations.
 Verify language slices through source generation and native execution.
 [Compiler architecture](docs/compiler-architecture.md)
 
-Classes and inheritance, a shared async scheduler, additional generator
-suspension forms, and general thrown values remain development work.
-[Development roadmap](roadmap/README.md) ·
-[Implementation checklist](checklist.md) · [Language non-goals](Jayess.md#language-non-goals)
+Jayess supports single inheritance, cooperative local tasks, and typed
+generator completions. Async timer callbacks can share the local scheduler
+with other tasks. Async generators also use that scheduler for their
+pulls. Runtime superclass reads can select bound methods and static
+fields. String expressions can select member names at class definition.
+[Derived instances](docs/class-instance-inheritance.md) ·
+[Cooperative timer callbacks](docs/async-timer-cooperation.md) ·
+[Async generators](docs/async-generators.md) ·
+[Superclass member values](docs/class-super-values.md) ·
+[Runtime-selected class keys](docs/unrestricted-class-keys.md)
+
+[Implementation checklist](checklist.md#pending-work) · [Language non-goals](Jayess.md#language-non-goals)

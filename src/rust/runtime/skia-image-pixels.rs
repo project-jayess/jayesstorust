@@ -40,7 +40,7 @@ pub(crate) fn set_pixel(image: RasterSurface, x: f64, y: f64, color: Color) -> R
 pub(crate) fn copy_image(image: RasterSurface) -> RasterSurface {
     let mut image = image.borrow_mut();
     let duplicate = create_canvas(image.width().into(), image.height().into());
-    let snapshot = image.image_snapshot();
+    let snapshot = image.snapshot();
     duplicate.borrow_mut().canvas().draw_image(&snapshot, (0.0, 0.0), None);
     duplicate
 }

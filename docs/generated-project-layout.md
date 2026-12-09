@@ -14,4 +14,6 @@ const build = await compileFile("src/main.js", "out/native");
 
 Use a new or empty output directory for each file API call. To build an existing generated project, run `cargo build --manifest-path out/source/Cargo.toml`.
 
+Reachable asset-packing calls copy input files into the generated `src/` directory under names derived from their contents. Keep those files with the Rust sources when building the project. [Packed fonts](bitmap-font-files.md#pack-a-font-into-the-project) · [Packed XML and images](skia-packed-assets.md)
+
 Automatic project selection emits `src/main.rs` when the entry module declares a valid `main()`. Otherwise it emits `src/lib.rs` for source generation. Use the explicit shared-library project kind to generate callable native exports. [Native interop](native-interop.md)

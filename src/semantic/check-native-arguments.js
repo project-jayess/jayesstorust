@@ -12,6 +12,7 @@ export function checkNativeArguments(expression, name, argumentTypes, parameters
   function project(actual, expected, arg, subject) {
     if (actual === "markup" && expected === "string") return null;
     if (expected.projectedItems) {
+      if (actual === "null" && expected.allowNull) return { kind: "items", fields: [] };
       const item = (type) => isUnionType(type)
         ? { kind: "variants", members: type.members.map(item) }
         : project(type, expected.projectedItems, arg, subject);

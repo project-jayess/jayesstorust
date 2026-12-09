@@ -14,7 +14,7 @@ function completionHandle(source, iteration) {
 export function emitGeneratorDelegatedReturn(plan, element, itemType) {
   const { iteration } = plan;
   const items = iteration.types?.length === 0 ? `std::iter::empty::<${itemType}>()`
-    : `(${emitValueIterator("source", iteration, plan.element)}).map(|item| ${convertValue("item", plan.element, element)})`;
+    : `(${emitValueIterator("source", iteration, plan.element, true)}).map(|item| ${convertValue("item", plan.element, element)})`;
   return `{
     let source = step();
     let returned: Option<std::rc::Rc<std::cell::RefCell<crate::JayessCompletion>>> = ${completionHandle("source", iteration)};

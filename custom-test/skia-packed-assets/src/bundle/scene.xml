@@ -1,0 +1,4 @@
+<scene w="4" h="1" antialias="false">
+  <image src="tile" w="2" h="1" />
+  <image src="copy" x="2" w="2" h="1" />
+</scene>

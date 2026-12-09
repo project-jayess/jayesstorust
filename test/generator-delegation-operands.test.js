@@ -6,13 +6,11 @@ import { test } from "node:test";
 import { compileFile, transpile, transpileFile } from "jayesstorust";
 import { cargoAvailable, fixture } from "./helpers/fixture.js";
 
-test("a delegated completion cannot be coalesced or delegated again", () => {
-  for (const value of ["(yield* []) ?? 0", "yield* (yield* [])"]) {
-    assert.throws(() => transpile(`function* items() { return ${value}; } function main() { return 0; }`),
-      /A delegated yield must be the entire return value/u);
+test("a delegated return checks the type of its resumed source", () => {
+  for (const source of ["(yield* [])", "((yield 1) ?? 42)"]) {
+    assert.throws(() => transpile(`function* items() { return yield* ${source}; } function main() { items(); return 0; }`),
+      /Yield delegation requires an array, string, sequence, or iterator/u);
   }
-  assert.throws(() => transpile("function* items() { return yield* ((yield 1) ?? 42); } function main() { items(); return 0; }"),
-    /Yield delegation requires an array, string, sequence, or iterator/u);
 });
 
 test("delegated returns resume their source expression before forwarding the completion", async (t) => {

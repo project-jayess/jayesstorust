@@ -1,6 +1,7 @@
 import { isFunctionType } from "./value-types.js";
+import { knownMemberName } from "../ast/class-member-name.js";
 
-export function checkGeneratorCallCapture(expression, context, check) {
+export function checkGeneratorBindingCapture(expression, context, check) {
   const { source, selection, callee } = expression;
   const local = context.hasBinding(source.name);
   const symbol = local ? undefined : context.callSymbol(source);
@@ -10,7 +11,7 @@ export function checkGeneratorCallCapture(expression, context, check) {
   const { member, ...object } = source;
   if (callee && local && member) {
     const receiver = check(object);
-    if (context.classMethod(receiver, member)) {
+    if (context.classMethod(receiver, member) || context.runtimeClassLookup(source, receiver, member, "call")) {
       selection.receiverMember = member;
       expression.value = object;
       return receiver;
@@ -19,7 +20,7 @@ export function checkGeneratorCallCapture(expression, context, check) {
   expression.value = member ? { kind: "member", object, member: { ...member }, offset: source.offset } : object;
   const type = check(expression.value);
   if (callee && !isFunctionType(type)) {
-    const name = member ? `${source.name}.${member.name}` : source.name;
+    const name = member ? `${source.name}.${knownMemberName(member)}` : source.name;
     context.fail(source, `Binding '${name}' is not callable`);
   }
   return type;

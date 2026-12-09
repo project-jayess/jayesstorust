@@ -16,7 +16,7 @@ export function parseSimpleStatement(cursor, terminator = ";", declarations = tr
     statement = { kind: "patternAssignment", target, value };
   } else if (declarations && (text === "var" || text === "const")) {
     statement = readDeclarationValue(cursor, readDeclarationTarget(cursor, readValue), readValue);
-  } else if (cursor.current.kind === "identifier" || text === "await" || text === "this" || text === "new") {
+  } else if (cursor.current.kind === "identifier" || ["await", "this", "super", "new"].includes(text)) {
     const value = readValue(cursor);
     const target = value.kind === "directYield" ? value.resumed : value;
     if (target.kind === "call" || target.kind === "optionalCall" || target.kind === "await") {

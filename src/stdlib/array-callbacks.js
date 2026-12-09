@@ -1,6 +1,6 @@
 import { canAssign, nullable, sequenceType } from "../semantic/value-types.js";
 import { acceptsArrayCallback, arrayElement, checkArrayCallback } from "./array-types.js";
-import { typedIntrinsic } from "./typed-intrinsic.js";
+import { synchronousCallbackIntrinsic } from "./typed-intrinsic.js";
 
 const results = {
   map: (_, callback) => sequenceType(callback.result),
@@ -18,7 +18,7 @@ function callbackOperation(name, result) {
   const available = (source, element, initial) => fold ? [initial, element, "number", source]
     : [element, "number", source];
   const elementType = (source, node, fail) => arrayElement(source, node, operation, fail);
-  const intrinsic = typedIntrinsic(operation, fold ? 3 : 2, ([source, callback, initial], args, fail) => {
+  const intrinsic = synchronousCallbackIntrinsic(operation, fold ? 3 : 2, 1, ([source, callback, initial], args, fail) => {
     const element = elementType(source, args[0], fail);
     const types = available(source, element, initial);
     if (!acceptsArrayCallback(callback, types)) {

@@ -6,11 +6,11 @@ import { test } from "node:test";
 import { compileFile, transpile, transpileFile } from "jayesstorust";
 import { cargoAvailable, fixture } from "./helpers/fixture.js";
 
-test("delegated choices cannot be used as ordinary operands", () => {
-  for (const value of ["(true ? yield* [] : 1) + 1", "(true ? yield* [] : 1) ? 2 : 3", "yield* (true ? yield* [] : [])"]) {
-    assert.throws(() => transpile(`function* items() { return ${value}; } function main() { return 0; }`),
-      /A delegated yield must be the entire return value or a conditional return arm/u);
-  }
+test("delegated choices check their sources inside a larger expression", () => {
+  assert.throws(() => transpile(`
+    function* items() { return (true ? yield* 1 : 19) ?? 42; }
+    function main() { items(); return 0; }
+  `), /Yield delegation requires an array, string, sequence, or iterator/u);
 });
 
 test("generator return arms delegate lazily and preserve completion through cleanup", async (t) => {

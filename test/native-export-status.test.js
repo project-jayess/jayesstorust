@@ -46,6 +46,15 @@ test("emits reusable native status layouts without invoking Cargo", async (t) =>
     assert.equal(execFileSync(host, [failed.libraryPath, "--init-failure"], {
       encoding: "utf8", timeout: 10000,
     }).trim(), "42");
+    const awaited = write("awaited-init.js", `
+      import { rejected } from "jayess:async";
+      await rejected("startup failed");
+      ${source}
+    `);
+    const failedAwait = await compileFile(awaited, join(root, "failed-async-library"), options);
+    assert.equal(execFileSync(host, [failedAwait.libraryPath, "--init-failure"], {
+      encoding: "utf8", timeout: 10000,
+    }).trim(), "42");
   });
 });
 

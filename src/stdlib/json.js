@@ -1,11 +1,12 @@
 import { isAggregateType, isNullableType, isUnionType, nullable, recordType } from "../semantic/value-types.js";
 import { typedIntrinsic } from "./typed-intrinsic.js";
 import { jsonAccessors } from "./json-access.js";
+import { publicFieldSlots } from "../ast/class-field-slots.js";
 
 export function isJsonValue(type) {
   if (isNullableType(type)) return isJsonValue(type.inner);
   if (isUnionType(type)) return type.members.every(isJsonValue);
-  if (isAggregateType(type)) return type.fields.every(([, field]) => isJsonValue(field));
+  if (isAggregateType(type)) return publicFieldSlots(type).every(({ type }) => isJsonValue(type));
   if (["sequence", "vector", "dictionary"].includes(type?.kind)) return isJsonValue(type.element);
   return ["null", "boolean", "string", "number", "jsonValue"].includes(type);
 }

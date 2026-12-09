@@ -1,4 +1,5 @@
 import { arrayType, nullable, recordType } from "../semantic/value-types.js";
+import { rustResultTypes } from "./rust-result-type.js";
 import { splitRustTypeList } from "./rust-tuple-types.js";
 
 const definitions = new Map([
@@ -34,4 +35,17 @@ export function payloadEnumShape({ variants }, convert) {
   const fields = variants.map(({ field, payload }) => [field, convert(payload)]);
   return fields.every(([, type]) => type !== undefined)
     ? recordType(fields.map(([field, type]) => [field, nullable(arrayType([type]))])) : undefined;
+}
+
+export function rustInputPayloadEnum(type) {
+  const result = rustResultTypes(type);
+  if (!result) return rustPayloadEnum(type);
+  const { success, failure, borrowed } = result;
+  return {
+    name: "Result", path: "::core::result::Result", borrowed,
+    variants: [
+      { tag: "Ok", field: "ok", payload: success },
+      { tag: "Err", field: "err", payload: failure },
+    ],
+  };
 }

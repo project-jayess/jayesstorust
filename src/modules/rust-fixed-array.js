@@ -7,6 +7,10 @@ import { rustBorrowedBox } from "./rust-borrowed-box.js";
 import { rustBorrowedOption, rustOptionInner } from "./rust-option-type.js";
 import { rustByteArrayLength } from "./rust-byte-types.js";
 import { rustPinnedValue } from "./rust-pinned-value.js";
+import { rustPoll } from "./rust-poll-type.js";
+import { rustPayloadEnum } from "./rust-payload-enum.js";
+import { rustResult, rustResultTypes } from "./rust-result-type.js";
+import { isRustDisplayError } from "./rust-display-error.js";
 
 export { rustByteArrayLength };
 
@@ -14,10 +18,14 @@ const elements = new Set(["f64", "bool", "char", "String", "&str", "&'static str
 const shape = /^(?:&(?:'static )?)?\[(.+);\s*(0|[1-9][0-9]*)\]$/u;
 
 export function rustFixedArrayFields(type) {
+  const array = rustFixedArrayLayout(type);
+  return array && Array(array.length).fill(array.element);
+}
+
+export function rustFixedArrayLayout(type) {
   const outer = shape.exec(type);
   if (!outer || rustByteArrayLength(type) !== undefined || expandedSlots(type) > 256) return undefined;
-  const element = outer[1].trim();
-  return Array(Number(outer[2])).fill(element);
+  return { element: outer[1].trim(), length: Number(outer[2]) };
 }
 
 function expandedSlots(type) {
@@ -34,6 +42,18 @@ function expandedSlots(type) {
   }
   const optional = rustOptionInner(rustBorrowedOption(type) ?? type);
   if (optional) return 1 + expandedSlots(optional);
+  const poll = rustPoll(type);
+  if (poll) return 1 + expandedSlots(poll.inner);
+  const sum = rustPayloadEnum(type);
+  if (sum) return 1 + sum.variants.reduce((slots, { payload }) => slots + expandedSlots(payload), 0);
+  const result = rustResultTypes(type);
+  if (result) {
+    const errorSlots = expandedSlots(result.failure);
+    const displayOnly = errorSlots === Infinity && isRustDisplayError(result.failure);
+    return 1 + expandedSlots(result.success) + (displayOnly ? 0 : errorSlots);
+  }
+  const alias = rustResult(type);
+  if (alias) return 1 + expandedSlots(alias.success);
   const tuple = rustTupleFields(type);
   if (tuple) return tuple.reduce((total, field) => total + 1 + expandedSlots(field), 0);
   const pinned = rustPinnedValue(type);

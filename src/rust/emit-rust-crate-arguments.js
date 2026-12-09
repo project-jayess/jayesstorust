@@ -21,13 +21,15 @@ import { emitRustCowArgument } from "./emit-rust-cow.js";
 import { rustValueWrapper } from "../modules/rust-value-wrapper.js";
 import { rustDictionary } from "../modules/rust-dictionary-type.js";
 import { prepareRustDictionary } from "./emit-rust-dictionary.js";
+import { rustMapRows } from "../modules/rust-map-rows.js";
+import { prepareRustMapRows } from "./emit-rust-map-rows.js";
 import { rustCollection } from "../modules/rust-collection-type.js";
 import { prepareRustCollection } from "./emit-rust-collection.js";
 import { rustNativeText } from "../modules/rust-native-text-type.js";
 import { prepareRustNativeText } from "./emit-rust-native-text.js";
 import { rustPoll } from "../modules/rust-poll-type.js";
 import { prepareRustPollArgument } from "./emit-rust-poll.js";
-import { rustPayloadEnum } from "../modules/rust-payload-enum.js";
+import { rustInputPayloadEnum } from "../modules/rust-payload-enum.js";
 import { prepareRustPayloadEnumArgument } from "./emit-rust-payload-enum.js";
 import { prepareRustOptionArgument } from "./emit-rust-option.js";
 
@@ -38,7 +40,7 @@ function prepare(type, value, setup, lifted = false) {
   const wrapper = rustValueWrapper(type);
   const shared = rustSharedPointer(type);
   const poll = rustPoll(type);
-  const sum = rustPayloadEnum(type);
+  const sum = rustInputPayloadEnum(type);
   const borrowedOwned = rustBorrowedBox(type) ?? rustBorrowedCow(type) ?? rustBorrowedOption(type);
   if (type === "&String" || type.startsWith("&Vec<") || rustBorrowedTuple(type) || rustReferencedScalar(type) ||
       wrapper?.borrowed || shared?.borrowed || poll?.borrowed || sum?.borrowed || borrowedOwned) {
@@ -68,6 +70,8 @@ function prepare(type, value, setup, lifted = false) {
   if (cow) return emitRustCowArgument(cow, value, setup, lifted, prepare);
   const dictionary = rustDictionary(type);
   if (dictionary) return prepareRustDictionary(dictionary, value, setup, lifted, prepare);
+  const map = rustMapRows(type);
+  if (map) return prepareRustMapRows(map, value, setup, lifted, prepare);
   const collection = rustCollection(type);
   if (collection) return prepareRustCollection(collection, value, setup, lifted, prepare);
   const byteLength = rustByteArrayLength(type);

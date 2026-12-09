@@ -1,5 +1,6 @@
 import { isAggregateType, isFunctionType, isNativeHandleType, isNullableType, isUnionType } from "../semantic/value-types.js";
 import { matchUnion } from "./emit-union.js";
+import { publicFieldSlots } from "../ast/class-field-slots.js";
 
 export function truthTest(type, code) {
   if (["vector", "dictionary"].includes(type?.kind)) return `(!(${code}).borrow().is_empty())`;
@@ -9,9 +10,12 @@ export function truthTest(type, code) {
   if (type === "boolean") return code;
   if (type === "string" || type === "markup") return `(!${code}.is_empty())`;
   if (type === "null" || isFunctionType(type) || isNativeHandleType(type)) return `{ let _ = &${code}; ${type !== "null"} }`;
-  if (type.sparse && type.fields.length) {
-    const slots = type.fields.map((_, index) => `object.${index}.is_some()`).join(" || ");
-    return `{ let value = ${code}; let object = value.borrow(); ${slots} }`;
+  if (type.sparse) {
+    const fields = publicFieldSlots(type);
+    if (fields.length) {
+      const slots = fields.map(({ index }) => `object.${index}.is_some()`).join(" || ");
+      return `{ let value = ${code}; let object = value.borrow(); ${slots} }`;
+    }
   }
   if (isAggregateType(type)) return `{ let _ = &${code}; ${type.fields.length > 0} }`;
   return `(${code} != 0.0_f64)`;

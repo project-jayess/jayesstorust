@@ -20,7 +20,8 @@ slots before invoking the first callback. The `items` parameter refers to the
 original collection. A callback can change that collection through the
 parameter, and traversal continues over the saved slots. Values stored in
 those slots keep their identity. Searches and boolean checks stop once they
-have an answer. A thrown callback exception propagates to the caller.
+have an answer. [Typed callback exceptions](callback-throws.md) propagate
+to the caller with their original values.
 
 ```js
 import { map, reduce } from "jayess:array";

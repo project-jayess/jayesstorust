@@ -1,9 +1,9 @@
-import { emitDeferredTask } from "./emit-async-task.js";
+import { emitDeferredLocalTask } from "./emit-async-task.js";
 import { emitBytesValue } from "./emit-byte-ranges.js";
 import { emitThrow } from "./emit-exceptions.js";
 import { emitAggregate, readField } from "./emit-object.js";
 import { emitStringPairs } from "./emit-string-pairs.js";
-import { emitControlledWorker } from "./emit-controlled-worker.js";
+import { emitLocalWorker } from "./emit-local-worker.js";
 import { emitHttpTls } from "./emit-http-tls.js";
 
 export function emitHttpRequest(operation, args, type) {
@@ -29,11 +29,13 @@ export function emitHttpRequest(operation, args, type) {
     let body = ${checked("response.body_mut().read_to_vec()")};
     (status, headers, body)
   }`;
-  const execute = controlled ? emitControlledWorker(perform, {
-    token: cancelled ? "token" : undefined, limit: "timeout", fail, timeoutMessage: "request timed out",
-  }) : `${checked(`crate::JayessWorker::spawn(move || ${perform})`)}.join()
-    .unwrap_or_else(|error| std::panic::resume_unwind(error))`;
-  return emitDeferredTask(args, ([options, control, extra]) => `{
+  const execute = emitLocalWorker(perform, {
+    token: cancelled ? "token" : undefined,
+    limit: controlled ? "timeout" : undefined,
+    fail,
+    timeoutMessage: "request timed out",
+  });
+  return emitDeferredLocalTask(args, ([options, control, extra]) => `{
     let options = ${options};
     ${cancelled ? `let token = ${timed ? extra : control};
       if let Some(reason) = token.get() { ${fail("reason")} }` : ""}

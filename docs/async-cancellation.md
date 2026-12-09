@@ -17,6 +17,9 @@ current thread. Cancellation stops the wait and can wake it from a native
 worker. Callbacks with deadlines after a cancellable sleep's deadline stay
 queued.
 
+Cancellation waits can suspend while sibling tasks proceed on the same
+thread. [Concurrent local tasks](async-local-scheduler.md)
+
 Use [`withCancellation` or `timeoutWithCancellation`](async-worker-controls.md)
 to apply the same token to a task started on a native worker.
 

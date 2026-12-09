@@ -1,50 +1,78 @@
-use std::borrow::Cow;
-
 pub(crate) struct Line<'a> {
-    pub(crate) text: Cow<'a, str>,
+    pub(crate) text: &'a str,
+    pub(crate) start: usize,
     pub(crate) width: f32,
 }
 
-pub(crate) fn lines(
-    text: &str,
+impl Line<'_> {
+    pub(crate) fn end(&self) -> usize {
+        self.start + self.text.len()
+    }
+}
+
+pub(crate) fn normalize_newlines(text: &str) -> String {
+    text.replace("\r\n", "\n").replace('\r', "\n")
+}
+
+pub(crate) fn lines<'a>(
+    text: &'a str,
     measure: impl Fn(&str) -> f32,
     limit: f32,
     wrap: bool,
-) -> Vec<Line<'_>> {
-    if !wrap {
-        return text
-            .lines()
-            .map(|text| Line {
-                text: Cow::Borrowed(text),
-                width: measure(text),
-            })
-            .collect();
-    }
-    let space = measure(" ");
+) -> Vec<Line<'a>> {
     let mut lines = Vec::new();
-    for paragraph in text.lines() {
-        let mut line = String::new();
-        let mut width = 0.0;
-        for word in paragraph.split_whitespace() {
-            let word_width = measure(word);
-            if !line.is_empty() && width + space + word_width > limit {
-                lines.push(Line {
-                    text: Cow::Owned(std::mem::take(&mut line)),
-                    width,
-                });
-                width = 0.0;
+    let mut offset = 0;
+    for paragraph in text.split('\n') {
+        let push = |lines: &mut Vec<Line<'a>>, start, end, width| {
+            lines.push(Line {
+                text: &paragraph[start..end],
+                start: offset + start,
+                width,
+            });
+        };
+        let mut start = 0;
+        if wrap {
+            let mut in_word = false;
+            let mut soft_break = None;
+            let clusters = paragraph
+                .grapheme_indices(true)
+                .chain([(paragraph.len(), "")]);
+            for (end, cluster) in clusters {
+                if !cluster.chars().all(break_space) {
+                    in_word = true;
+                    continue;
+                }
+                if !std::mem::take(&mut in_word) {
+                    continue;
+                }
+                if let Some((ink_end, next_start)) = soft_break {
+                    if measure(&paragraph[start..end]) > limit {
+                        // Keep the separator in the source range without centering
+                        // the preceding text around its trailing advance.
+                        push(
+                            &mut lines,
+                            start,
+                            next_start,
+                            measure(&paragraph[start..ink_end]),
+                        );
+                        start = next_start;
+                    }
+                }
+                soft_break = Some((end, end + cluster.len()));
             }
-            if !line.is_empty() {
-                line.push(' ');
-                width += space;
-            }
-            line.push_str(word);
-            width += word_width;
         }
-        lines.push(Line {
-            text: Cow::Owned(line),
-            width,
-        });
+        push(
+            &mut lines,
+            start,
+            paragraph.len(),
+            measure(&paragraph[start..]),
+        );
+        offset += paragraph.len() + 1;
     }
     lines
 }
+
+fn break_space(c: char) -> bool {
+    c.is_whitespace() && !matches!(c, '\u{00a0}' | '\u{202f}')
+}
+use unicode_segmentation::UnicodeSegmentation;

@@ -3,9 +3,11 @@ import { checkMember } from "./check-member.js";
 import { inferExpressionShape } from "./infer-expression-shape.js";
 import { scalarReturnSummary } from "./infer-scalar-call.js";
 import { probeProjection } from "./probe-projection.js";
-import { functionType, isFunctionType } from "./value-types.js";
+import { functionType, isFunctionType, isNullableType, nullable } from "./value-types.js";
 import { canPassCallableArgument, canSeedCallableResult } from "./callable-argument.js";
 import { callableArgumentType, callableArityError, callableSignature } from "./variadic-signature.js";
+import { declaredCallableSignature, declaredCallableType } from "./callable-value-signature.js";
+import { instanceMethodValue, staticMethodValue } from "./method-values.js";
 
 export function inferCallableResult(callee, args, context) {
   let type = context.lookup(callee.name);
@@ -29,21 +31,35 @@ export function inferTypedCallableResult(type, args, context) {
 
 export function inferCallableShape(node, context, symbols, active) {
   const closure = node.kind === "closure";
-  const declaration = closure ? node : symbols.get(node.name);
+  const optional = node.kind === "optionalMember";
+  const member = optional || node.kind === "member";
+  const object = optional ? node.receiver : node.object;
+  const local = member && (optional || context.shadows(object.name));
+  const source = local ? inferExpressionShape(object, context) : undefined;
+  const nullableReceiver = optional && isNullableType(source);
+  const receiver = nullableReceiver ? source.inner : source;
+  const declaration = member
+    ? (local ? instanceMethodValue(symbols, receiver, node.member) : staticMethodValue(symbols, node))
+    : closure ? node : symbols.get(node.name);
   if (!declaration?.parameters || declaration.classRole === "constructor" || active.has(declaration)) return undefined;
   const summarize = closure
     ? scalarReturnSummary(node, symbols, undefined, context, { recursiveEvidence: context.recursiveEvidence })
-    : (context.recursiveEvidence && declaration.inferRecursiveReturn) || declaration.inferScalarReturn;
+    : ((context.recursiveEvidence || member) && declaration.inferRecursiveReturn) || declaration.inferScalarReturn;
   if (!summarize) return undefined;
   active.add(declaration);
   try {
-    const inferred = probeProjection((unknown) => closure
-      ? callableParameterTypes(declaration.parameters, undefined, node, unknown, { outer: context, symbols, active, body: node.body })
-      : declaration.callableParameterTypes(undefined, node, unknown, active));
-    if (inferred === undefined) return undefined;
-    const { types, variadic } = callableSignature(declaration.parameters, inferred);
-    const result = summarize(types, active, context.recursiveAssumption, variadic);
-    return result === undefined ? undefined : functionType(types, result, !closure, undefined, variadic);
+    const signature = probeProjection((unknown) => {
+      if (!closure) return declaredCallableSignature(declaration, undefined, node, unknown, active, receiver);
+      const types = callableParameterTypes(declaration.parameters, undefined, node, unknown, { outer: context, symbols, active, body: node.body });
+      return callableSignature(declaration.parameters, types);
+    });
+    if (!signature) return undefined;
+    const { types, variadic } = signature;
+    const result = summarize(receiver ? [receiver, ...types] : types, active, context.recursiveAssumption, variadic);
+    if (result === undefined) return undefined;
+    if (closure) return functionType(types, result, false, undefined, variadic);
+    const type = declaredCallableType(signature, result, undefined, receiver);
+    return nullableReceiver || declaration.computedKey ? nullable(type) : type;
   } finally {
     active.delete(declaration);
   }

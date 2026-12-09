@@ -28,8 +28,9 @@ can suspend as well.
 
 [Later eager operands and template interpolations](generator-saved-operands.md)
 can suspend after saving the values already evaluated. [Lazy expressions](generator-lazy-operands.md)
-suspend only on the selected path. `yield*` can delegate as a statement or as
-the entire returned expression.
+suspend only on the selected path.
+[Delegated operands](generator-delegated-values.md) resume after the
+delegate finishes.
 
 Run `node custom-test/generator-yield-operands/run.js` to verify both
 compiler modes and build the executable. The probe prints `42`, exits with

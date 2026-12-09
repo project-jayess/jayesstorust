@@ -1,7 +1,8 @@
 # First successful async task
 
 `any(tasks)` from `jayess:async` returns the first successful outcome among
-ready, timed, or native worker tasks. Supply a fixed array or immutable
+[local](async-local-selection.md), ready, timed, or native worker tasks.
+Supply a fixed array or immutable
 sequence of handles. If every task rejects, `any` rejects with an immutable
 sequence of reasons in input order. An empty input rejects with an empty
 sequence. Shared reasons retain their identity.

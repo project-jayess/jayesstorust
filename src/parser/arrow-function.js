@@ -1,7 +1,10 @@
 import { parseParameters } from "./parameters.js";
-import { startsAsyncPrefix, wrapAsyncBody } from "./async-body.js";
+import { startsAsyncPrefix, withAsyncGenerator, wrapAsyncBody } from "./async-body.js";
 
 export function parseArrowFunction(cursor, parseExpression) {
+  if (cursor.asyncGenerator) {
+    return withAsyncGenerator(cursor, false, () => parseArrowFunction(cursor, parseExpression));
+  }
   const { offset } = cursor.current;
   const asyncParameters = startsAsyncPrefix(cursor) ? readArrowParameters(cursor, 1) : null;
   const parameters = asyncParameters ?? readArrowParameters(cursor);

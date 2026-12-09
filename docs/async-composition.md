@@ -18,6 +18,9 @@ return an ordinary value or a task. A recovery task is awaited once, and
 the result type includes the possible recovery values. Cleanup return
 values are discarded after any cleanup task finishes.
 
+Pending awaits in recovery, cleanup, and retry tasks can suspend within a
+concurrent batch. [Concurrent local tasks](async-local-scheduler.md)
+
 [Typed task rejections](typed-task-rejections.md) retain their value and
 identity through recovery and cleanup. A typed throw in a recovery,
 cleanup, or retry callback becomes a rejection of the composed task.

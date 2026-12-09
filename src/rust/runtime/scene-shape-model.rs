@@ -6,6 +6,7 @@ use crate::jayess_scene_shape::{Geometry, Shape};
 use crate::jayess_scene_size::{box_size, Size, BOX_ATTRIBUTES};
 use crate::jayess_scene_style::{corner_radii, style};
 use crate::jayess_scene_text::{label, TEXT_ATTRIBUTES};
+use crate::jayess_scene_viewport::ATTRIBUTES as OVERFLOW_ATTRIBUTES;
 use crate::jayess_xml_tree::Element;
 use skia_safe::{Path, PathBuilder, Point, RRect, Rect, Vector};
 use std::rc::Rc;
@@ -43,6 +44,7 @@ pub(crate) fn normalize_shapes(
     if !open && name != "pixel" {
         allowed.push("shadow");
         allowed.extend_from_slice(TEXT_ATTRIBUTES);
+        allowed.extend_from_slice(OVERFLOW_ATTRIBUTES);
     }
     allowed.extend_from_slice(geometry_attributes);
     if name != "pixel" {

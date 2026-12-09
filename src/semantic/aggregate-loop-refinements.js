@@ -9,7 +9,7 @@ export function aggregateLoopRefinements(barriers) {
       transfers.set(controls.break, breaks);
       transfers.set(controls.continue, tails);
       return {
-        onNext: (_, fields) => tails.push(fields),
+        onNext: ({ fields }) => tails.push(fields),
         exits(statement, bodyFlow, header) {
           const paths = bodyFlow & broken ? [...breaks] : [];
           const { condition, kind } = statement;

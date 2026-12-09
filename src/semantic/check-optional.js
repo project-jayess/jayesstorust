@@ -5,7 +5,7 @@ import { prepareCallArguments } from "./call-argument-spread.js";
 import { restoreGeneratorCallOperands } from "./generator-call-operands.js";
 import { callableArgumentType, callableArityError } from "./variadic-signature.js";
 
-export function checkOptional(expression, check, fail, acceptsArgument = canPassCallableArgument) {
+export function checkOptional(expression, check, fail, { acceptsArgument = canPassCallableArgument, methodValue } = {}) {
   const receiver = check(expression.receiver);
   if (receiver === "null") return "null";
   const optional = isNullableType(receiver);
@@ -25,7 +25,7 @@ export function checkOptional(expression, check, fail, acceptsArgument = canPass
     result = value.result;
     expression.throws = value.throws;
   } else {
-    result = checkMemberRead(expression, value, check, fail, true);
+    result = methodValue?.(value) ?? checkMemberRead(expression, value, check, fail, true);
   }
   expression.presentType = result;
   return optional ? nullable(result) : result;

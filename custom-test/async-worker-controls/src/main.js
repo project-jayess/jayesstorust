@@ -80,8 +80,8 @@ function main() {
   if (!cancellationWins()) { return 3; }
   if (!combinedOrdering(true) || !combinedOrdering(false)) { return 4; }
   const deferred = ordinary();
-  if (failure(timeout(deferred, 5)) !== "async.timeout: expected a ready, timed, or native worker task") { return 5; }
-  if (waitSync(deferred) !== 42) { return 6; }
+  if (waitSync(timeout(deferred, 5000)) !== 42) { return 5; }
+  if (failure(deferred) !== "async.waitSync: task already consumed") { return 6; }
   print(42);
   return 42;
 }

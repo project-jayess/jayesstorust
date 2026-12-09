@@ -12,7 +12,7 @@ const fileStreamType = "std::rc::Rc<std::cell::RefCell<Option<std::fs::File>>>";
 const tcpSocketType = "std::rc::Rc<std::cell::RefCell<Option<std::net::TcpStream>>>";
 export const listenerCallbackType = `std::rc::Rc<dyn Fn(${tcpSocketType})>`;
 const httpReplyType = `std::rc::Rc<std::cell::RefCell<(
-  u16, std::collections::BTreeMap<String, String>, Vec<u8>, bool, Option<(Box<dyn std::io::Read>, usize)>
+  u16, std::collections::BTreeMap<String, String>, Vec<u8>, bool, Option<(crate::JayessHttpSource, usize)>
 )>>`;
 const textType = "std::rc::Rc<str>";
 const bytesType = "std::rc::Rc<std::cell::RefCell<Vec<u8>>>";
@@ -20,6 +20,9 @@ const dictionaryType = (value) => `std::rc::Rc<std::cell::RefCell<std::collectio
 const httpRequestType = `std::rc::Rc<std::cell::RefCell<(${textType}, ${textType}, ${dictionaryType(textType)},
   ${bytesType}, ${dictionaryType(textType)})>>`;
 export const httpHandlerType = `std::rc::Rc<dyn Fn(${httpRequestType}, ${httpReplyType})>`;
+export const httpDispatchFutureType = "std::pin::Pin<Box<dyn std::future::Future<Output = ()>>>";
+export const httpDispatchHandlerType = `std::rc::Rc<dyn Fn(${httpRequestType}, ${httpReplyType})
+  -> ${httpDispatchFutureType}>`;
 
 const rustTypes = Object.freeze({
   timerToken: "crate::JayessTimerToken",
@@ -28,6 +31,7 @@ const rustTypes = Object.freeze({
   string: "std::rc::Rc<str>",
   markup: "std::rc::Rc<str>",
   null: "()",
+  generatorResumePayload: "crate::JayessCompletion",
   jsonValue: "crate::JsonValue",
   validationSchema: "crate::ValidationSchema",
   hashHandle: opaqueHandleType,
@@ -39,7 +43,7 @@ const rustTypes = Object.freeze({
   tcpListener: "std::rc::Rc<std::cell::RefCell<Option<std::net::TcpListener>>>",
   tcpCallbackListener: "crate::JayessScheduledListener",
   httpReply: httpReplyType,
-  httpServer: `std::rc::Rc<std::cell::RefCell<Option<(jayess_tiny_http::Server, ${httpHandlerType}, usize)>>>`,
+  httpServer: `std::rc::Rc<std::cell::RefCell<Option<(jayess_tiny_http::Server, ${httpDispatchHandlerType}, usize)>>>`,
   bytes: bytesType,
   cancellationToken: cancellationTokenType,
   processHandle: `std::rc::Rc<std::cell::RefCell<Option<(std::sync::Arc<${subprocessControlType}>, std::thread::JoinHandle<std::io::Result<(std::process::Output, bool, bool)>>, ${subprocessBufferType}, ${subprocessBufferType})>>>`,
@@ -51,6 +55,13 @@ const rustTypes = Object.freeze({
   nativeWindow: "crate::jayess_window::WindowHandle",
   skiaScene: opaqueHandleType,
   skiaAnimation: opaqueHandleType,
+  gpuDevice: "crate::jayess_gpu_device::DeviceHandle",
+  gpuSurface: "crate::jayess_gpu_surface::SurfaceHandle",
+  gpuFrame: "crate::jayess_gpu_frame::FrameHandle",
+  gpuBuffer: "crate::jayess_gpu_buffer::BufferHandle",
+  gpuTexture: "crate::jayess_gpu_texture::TextureHandle",
+  gpuShader: "crate::jayess_gpu_shader::ShaderHandle",
+  gpuPipeline: "crate::jayess_gpu_pipeline::PipelineHandle",
 });
 
 export function rustType(type) {
@@ -72,6 +83,9 @@ export function rustType(type) {
   if (type?.kind === "dictionary") return dictionaryType(rustType(type.element));
   if (type?.kind === "sequence") return `std::rc::Rc<Vec<${rustType(type.element)}>>`;
   if (type?.kind === "iterator") return `std::rc::Rc<std::cell::RefCell<crate::JayessIterator<${rustType(type.element)}>>>`;
+  if (type?.kind === "asyncIterator") {
+    return `std::rc::Rc<std::cell::RefCell<crate::JayessAsyncIterator<${rustType(type.element)}, ${rustType(type.result)}>>>`;
+  }
   if (isNullableType(type)) return `Option<${rustType(type.inner)}>`;
   if (isUnionType(type)) return type.members.map(rustType).reduceRight((tail, head) => `Result<${head}, ${tail}>`);
   if (isAggregateType(type)) {

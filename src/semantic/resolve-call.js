@@ -9,39 +9,60 @@ import { callableArgumentType, callableArityError } from "./variadic-signature.j
 import { hasRuntimeSpread } from "./call-argument-spread.js";
 import { classMethod } from "./class-declarations.js";
 import { callSymbol } from "./namespace-bindings.js";
+import { knownMemberName } from "../ast/class-member-name.js";
+import { cursorArgumentShapes } from "./generator-completion-analysis.js";
+import { resolveSuperDispatch } from "./class-super-dispatch.js";
+import { classKeySelection } from "./class-computed-names.js";
+import { runtimeClassLookup } from "./runtime-class-lookup.js";
+import { resolveRuntimeClassCall } from "./runtime-class-calls.js";
 
 export function resolveCall(expression, checkArgument, {
   symbols, findBinding, fail, calls, tailOwner, deferTail, accessModuleState, registerAsset, inference, throwEffect, awaited,
 }) {
   const { callee, args } = expression;
   const binding = findBinding(callee);
+  if (!expression.construct) {
+    const plan = runtimeClassLookup(symbols, callee, binding?.type, callee.member, "call");
+    if (plan) return resolveRuntimeClassCall(expression, plan, checkArgument, binding?.type, { symbols, calls, inference, fail, accessModuleState });
+  }
+  if (callee.runtimeSuper) {
+    return resolveSuperDispatch(expression, checkArgument, binding?.type, { symbols, calls, inference, fail, accessModuleState });
+  }
+  if (callee.member?.subscript && knownMemberName(callee.member) === undefined) {
+    fail(callee.member, "Indexed calls require a string literal key or a class receiver");
+  }
   const receiver = callee.sourceName ?? callee.name;
-  const name = callee.member ? `${receiver}.${callee.member.name}` : receiver;
+  const memberName = callee.member && knownMemberName(callee.member);
+  const name = callee.member ? `${receiver}.${memberName}` : receiver;
   if (binding && expression.construct) fail(callee, `'${name}' must name a class declaration`);
-  const method = classMethod(symbols, binding?.type, callee.member, fail);
+  const method = binding && classMethod(symbols, binding.type, callee.member, fail);
   if (binding && !method) {
-    const type = callee.member ? checkMember(binding.type, callee.member, fail) : binding.type;
+    const type = callee.member ? checkMember(binding.type, callee.member, fail, checkArgument) : binding.type;
     return checkCallable(type);
   }
 
-  let target = method ?? callSymbol(symbols, callee);
+  let target = method ?? callSymbol(symbols, callee, fail);
   const constructor = target?.classRole === "constructor";
   if (expression.construct && !constructor) fail(callee, `'${name}' must name a class declaration`);
   if (constructor && !expression.construct) fail(callee, `Use 'new' to construct class '${name}'`);
   if (!target || target.namespace) fail(callee, `Unknown function '${name}'`);
+  expression.classKey = classKeySelection(target, memberName, callee, { fail, accessModuleState });
   target = target.overloads?.get(args.length) ?? target;
   if (expression.spreadArguments && target.checkArguments) {
     fail(callee, `Function '${name}' requires explicit arguments`);
   }
   if (target.staticName) {
     if (target.classStaticField && target.type === undefined) {
-      fail(callee, `Cannot use static field '${callee.member.name}' before its initializer`);
+      fail(callee, `Cannot use static field '${memberName}' before its initializer`);
     }
     accessModuleState();
     expression.staticCallee = target;
     return checkCallable(target.type);
   }
   if (hasRuntimeSpread(args)) fail(callee, "Call spread requires a fixed array or a variadic target");
+  if (expression.baseInitialization && target.parameters.slice(args.length).some(({ fallback, rest }) => !fallback && !rest)) {
+    fail(expression, "The base constructor requires additional arguments");
+  }
   if (target.checkArguments || target.specializeNative) checkArity(target.parameterTypes.length);
   const argumentTypes = target.checkArguments
     ? target.checkArguments(args, checkArgument, fail)
@@ -62,13 +83,13 @@ export function resolveCall(expression, checkArgument, {
   } else if (target.dependency) checkNumericSignature(target.arity);
   const specialized = target.resolveIntrinsic
     ? target.resolveIntrinsic(argumentTypes, args, fail)
-    : target.specialize ? target.specialize(argumentTypes, inference) : target;
+    : target.specialize ? target.specialize(argumentTypes, inference, undefined, cursorArgumentShapes(args, method)) : target;
   expression.target = specialized;
   expression.throws = specialized.throws;
   if (!target.acceptsThrowingCallbacks && !specialized.worker && !specialized.workerBatch &&
       (specialized.intrinsic || specialized.dependency || specialized.rustSignature) &&
       !typePredicate(specialized.intrinsic, argumentTypes)) {
-    checkNativeCallbackEffects(argumentTypes, args, name, fail);
+    checkNativeCallbackEffects(argumentTypes, args, name, fail, target.synchronousCallback);
   }
   if (specialized.assetArgument !== undefined) {
     if (expression.spreadArguments) fail(callee, `Function '${name}' requires explicit arguments`);
@@ -90,6 +111,7 @@ export function resolveCall(expression, checkArgument, {
     const arity = callableArityError(type, args);
     if (arity) fail(callee, `Function '${name}' ${arity}`);
     expression.callableType = type;
+    expression.calledCursorShapes = callee.member ? undefined : binding?.callCursorShapes;
     expression.throws = type.throws;
     for (const [index, arg] of args.entries()) {
       const expected = callableArgumentType(type, index);

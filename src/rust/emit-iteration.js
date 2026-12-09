@@ -11,12 +11,14 @@ export function emitIteration(statement, indent, { emitExpression, emitStatement
   const length = iteration.types?.length ?? iteration.keys?.length;
   if (length === 0) return `{ let _ = ${source}; }`;
 
-  const sequence = emitValueIterator(iterator, iteration, statement.value.type);
+  const loop = iteration.kind === "asyncIterator"
+    ? `while let Some(${item}) = crate::jayess_async_iterator_pull(${iterator}.clone()).await`
+    : `for ${item} in ${emitValueIterator(iterator, iteration, statement.value.type)}`;
 
   const body = emitStatements(statement.body, inner + "    ");
   return `{
 ${inner}let ${iterator} = ${source};
-${inner}${breakLabel(statement)}: for ${item} in ${sequence} {
+${inner}${breakLabel(statement)}: ${loop} {
 ${inner}    let ${value} = ${item};
 ${body}${inner}}
 ${indent}}`;

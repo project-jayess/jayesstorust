@@ -1,0 +1,2 @@
+src/rust/vendor/sokol/sokol_gfx.h -text
+src/rust/vendor/sokol/LICENSE -text

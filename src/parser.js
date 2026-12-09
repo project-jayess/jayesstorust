@@ -6,10 +6,11 @@ import { parseParameters } from "./parser/parameters.js";
 import { parseFor, parseSwitch } from "./parser/control-flow.js";
 import { parseSimpleStatement } from "./parser/simple-statement.js";
 import { parseThrowStatement } from "./parser/throw-statement.js";
-import { startsAsyncFunction } from "./parser/async-body.js";
+import { startsAsyncFunction, withAsyncGenerator } from "./parser/async-body.js";
 import { parseCallableBody } from "./parser/callable-body.js";
 import { parseCatchBinding } from "./parser/catch-binding.js";
 import { parseClassDeclaration } from "./parser/class-declaration.js";
+import { classKeyAliases } from "./parser/class-key-aliases.js";
 
 export function parseModule(source, filename, moduleId = 0) {
   const cursor = createCursor(source, filename);
@@ -19,22 +20,25 @@ export function parseModule(source, filename, moduleId = 0) {
     const { offset } = cursor.advance();
     if (asynchronous) cursor.expect("function");
     const generator = cursor.consume("*");
-    if (asynchronous && generator) cursor.fail("Async generators are unsupported");
     const receiver = cursor.classReceiver;
+    const staticSuper = cursor.classSuper;
     cursor.classReceiver = false;
+    cursor.classSuper = undefined;
     try {
       cursor.expect("(");
-      const parameters = parseParameters(cursor);
+      const parameters = withAsyncGenerator(cursor, false, () => parseParameters(cursor));
       const body = parseCallableBody(cursor, parameters, offset, { asynchronous, generator });
       return { kind: "closure", offset, parameters, body };
     } finally {
       cursor.classReceiver = receiver;
+      cursor.classSuper = staticSuper;
     }
   };
   const functions = [];
   const imports = [];
   const exports = [];
   const initializers = [];
+  const classKeys = classKeyAliases(initializers);
   const classes = [];
   while (cursor.current.kind !== "end") {
     if (cursor.consume("import")) {
@@ -48,9 +52,9 @@ export function parseModule(source, filename, moduleId = 0) {
     }
     const defaultExport = exported && cursor.consume("default");
     if (cursor.consume("class")) {
-      const declaration = parseClassDeclaration(cursor, parseExpression, moduleId);
+      const declaration = parseClassDeclaration(cursor, parseExpression, moduleId, classKeys);
       classes.push(declaration);
-      if (declaration.staticInitializers.length) {
+      if (declaration.base || declaration.memberKeys.length || declaration.staticInitializers.length) {
         initializers.push({ kind: "classInitialization", declaration, offset: declaration.name.offset });
       }
       if (exported) exports.push({ classDeclaration: declaration, name: defaultExport ? "default" : declaration.name.name, offset: declaration.name.offset });
@@ -70,7 +74,6 @@ export function parseModule(source, filename, moduleId = 0) {
     if (asyncDeclaration) cursor.advance();
     cursor.expect("function", "Expected a top-level function declaration");
     const generator = cursor.consume("*");
-    if (asyncDeclaration && generator) cursor.fail("Async generators are unsupported");
     const name = defaultExport && cursor.current.text === "("
       ? { name: null, offset: cursor.current.offset }
       : cursor.identifier();
@@ -92,7 +95,12 @@ export function parseModule(source, filename, moduleId = 0) {
 
   function statement() {
     const { text, offset } = cursor.current;
-    if (text === "yield") cursor.fail("Yield is only supported as a direct statement in a generator declaration");
+    if (text === "yield") {
+      if (!cursor.asyncGenerator) cursor.fail("Yield is only supported as a direct statement in a generator declaration");
+      const value = parseExpression(cursor);
+      cursor.expect(";");
+      return { kind: "expression", value, offset };
+    }
     if (text === "{") return { kind: "block", body: block(), offset };
     if (cursor.consume("if")) {
       cursor.expect("(");

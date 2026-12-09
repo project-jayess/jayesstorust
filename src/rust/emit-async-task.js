@@ -13,10 +13,22 @@ export function emitWorkerTask(body, worker) {
   return emitAsyncTask(body, `crate::JayessTaskReadiness::Worker(${worker}.readiness.clone())`);
 }
 
-export function emitDeferredTask(args, emitBody, readiness) {
+function deferTask(args, emitBody, task) {
   const names = args.map((_, index) => `task_arg_${index}`);
   const setup = args.map((value, index) => `let ${names[index]} = ${value};`);
-  return `{ ${setup.join(" ")} ${emitAsyncTask(emitBody(names), readiness)} }`;
+  return `{ ${setup.join(" ")} ${task(emitBody(names))} }`;
+}
+
+export function emitDeferredTask(args, emitBody, readiness) {
+  return deferTask(args, emitBody, (body) => emitAsyncTask(body, readiness));
+}
+
+export function emitLocalTask(body) {
+  return `crate::jayess_local_task(async move { ${body} })`;
+}
+
+export function emitDeferredLocalTask(args, emitBody) {
+  return deferTask(args, emitBody, emitLocalTask);
 }
 
 export function emitAsyncWait(task, operation = "async.waitSync") {
@@ -27,4 +39,8 @@ export function emitAsyncWait(task, operation = "async.waitSync") {
     };
     wait()
   }`;
+}
+
+export function emitLocalAwait(task, operation = "await") {
+  return `crate::jayess_await_local(${task}, "${operation}").await`;
 }

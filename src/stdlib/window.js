@@ -1,6 +1,7 @@
 import { functionType, nullable, recordType, sequenceType } from "../semantic/value-types.js";
 import { skiaDependency } from "./skia.js";
 import { windowCallbackBuiltins } from "./window-callbacks.js";
+import { windowEvent as event } from "./window-event-type.js";
 
 const runtime = (name, file) => ({ module: name, source: new URL(`../rust/runtime/${file}.rs`, import.meta.url) });
 const dependencies = [
@@ -11,8 +12,11 @@ const dependencies = [
       runtime("jayess_window", "window"),
       runtime("jayess_window_loop", "window-loop"),
       runtime("jayess_window_event", "window-event"),
+      runtime("jayess_window_input", "window-input"),
       runtime("jayess_window_dispatch", "window-dispatch"),
       runtime("jayess_window_callbacks", "window-callbacks"),
+      runtime("jayess_window_frame_schedule", "window-frame-schedule"),
+      runtime("jayess_window_pacing", "window-pacing"),
       runtime("jayess_window_render_queue", "window-render-queue"),
     ],
   },
@@ -22,6 +26,8 @@ const dependencies = [
   },
 ];
 
+export const windowDependencies = dependencies;
+
 const window = "nativeWindow";
 const string = "string";
 const number = "number";
@@ -30,17 +36,14 @@ const createOptions = { projectedFields: [
   { name: "title", type: string }, { name: "width", type: number }, { name: "height", type: number },
   { name: "frame", type: bool, default: { kind: "boolean", value: true } },
 ] };
-const event = recordType([
-  ["type", string], ["width", nullable(number)], ["height", nullable(number)],
-  ["scaleFactor", nullable(number)], ["x", nullable(number)], ["y", nullable(number)],
-  ["key", nullable(string)], ["button", nullable(string)],
-]);
-
 const native = (symbol, parameterTypes, returnType = "null") => ({
   rustPath: `crate::jayess_window::${symbol}`, dependencies, parameterTypes, returnType,
 });
 const batch = sequenceType(event);
 const callbacks = windowCallbackBuiltins({ native, window, event, batch });
+const pacing = (name, parameters, result) => ({
+  ...native(name, parameters, result), rustPath: `crate::jayess_window_pacing::${name}`,
+});
 
 export const windowBuiltins = new Map([
   ["create", native("create", [createOptions], window)],
@@ -67,6 +70,13 @@ export const windowBuiltins = new Map([
     }]]),
   }],
   ...callbacks.entries,
+  ["setFps", pacing("set_fps", [window, number])],
+  ["currentFps", pacing("current_fps", [window], number)],
+  ["measuredFps", pacing("measured_fps", [window], number)],
+  ["presentationStats", {
+    ...native("stats", [window], recordType([["frames", number], ["cachedPresents", number]])),
+    rustPath: "crate::jayess_window_render_queue::stats",
+  }],
   ["waitEvent", native("wait_event", [window, number], nullable(event))],
   ["run", native("run", [window])],
 ]);

@@ -15,18 +15,21 @@ import { scanRefinementWrites } from "./guard-refinements.js";
 import { inferGuardedReturns, inferReturnGuards } from "./infer-return-refinements.js";
 import { classMethod } from "./class-declarations.js";
 import { callSymbol } from "./namespace-bindings.js";
+import { inferSuperDispatch } from "./class-super-dispatch.js";
 
 export function inferScalarCall(node, context, symbols, active = new Set(), recursiveEvidence = false) {
   const { callee } = node;
+  if (callee.runtimeSuper) {
+    return inferSuperDispatch(node, symbols, (direct) => inferScalarCall(direct, context, symbols, active, recursiveEvidence));
+  }
   const args = hasCallSpread(node.args)
     ? expandCallArguments(node.args, (arg) => inferExpressionShape(arg, context), undefined, true) : node.args;
   if (!args) return undefined;
   const local = context.shadows(callee.name);
   const receiver = local && callee.member ? context.lookup(callee.name) : undefined;
-  const method = classMethod(symbols, receiver, callee.member);
+  const method = local ? classMethod(symbols, receiver, callee.member) : undefined;
   if (local && !method) return node.construct ? undefined : inferCallableResult(callee, args, context);
-  if (callee.member?.kind === "privateName" && !method) return undefined;
-  const target = callSymbol(symbols, callee);
+  const target = local ? undefined : callSymbol(symbols, callee);
   const signature = method ?? target?.overloads?.get(args.length) ?? target;
   if (!signature) return undefined;
   if (signature.staticName) return inferTypedCallableResult(signature.type, args, context);

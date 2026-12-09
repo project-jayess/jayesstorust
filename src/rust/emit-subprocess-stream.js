@@ -29,7 +29,7 @@ export function emitReadSubprocessStream(stream, size, { token, operation = "str
     ${token ? cancellableSubprocessRead : subprocessRead}
     let stream = ${stream};
     ${emitReadChunkSize(size, operation)}
-    let chunk = read_subprocess(&stream.0, size as usize, |bytes| bytes.to_vec()${token ? `, &${token}` : ""}).unwrap_or_else(|error| {
+    let chunk = read_subprocess(&stream.0, size as usize, |bytes| bytes.to_vec()${token ? `, || ${token}.get().is_some()` : ""}).unwrap_or_else(|error| {
       ${emitThrow(`format!("${operation}: {}", error)`)}
     });
     ${token ? `let Some(chunk) = chunk else { ${emitThrow(`${token}.get().unwrap()`)} };` : ""}

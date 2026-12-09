@@ -4,6 +4,8 @@ Named classes can declare public static fields and methods with simple
 names. Read and write fields through the class name. Call methods
 directly on the class. Static methods, field initializers, and blocks can
 use `this` to refer to their declaring class.
+[Private static fields and methods](class-private-statics.md) use the
+same class initialization and storage rules with lexical access.
 
 ```js
 class Score {
@@ -39,5 +41,7 @@ another module.
 Run `node custom-test/class-statics/run.js` to generate Rust and build the
 probe. The executable in `custom-test/class-statics/dist/` prints `42`
 after checking initialization order and updates through an imported class.
-The [class roadmap](../roadmap/classes.md) tracks inheritance, computed
-keys, private members, and first-class method values.
+Read a public static method as a [callable value](class-method-values.md).
+Static fields and methods can use [computed names](class-computed-keys.md).
+[Static inheritance](class-static-inheritance.md) provides public lookup
+through a named base and supports `super` inside derived statics.

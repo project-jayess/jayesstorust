@@ -13,6 +13,15 @@ type Fields = (
     Option<f64>,
     Option<Rc<str>>,
     Option<Rc<str>>,
+    Option<Rc<str>>,
+    Option<f64>,
+    Option<f64>,
+    Option<Rc<str>>,
+    bool,
+    bool,
+    bool,
+    bool,
+    bool,
 );
 pub(crate) type Event = Rc<RefCell<Fields>>;
 
@@ -26,6 +35,15 @@ pub(crate) fn named(kind: &str) -> Event {
         None,
         None,
         None,
+        None,
+        None,
+        None,
+        None,
+        false,
+        false,
+        false,
+        false,
+        false,
     )))
 }
 
@@ -93,6 +111,9 @@ fn key_name(key: &Key) -> Rc<str> {
         Key::Named(NamedKey::Tab) => "tab",
         Key::Named(NamedKey::Space) => "space",
         Key::Named(NamedKey::Backspace) => "backspace",
+        Key::Named(NamedKey::Delete) => "delete",
+        Key::Named(NamedKey::Home) => "home",
+        Key::Named(NamedKey::End) => "end",
         Key::Named(NamedKey::ArrowLeft) => "left",
         Key::Named(NamedKey::ArrowRight) => "right",
         Key::Named(NamedKey::ArrowUp) => "up",

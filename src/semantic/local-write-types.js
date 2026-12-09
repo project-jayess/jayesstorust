@@ -45,7 +45,10 @@ export function collectLocalWriteTypes(body, symbols, moduleScope, {
     }
     if (node.kind === "switch") {
       visit(node.discriminant, find);
-      for (const branch of node.cases) block(branch.body, find);
+      for (const { label, body } of node.cases) {
+        visit(label, find);
+        block(body, find);
+      }
       return;
     }
     if (node.kind === "try") {

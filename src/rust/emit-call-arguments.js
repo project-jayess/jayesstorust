@@ -1,7 +1,7 @@
 import { readField } from "./emit-object.js";
 
-export function emitCallArguments(call, emit, invoke) {
-  if (!call.spreadArguments) return invoke(emit);
+export function emitCallArguments(call, emit, invoke, snapshot = false) {
+  if (!call.spreadArguments && !snapshot) return invoke(emit);
   const bindings = [];
   const locals = new Map();
   let index = 0;
@@ -10,7 +10,7 @@ export function emitCallArguments(call, emit, invoke) {
     bindings.push(`let ${name} = ${value};`);
     locals.set(call.args[index++], name);
   }
-  for (const [source, argument] of call.spreadArguments.entries()) {
+  for (const [source, argument] of (call.spreadArguments ?? call.args).entries()) {
     if (argument.kind !== "argumentSpread") {
       bind(emit(argument, false));
       continue;

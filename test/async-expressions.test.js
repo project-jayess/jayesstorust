@@ -15,8 +15,8 @@ test("async expression syntax keeps contextual names and checks await boundaries
     }
   `));
   assert.throws(() => transpile("function main() { const f = async\n(x) => x; return 0; }"), SyntaxError);
-  assert.throws(() => transpile("function main() { const f = async function* () {}; return 0; }"),
-    /Async generators are unsupported/u);
+  assert.throws(() => transpile("function main() { const f = async function* () { const nested = () => yield 42; }; return 0; }"),
+    SyntaxError);
   assert.throws(() => transpile("function main() { const f = async () => () => await 42; return 0; }"),
     /Await requires an async function body/u);
   assert.throws(() => transpile("function main() { const f = async (x) => { const x = 1; }; return 0; }"),

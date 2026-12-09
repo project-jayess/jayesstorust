@@ -12,7 +12,7 @@ fn composite(target: RasterSurface, source: RasterSurface, x: f64, y: f64,
     mode: BlendMode, operation: &str,
 ) -> RasterSurface {
     let location = (whole(x, operation) as f32, whole(y, operation) as f32);
-    let image = source.borrow_mut().image_snapshot();
+    let image = source.borrow_mut().snapshot();
     target.borrow_mut().canvas().draw_image(&image, location, Some(&paint(mode)));
     target
 }
@@ -33,7 +33,7 @@ pub(crate) fn copy_rect(image: RasterSurface, source_x: f64, source_y: f64,
     if width < 0 || height < 0 {
         failure("copyRect", "dimensions must be nonnegative");
     }
-    let snapshot = image.borrow_mut().image_snapshot();
+    let snapshot = image.borrow_mut().snapshot();
     let dx = target_x - x;
     let dy = target_y - y;
     let left = x.max(0).max(-dx);

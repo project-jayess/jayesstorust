@@ -37,7 +37,7 @@ export const canvasBuiltins = new Map([
   ["drawPixel", drawing("draw_pixel", [surface, "number", "number", color])],
   ...["drawCanvas", "drawImage"].map((name) => [name, drawing("draw_image", [surface, surface, ...point])]),
   ...["fillRect", "fillRectAlpha"].map((name) => [name, drawing("fill_rect", area)]),
-  image("savePng"), image("savePpm"),
+  image("savePng"), image("savePpm"), image("packImage"),
   ["fillEllipse", drawing("fill_ellipse", area)],
   ["drawLine", stroke("draw_line")],
   ["drawRect", stroke("draw_rect")],

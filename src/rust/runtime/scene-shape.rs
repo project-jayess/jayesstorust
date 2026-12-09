@@ -1,5 +1,7 @@
 use crate::jayess_scene_style::Style;
 use crate::jayess_scene_text::Text;
+use crate::jayess_scene_text_focus::Overlay;
+use crate::jayess_scene_viewport::Offset;
 use skia_safe::{Canvas, Paint, PaintJoin, PaintStyle, Path, RRect, Rect};
 use std::rc::Rc;
 
@@ -24,6 +26,13 @@ pub(crate) enum Geometry {
 }
 
 impl Shape {
+    pub(crate) fn text(&self) -> Option<&Text> {
+        match &self.geometry {
+            Geometry::Text(text) => Some(text),
+            _ => self.label.as_deref(),
+        }
+    }
+
     pub(crate) fn requires_unclipped_paint(&self) -> bool {
         matches!(
             self.geometry,
@@ -32,8 +41,20 @@ impl Shape {
             || self.label.is_some()
     }
 
-    fn has_outline(&self) -> bool {
+    pub(crate) fn has_outline(&self) -> bool {
         self.style.outline.a() > 0 && self.style.thickness > 0.0
+    }
+
+    pub(crate) fn outline_paint(&self, paint: &mut Paint) {
+        paint
+            .set_style(PaintStyle::Stroke)
+            .set_color(self.style.outline)
+            .set_stroke_width(self.style.thickness)
+            .set_stroke_join(PaintJoin::Round);
+    }
+
+    pub(crate) fn capsule_radius(&self) -> f32 {
+        self.bounds.width().min(self.bounds.height()) / 2.0
     }
 
     pub(crate) fn ink_bounds(&self) -> Rect {
@@ -42,12 +63,21 @@ impl Shape {
             let radius = self.style.thickness / 2.0;
             bounds.outset((radius, radius));
         }
+        if let Some(ink) = self.text().and_then(|text| text.overflow_ink(self.bounds)) {
+            bounds.join(ink);
+        }
         bounds
     }
 
-    pub(crate) fn draw(&self, canvas: &Canvas, paint: &mut Paint) {
+    pub(crate) fn draw(
+        &self,
+        canvas: &Canvas,
+        paint: &mut Paint,
+        overlay: Option<&Overlay>,
+        offset: Offset,
+    ) {
         match &self.geometry {
-            Geometry::Text(text) => return text.draw(canvas, self.bounds),
+            Geometry::Text(text) => return text.draw(canvas, self.bounds, overlay, offset),
             Geometry::Image(image) => return image.draw(canvas, self.bounds),
             _ => {}
         }
@@ -56,7 +86,7 @@ impl Shape {
             Geometry::Rounded(rect) => canvas.draw_rrect(rect, paint),
             Geometry::Ellipse => canvas.draw_oval(self.bounds, paint),
             Geometry::Capsule => {
-                let radius = self.bounds.width().min(self.bounds.height()) / 2.0;
+                let radius = self.capsule_radius();
                 canvas.draw_round_rect(self.bounds, radius, radius, paint)
             }
             Geometry::Path(path) => canvas.draw_path(path, paint),
@@ -72,15 +102,11 @@ impl Shape {
             draw(paint);
         }
         if self.has_outline() {
-            paint
-                .set_style(PaintStyle::Stroke)
-                .set_color(self.style.outline)
-                .set_stroke_width(self.style.thickness)
-                .set_stroke_join(PaintJoin::Round);
+            self.outline_paint(paint);
             draw(paint);
         }
         if let Some(label) = &self.label {
-            label.draw(canvas, self.bounds);
+            label.draw(canvas, self.bounds, overlay, offset);
         }
     }
 }

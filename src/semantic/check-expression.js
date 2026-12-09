@@ -1,4 +1,4 @@
-import { arrayType, canForgetStorageSafety, canWidenStorageDepth, isNullableType, isScalarStorage, joinTypes, sameCallableTaskLayout, sameIteratorElement, sameTaskSignature, sameType, taskType, typeName } from "./value-types.js";
+import { arrayType, asyncIteratorType, canForgetStorageSafety, canWidenStorageDepth, isNullableType, isScalarStorage, joinTypes, sameAsyncIteratorLayout, sameCallableTaskLayout, sameIteratorElement, sameTaskSignature, sameType, taskType, typeName } from "./value-types.js";
 import { checkMemberRead } from "./member-read-layout.js";
 import { checkRecord } from "./check-record.js";
 import { checkOptional } from "./check-optional.js";
@@ -9,7 +9,14 @@ import { orderingOperators } from "./numeric-operators.js";
 import { recordConstructionLayout } from "./record-construction-layout.js";
 import { checkGenerator, checkGeneratorBoundary, checkGeneratorFinally, checkGeneratorForEach, checkGeneratorLoop, checkGeneratorTry } from "./check-generator.js";
 import { checkGeneratorChoice, checkGeneratorValueChain } from "./check-generator-choice.js";
-import { checkGeneratorCallCapture, restoreGeneratorCallOperands } from "./generator-call-operands.js";
+import { checkGeneratorBindingCapture, restoreGeneratorCallOperands } from "./generator-call-operands.js";
+import { checkDelegatedGeneratorValue } from "./generator-completion-analysis.js";
+import { checkClassFieldInitialization } from "./class-instance-layout.js";
+import { checkClassKeyValidation } from "./class-key-validation.js";
+import { immutableKeySource } from "../ast/runtime-class-key-source.js";
+import { checkInitializerMethodResult, initializerReceiverType } from "./class-initializer-receiver.js";
+import { checkAsyncYield } from "./async-generator-types.js";
+import { projectVariadicCallback } from "./native-callback-projection.js";
 
 const equality = new Set(["==", "!=", "===", "!=="]);
 
@@ -21,8 +28,18 @@ export function checkExpression(expression, context, expected) {
       expression.type = taskType(result, expression.closure.rejection, storageSafe);
       break;
     }
+    case "asyncGenerator": {
+      const { result } = recurse(expression.closure);
+      expression.type = asyncIteratorType(expression.closure.yieldType, result, expression.closure.rejection);
+      break;
+    }
+    case "asyncYield":
+      expression.type = checkAsyncYield(expression, recurse, context);
+      break;
     case "await": {
-      if (!context.asyncBody) context.fail(expression, "Await requires an async function body");
+      if (!context.asyncBody && !expression.moduleAwait) {
+        context.fail(expression, "Await requires an async function body or module initialization");
+      }
       const task = checkExpression(expression.operand, { ...context, awaited: expression.operand });
       if (task?.kind !== "asyncTask") context.fail(expression.operand, "Await requires an async task");
       context.throwEffect(task.rejection, expression);
@@ -35,8 +52,11 @@ export function checkExpression(expression, context, expected) {
     case "number":
     case "boolean":
     case "string":
-    case "null":
       expression.type = expression.kind;
+      break;
+    case "null":
+      if (expression.readsInput && expression.saved) recurse(expression.saved);
+      expression.type = expression.readsInput ? "generatorResumePayload" : "null";
       break;
     case "argument":
     case "spreadSlot":
@@ -50,14 +70,22 @@ export function checkExpression(expression, context, expected) {
       prepareCallArguments(expression, recurse, context.fail);
       expression.type = context.call(expression, (arg, type) => checkExpression(arg, context, type),
         context.tailReturn === expression, context.awaited === expression);
+      if (expression.initializerMethodCall && expression.methodReceiver && expression.type !== undefined) {
+        checkInitializerMethodResult(expression, context.fail);
+      }
       context.throwEffect(expression.throws, expression);
       if (expression.target?.intrinsic === "async.waitSync") context.throwEffect(expression.args[0].type.rejection, expression);
       break;
     case "closure":
       expression.type = context.closure(expression, expected);
       break;
-    case "generator":
-      expression.type = checkGenerator(expression, recurse, context.fail);
+    case "generator": {
+      const check = () => checkGenerator(expression, context);
+      expression.type = expression.root ? context.generatorCompletion.root(expression, check) : check();
+      break;
+    }
+    case "generatorDelegatedValue":
+      expression.type = checkDelegatedGeneratorValue(expression, recurse);
       break;
     case "generatorChoice":
       expression.type = checkGeneratorChoice(expression, recurse, context.fail);
@@ -65,8 +93,8 @@ export function checkExpression(expression, context, expected) {
     case "generatorValueChain":
       expression.type = checkGeneratorValueChain(expression, recurse);
       break;
-    case "generatorCallCapture":
-      expression.type = checkGeneratorCallCapture(expression, context, recurse);
+    case "generatorBindingCapture":
+      expression.type = checkGeneratorBindingCapture(expression, context, recurse);
       break;
     case "generatorTry":
       expression.type = checkGeneratorTry(expression, context);
@@ -97,6 +125,23 @@ export function checkExpression(expression, context, expected) {
     case "record":
       expression.type = checkRecord(expression, recurse, context.fail);
       break;
+    case "classInstance":
+      expression.type = context.classInstanceLayout(expression);
+      break;
+    case "classInitializerReceiver":
+      expression.type = initializerReceiverType(expression, recurse);
+      break;
+    case "classFieldInitialization":
+      expression.type = checkClassFieldInitialization(expression, recurse, context.fail);
+      break;
+    case "classKeyValue":
+      requireType(recurse(expression.value), "string", expression, "Computed class keys", context.fail);
+      expression.binding.binding.keySource = immutableKeySource(expression.value);
+      expression.type = "string";
+      break;
+    case "classKeyValidation":
+      expression.type = checkClassKeyValidation(expression, context.fail);
+      break;
     case "array":
       expression.type = arrayType(expression.elements.map((element, index) =>
         checkExpression(element, context, expected?.kind === "array" ? expected.fields[index]?.[1] : undefined)));
@@ -117,17 +162,32 @@ export function checkExpression(expression, context, expected) {
       expression.type = joinTypes([arm(expression.consequent, true), arm(expression.alternate, false)]);
       break;
     }
-    case "member":
-      expression.type = context.namespaceMember(expression)
-        ?? checkMemberRead(expression, recurse(expression.object), recurse, context.fail);
+    case "member": {
+      const writing = context.writtenMember === expression;
+      if (expression.member.computedSuper) {
+        expression.type = context.superMemberValue(expression, recurse, expected, writing);
+        break;
+      }
+      expression.type = context.namespaceMember(expression, expected, writing, recurse);
+      if (expression.type === undefined) {
+        const receiver = recurse(expression.object);
+        expression.type = context.instanceMethodValue(expression, receiver, expected, writing, recurse)
+          ?? checkMemberRead(expression, receiver, recurse, context.fail);
+      }
       expression.memberRefinement = context.memberRefinement?.(expression);
       if (expression.memberRefinement) expression.type = expression.memberRefinement;
+      if (!writing) expression.cursorShapes = context.memberCursorShapes?.(expression);
       break;
+    }
     case "optionalMember":
-    case "optionalCall":
-      expression.type = checkOptional(expression, recurse, context.fail);
+    case "optionalCall": {
+      const methodType = isNullableType(expected) ? expected.inner : expected;
+      expression.type = checkOptional(expression, recurse, context.fail, {
+        methodValue: (receiver) => context.instanceMethodValue(expression, receiver, methodType, false, recurse),
+      });
       context.throwEffect(expression.throws, expression);
       break;
+    }
     case "unary": {
       const operand = recurse(expression.operand);
       if (expression.operator !== "!") {
@@ -161,7 +221,7 @@ export function checkExpression(expression, context, expected) {
       throw new TypeError(`Unsupported expression kind: ${expression.kind}`);
   }
   if (expected?.kind === "function" && !expected.variadic && expression.type?.variadic) {
-    context.fail(expression, "A fixed-arity callback requires a fixed callable signature");
+    expression.type = projectVariadicCallback(expression, expected, context.fail);
   }
   return expression.type;
 }
@@ -172,7 +232,8 @@ export function coalesceType(left, right) {
 }
 
 export function logicalOperandType(left, right, node, fail) {
-  if (sameIteratorElement(left, right) || sameTaskSignature(left, right) || sameCallableTaskLayout(left, right)) {
+  if (sameIteratorElement(left, right) || sameAsyncIteratorLayout(left, right) ||
+      sameTaskSignature(left, right) || sameCallableTaskLayout(left, right)) {
     return joinTypes([left, right]);
   }
   requireType(right, left, node, "Logical operand types", fail);

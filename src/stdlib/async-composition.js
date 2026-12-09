@@ -2,13 +2,12 @@ import { requireType } from "../semantic/check-expression.js";
 import { canPassCallableArgument } from "../semantic/callable-argument.js";
 import { functionType, isFunctionType, joinTypes, valueAlternatives } from "../semantic/value-types.js";
 import { typedIntrinsic } from "./typed-intrinsic.js";
-import { nonStringRejection, rejectionReason, taskRejection } from "../semantic/task-rejections.js";
+import { callbackRejection, nonStringRejection, rejectionReason, taskRejection } from "../semantic/task-rejections.js";
 import { taskWithStoredValues } from "../semantic/task-storage.js";
 import { joinThrows } from "../semantic/local-exceptions.js";
 
 const callbackOutcome = (type) => joinTypes(valueAlternatives(type).map((value) =>
   value?.kind === "asyncTask" ? value.result : value));
-const callbackRejection = (callback) => joinThrows(callback.throws, taskRejection([callback.result]));
 const taskOperation = (name, arity, result) =>
   ({ ...typedIntrinsic(name, arity, result), acceptsThrowingCallbacks: true });
 

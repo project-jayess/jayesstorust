@@ -73,8 +73,8 @@ Otherwise it returns `42`. In either arm, the caller can read the completion
 after the `finally` block yields `23` and finishes. An iterable without
 a generator completion supplies `null` as usual.
 
-Use `yield*` as a statement, as the whole return value, or as the whole
-value of a conditional return arm. Run
+Use [delegated expressions](generator-delegated-values.md) to consume
+completion values within a larger expression. Run
 `node custom-test/generator-delegated-choice/run.js` to verify conditional
 delegation, yielding cleanup, and completion identity in both modes.
 The probe prints `42` and saves its executable in

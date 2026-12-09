@@ -35,6 +35,9 @@ failure handling require a local catch. Checked C exports using
 `catchExportErrors` report a typed exception through the status record’s
 error text.
 
+[Array and iterator callbacks](callback-throws.md) can propagate typed
+throws through their synchronous invocation to the caller.
+
 Run `node custom-test/typed-function-throws/run.js` to compare both
 compiler modes and build the native probe. It prints `42` and saves the
 executable in the probe’s `dist/` directory.

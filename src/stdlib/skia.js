@@ -102,6 +102,7 @@ export const imageBuiltins = new Map([
     [`load${format}`, codec(`load_${format.toLowerCase()}`, ["string"])],
   ]),
   ["loadJpg", codec("load_jpeg", ["string"])],
+  ["packImage", { ...codec("pack_image", ["string"]), assetArgument: { index: 0, kind: "image" } }],
   ["saveBmp", {
     rustPath: "crate::jayess_skia_image_bmp::save_bmp", dependency: skiaDependency,
     parameterTypes: [surface, "string"], returnType: "boolean",

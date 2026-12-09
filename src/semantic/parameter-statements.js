@@ -1,8 +1,8 @@
 import { isNullableType } from "./value-types.js";
 
-export function parameterStatements(parameters, actualTypes, variadic) {
+export function parameterStatements(parameters, actualTypes, variadic, cursorArguments) {
   const argument = (index, offset) => index < actualTypes.length
-    ? { kind: "argument", type: actualTypes[index], index, offset }
+    ? { kind: "argument", type: actualTypes[index], cursorShapes: cursorArguments?.[index], index, offset }
     : { kind: "null", offset };
   return parameters.map(({ pattern, rest, fallback, receiver }, index) => {
     const { offset } = pattern;

@@ -36,7 +36,9 @@ test("class construction is distinct from a function call and uses a fixed field
     ["function factory() {} function main() { new factory(); return 42; }", /must name a class declaration/u],
     ["class Score { value = 1; value() {} }", /Duplicate class member 'value'/u],
     ["class Score { constructor() { return 0; } }", /constructor cannot return a value/u],
-    ["class Score extends Base {}", /Class inheritance is unsupported/u],
+    ["class Score extends Base {}", /A base class must name a Jayess class/u],
+    ["class Base { constructor(points) {} } class Score extends Base {} function main() { new Score(); return 42; }",
+      /The base constructor requires additional arguments/u],
     ["class Score { value = 1; } function main() { const score = new Score(); score.extra = 9; return 42; }",
       /Unknown object field 'extra'/u],
   ]) assert.throws(() => transpile(source), message, source);

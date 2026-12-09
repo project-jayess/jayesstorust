@@ -11,10 +11,7 @@ export function inferRestUses(parameters, body) {
       else collect(target);
     }
   }
-  for (const { pattern, rest } of parameters) {
-    if (rest && pattern.kind === "identifier") candidates.add(pattern.name);
-    else collect(pattern);
-  }
+  for (const { pattern } of parameters) collect(pattern);
   const uses = new Map();
   const reassigned = new Set();
   if (candidates.size) walkParameterBody(body, (node, shadowed, parent) => {
@@ -41,7 +38,7 @@ export function addRestFields(pattern, fields, uses, fail) {
   if (!rest || rest.member.restFrom === undefined) return;
   const offset = rest.member.restFrom;
   if (pattern.kind === "arrayPattern") {
-    const length = inferredRestLength(rest.target, uses, fail, offset);
+    const length = inferredRestLength(rest.target, uses.get(rest.target.name), fail, offset);
     for (let index = offset; index < offset + length; index++) fields.set(index, "number");
     return;
   }
@@ -52,9 +49,9 @@ export function addRestFields(pattern, fields, uses, fail) {
   }
 }
 
-export function inferredRestLength(target, uses, fail, offset = 0) {
+export function inferredRestLength(target, keys, fail, offset = 0) {
   let size = 0;
-  for (const key of uses.get(target.name) ?? []) {
+  for (const key of keys ?? []) {
     if (!Number.isSafeInteger(key) || key < 0) continue;
     if (key + offset >= 4096) fail(target, "Inferred rest index is too large for a fixed callable signature");
     size = Math.max(size, key + 1);

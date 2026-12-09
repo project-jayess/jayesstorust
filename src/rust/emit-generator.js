@@ -12,7 +12,7 @@ function emitStepIterator(step, element, itemType) {
   const plan = step.iteration;
   if (step.delegateReturn) return emitGeneratorDelegatedReturn(plan, element, itemType);
   if (plan.iteration.types?.length === 0) return empty;
-  const iterator = emitValueIterator("source", plan.iteration, plan.element);
+  const iterator = emitValueIterator("source", plan.iteration, plan.element, step.forwardsInput);
   return `{ let source = step();
     Box::new((${iterator}).map(|item| ${convertValue("item", plan.element, element)})) }`;
 }
@@ -40,6 +40,6 @@ export function emitGenerator(expression, emitExpression) {
           std::panic::resume_unwind(payload);
         },
       }
-    })`, expression.root ? "completion" : undefined)}
+    })`, expression.root ? "completion" : undefined, Boolean(expression.root))}
   }`;
 }

@@ -1,0 +1,2 @@
+[dependencies]
+map-rows = { package = "jayess-map-rows-probe", path = "native" }

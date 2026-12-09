@@ -6,7 +6,10 @@ export function validArrayIndex(name) {
 
 export function readRestIndex(array, index, member) {
   const { present, element } = member.restIndex;
-  if (present) return `{ let items = &(${array}); let value = items.borrow()[${member.subscript.value}].clone(); value }`;
+  if (present) {
+    const key = member.subscript.kind === "number" ? member.subscript.value : `(${index}) as usize`;
+    return `{ let items = &(${array}); let value = items.borrow()[${key}].clone(); value }`;
+  }
   return emitScalarSlotRead(`let items = &(${array}); let index = ${index};
     let value = if ${validArrayIndex("index")} { items.borrow().get(index as usize).cloned() } else { None };`, element);
 }

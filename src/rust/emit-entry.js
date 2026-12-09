@@ -11,17 +11,25 @@ import { emitIteration } from "./emit-iteration.js";
 import { emitGeneratorReturn, emitGeneratorTransfer } from "./emit-generator-transfer.js";
 import { emitFinally, emitMain, emitThrow, emitTry } from "./emit-exceptions.js";
 import { iteratorRuntime } from "./iterator-runtime.js";
+import { iteratorPayloadRuntime } from "./iterator-payload-runtime.js";
+import { iteratorResumeRuntime } from "./iterator-resume.js";
+import { asyncIteratorRuntime, usesAsyncIteratorRuntime } from "./async-iterator-runtime.js";
+import { asyncIteratorPull } from "./async-iterator-pull.js";
+import { emitAsyncIteratorFrame } from "./emit-async-iterator.js";
 import { asyncTaskRuntime } from "./async-task-runtime.js";
-import { workerReadinessTypes } from "./worker-readiness.js";
+import { workerReadinessRuntime, workerReadinessTypes } from "./worker-readiness.js";
 import { waitListenersRuntime } from "./wait-listeners.js";
-import { taskReadinessTypes } from "./task-readiness.js";
+import { taskReadinessRuntime, taskReadinessTypes } from "./task-readiness.js";
+import { scheduledReceiveRuntime } from "./scheduled-receive.js";
+import { localTaskRuntime, usesLocalTaskRuntime } from "./local-task-runtime.js";
+import { localCancellationEvent, localSchedulerRuntime } from "./local-scheduler.js";
 import { localExceptionRuntime } from "./local-exception-runtime.js";
 import { typedThrowRuntime, usesTypedThrowRuntime } from "./typed-throw-runtime.js";
 import { emitLocalThrow } from "./emit-local-exception.js";
 import { emitTypedThrow } from "./emit-typed-throw.js";
 
-function emitStatements(statements, indent, functionBody, returnType, boundary = null) {
-  const block = (body, at = indent) => emitBlockBody(body, at, null, returnType, boundary);
+function emitStatements(statements, indent, functionBody, returnType, boundary, asynchronous) {
+  const block = (body, at = indent) => emitBlockBody(body, at, null, returnType, boundary, asynchronous);
   const returnValue = boundary?.returnValue ?? ((value) => `return ${value};`);
   const transfer = boundary?.transfer ?? ((target) => `${target.keyword} ${target.label};`);
   const lines = [];
@@ -46,10 +54,10 @@ function emitStatements(statements, indent, functionBody, returnType, boundary =
       }
       case "try": {
         const body = (statements, at, protectedBoundary = boundary, resultType = returnType) =>
-          emitStatements(statements, at, false, resultType, protectedBoundary);
+          emitStatements(statements, at, false, resultType, protectedBoundary, asynchronous);
         lines.push(statement.cleanup
-          ? emitFinally(statement, indent, body, returnValue, transfer, returnType)
-          : emitTry(statement, indent, body, returnValue, transfer));
+          ? emitFinally(statement, indent, body, returnValue, transfer, returnType, asynchronous)
+          : emitTry(statement, indent, body, returnValue, transfer, asynchronous));
         break;
       }
       case "if": {
@@ -64,7 +72,7 @@ function emitStatements(statements, indent, functionBody, returnType, boundary =
       case "doWhile":
         lines.push(emitLoop(statement, indent, {
           emitBlock: block, emitCondition,
-          emitStatements: (body, at) => emitStatements(body, at, false, returnType, boundary),
+          emitStatements: (body, at) => emitStatements(body, at, false, returnType, boundary, asynchronous),
         }));
         break;
       case "switch":
@@ -73,7 +81,7 @@ function emitStatements(statements, indent, functionBody, returnType, boundary =
       case "forEach":
         lines.push(emitIteration(statement, indent, {
           emitExpression,
-          emitStatements: (body, at) => emitStatements(body, at, false, returnType, boundary),
+          emitStatements: (body, at) => emitStatements(body, at, false, returnType, boundary, asynchronous),
         }));
         break;
       case "break":
@@ -116,29 +124,41 @@ function emitStatements(statements, indent, functionBody, returnType, boundary =
   return lines.map((line) => `${indent}${line}\n`).join("");
 }
 
-function emitBlockBody(body, indent, params = null, returnType, boundary = null) {
+function emitBlockBody(body, indent, params = null, returnType, boundary = null, asynchronous = false) {
   const inner = indent + "    ";
   const cells = (params ?? []).filter((param) => param.binding.cell).map((param) => {
     const name = bindingName(param);
     return `${inner}let ${name} = ${newCell(name)};\n`;
   }).join("");
-  return `\n${cells}${emitStatements(body, inner, params !== null, returnType, boundary)}${indent}}`;
+  return `\n${cells}${emitStatements(body, inner, params !== null, returnType, boundary, asynchronous)}${indent}}`;
 }
 
 function emitParams(types) {
   return types.map((type, index) => `_jayess_arg_${index}: ${rustType(type)}`).join(", ");
 }
 
-export function emitClosure(expression) {
-  const captures = [];
-  for (const [binding, identifier] of expression.captures) {
+function cloneCaptures(captures) {
+  const copies = [];
+  for (const [binding, identifier] of captures) {
     const name = bindingName(identifier);
-    if (binding.cell || isSharedType(binding.type)) captures.push(`let ${name} = ${name}.clone(); `);
+    if (binding.cell || isSharedType(binding.type)) copies.push(`let ${name} = ${name}.clone(); `);
   }
+  return copies.join("");
+}
+
+export function emitAsyncBody(expression) {
+  const { result } = expression.type;
+  const body = emitBlockBody(expression.body, "", [], result, null, true);
+  const future = expression.asyncGenerator ? emitAsyncIteratorFrame(body, expression.yieldType, result)
+    : `crate::jayess_local_task(async move {${body})`;
+  return `{ ${cloneCaptures(expression.captures)}${future} }`;
+}
+
+export function emitClosure(expression) {
   const { parameters, result } = expression.type;
   const body = emitBlockBody(expression.body, "", [], result);
   const callable = `move |${emitParams(parameters)}| -> ${rustType(result)} {${body}`;
-  return `{ ${captures.join("")}std::rc::Rc::new(${callable}) as ${rustType(expression.type)} }`;
+  return `{ ${cloneCaptures(expression.captures)}std::rc::Rc::new(${callable}) as ${rustType(expression.type)} }`;
 }
 
 export function emitFunction(fn) {
@@ -150,24 +170,37 @@ export function emitFunction(fn) {
 export function emitModuleFunctions(functions, initializer) {
   const items = [];
   for (const fn of functions) {
+    if (fn.analysisOnly) continue;
     items.push(emitFunction(fn));
     if (fn.asCallable) items.push(emitCallableAccessor(fn));
   }
   if (initializer) {
-    items.push(`${emitStorage(initializer)}pub(crate) fn jayess_init_module() {${emitBlockBody(initializer.body, "")}`);
+    const body = emitBlockBody(initializer.body, "", null, undefined, null, initializer.awaits);
+    const initialize = initializer.awaits ? `{ crate::jayess_run_local(Box::pin(async {${body})); }` : `{${body}`;
+    items.push(`${emitStorage(initializer)}pub(crate) fn jayess_init_module() ${initialize}`);
   }
   return items;
 }
 
 export function emitEntry(module, main, {
   modules = [], initializers = module.initializer ? ["jayess_init_module"] : [], support,
-  moduleIterators, moduleTasks, moduleLocalThrows, moduleTypedThrows,
+  moduleIterators, moduleAsyncIterators, moduleTasks, moduleLocalTasks, moduleLocalThrows, moduleTypedThrows,
 }) {
   const items = emitModuleFunctions(module.functions.flatMap((fn) => fn.variants), module.initializer);
-  if (moduleIterators || items.some((item) => item.includes("crate::JayessIterator"))) items.push(iteratorRuntime);
-  const needsTasks = support.selectsTasks || moduleTasks || items.some((item) => item.includes("crate::JayessTask"));
+  const iterators = moduleIterators || items.some((item) => item.includes("crate::JayessIterator"));
+  const asyncIterators = moduleAsyncIterators || items.some(usesAsyncIteratorRuntime);
+  if (iterators || asyncIterators) items.push(iteratorPayloadRuntime);
+  if (iterators) items.push(iteratorRuntime, iteratorResumeRuntime);
+  if (asyncIterators) items.push(asyncIteratorRuntime, asyncIteratorPull);
+  const localTasks = asyncIterators || module.initializer?.awaits || moduleLocalTasks || items.some(usesLocalTaskRuntime);
+  const needsTasks = localTasks || support.selectsTasks || moduleTasks || items.some((item) => item.includes("crate::JayessTask"));
   if (needsTasks || support.hasCancellation) items.push(waitListenersRuntime);
   if (needsTasks) items.push(asyncTaskRuntime, workerReadinessTypes, taskReadinessTypes);
+  if (localTasks) {
+    if (!support.selectsTasks) items.push(workerReadinessRuntime, taskReadinessRuntime, scheduledReceiveRuntime(support.timerQueue));
+    items.push(localTaskRuntime, localSchedulerRuntime(support.timerQueue));
+    if (support.hasCancellation) items.push(localCancellationEvent);
+  }
   const typedThrows = moduleTypedThrows || items.some(usesTypedThrowRuntime);
   if (typedThrows || moduleLocalThrows || items.some((item) => item.includes("crate::JayessLocalThrow"))) {
     items.push(localExceptionRuntime);

@@ -19,11 +19,11 @@ export function transpileFile(entryFilename, targetDirname, options = {}) {
   const classes = new Map();
   for (const module of graph.ordered) analyzeModule(module, classes);
   const main = sharedLibrary ? null : entryFunction(graph.entry);
-  if (sharedLibrary) prepareNativeExports(graph.entry, options.exportParameters);
+  if (sharedLibrary) prepareNativeExports(graph.entry, options);
   for (const module of graph.ordered.toReversed()) completeSpecializations(module);
   validateWorkers(graph.ordered);
   const reachable = selectFunctions(graph);
   const assets = embedProjectAssets(reachable);
   const project = emitProject(graph, main, reachable, sharedLibrary, catchExportErrors);
-  return writeProject(targetDirname, { ...project, assets });
+  return writeProject(targetDirname, { ...project, assets: [...assets, ...project.assets] });
 }

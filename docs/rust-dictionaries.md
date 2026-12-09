@@ -18,4 +18,8 @@ Owned maps and shared map references use the same conversion. Arguments construc
 
 Supported owned values include scalars, byte buffers, fixed aggregates, and nested containers. Maps also accept [borrowed string and path values](rust-borrowed-map-values.md). Optional fields preserve their presence, and a present `null` value can be distinguished from a missing key with `object.has`. Numeric values use the existing integer range checks.
 
+Returned maps also support [fallible and borrowed aggregate entries](rust-fallible-collections.md).
+
+Maps with [supported typed keys](rust-map-rows.md) use a sequence of key and value pairs.
+
 Run `node custom-test/rust-dictionaries/run.js` to verify both compiler modes, optional and nested dictionaries, UTF-8 keys, and independent byte copies. The executable prints `42`.

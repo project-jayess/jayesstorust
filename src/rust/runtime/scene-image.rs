@@ -68,7 +68,7 @@ pub(crate) fn snapshot(options: ImageOptions<'_>) -> Images {
         .map(|(name, input)| {
             let source = match input {
                 ImageInput::Raster(surface) => {
-                    ImageSource::Raster(SceneImage(surface.borrow_mut().image_snapshot()))
+                    ImageSource::Raster(SceneImage(surface.borrow_mut().snapshot()))
                 }
                 ImageInput::Animation(animation) => ImageSource::Animation(animation),
             };

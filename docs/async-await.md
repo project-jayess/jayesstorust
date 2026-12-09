@@ -8,13 +8,15 @@ Use the [async composition helpers](async-composition.md) to construct ready tas
 Use [typed rejections](typed-task-rejections.md) to carry non-string values to a local catch or recovery callback.
 An [escaping typed throw](async-worker-rejections.md) becomes a rejection of the async body’s task.
 Use [`all` or `allSettled`](async-batch.md) to collect task results in input order.
-Use [`race`](async-race.md) to collect the first outcome from [ready, timed, and native worker tasks](async-scheduled-tasks.md).
+Use [`race`](async-race.md) to collect the first outcome from [local async tasks](async-local-selection.md) and [ready, timed, or native worker tasks](async-scheduled-tasks.md).
 Use [`any`](async-any.md) to collect the first successful outcome from those tasks.
 Use [task controls](async-worker-controls.md) to add deadlines or cancellation to those tasks.
 Use [async sleep and delay](async-timing.md) for tasks with a timer deadline.
 Use [cancellation waits](async-cancellation.md) to await a token or sleep with cancellation.
 Use [generator completion](generator-deferred-completion.md) to pass a deferred task with safe captures across yielding cleanup.
 
-Ordinary async calls run their bodies on the consuming thread. Use [`spawn`](async-spawn.md) to start a task-returning function on a native worker. Waits for spawned workers, background filesystem tasks, and spawned pipelines [dispatch due timers](async-worker-timers.md). A shared scheduler for ordinary async bodies, async generators, and top-level await remain planned. Keep `main` synchronous and use `waitSync` to collect a task from it.
+Ordinary async calls run their bodies on the consuming thread and suspend at pending awaits. Use `allSettledConcurrent` to advance several local bodies together. [Concurrent local tasks](async-local-scheduler.md)
+
+Use [`spawn`](async-spawn.md) to start a task-returning function on a native worker. Waits for spawned workers, background filesystem tasks, and spawned pipelines [dispatch due timers](async-worker-timers.md). Keep `main` synchronous and use `waitSync` to collect a task from it.
 
 Run `node custom-test/async-await/run.js` to verify deferred body execution, nested awaits, a native subprocess, and exception propagation.

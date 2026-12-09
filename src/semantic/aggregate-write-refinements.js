@@ -4,25 +4,35 @@ const straightLine = new Set(["assignment", "declaration", "destructure", "expre
 const loops = new Set(["while", "for", "forEach", "doWhile"]);
 const callEffect = 1;
 const writeEffect = 2;
+const eagerEffect = 4;
+const callsOrAwaits = new Set(["call", "optionalCall", "await"]);
+const generatorFactories = new Set([
+  "generatorChoice", "generatorValueChain", "generatorLoop", "generatorForEach",
+  "generatorTry", "generatorFinally", "generatorBoundary",
+]);
 
-// Calls can mutate any aliased aggregate. Gather barriers before semantic
-// analysis adds binding references and other metadata to the AST.
+// Gather aggregate mutation barriers before analysis adds binding references to the AST.
 export function scanAggregateEffects(body) {
   const calls = new WeakSet();
+  const eagerCalls = new WeakSet();
   const mutations = new WeakSet();
   function visit(node) {
     if (!node || typeof node !== "object") return 0;
-    let effect = ["call", "optionalCall", "await"].includes(node.kind) ? callEffect : 0;
+    let effect = callsOrAwaits.has(node.kind) ? callEffect | eagerEffect : 0;
+    if (generatorFactories.has(node.kind)) effect |= eagerEffect;
     if ((node.kind === "assignment" && node.target.kind !== "identifier") || node.kind === "patternAssignment") {
       effect |= writeEffect;
     }
     for (const child of Object.values(node)) effect |= visit(child);
     if (effect & callEffect) calls.add(node);
-    if (effect) mutations.add(node);
-    return effect;
+    if (effect & eagerEffect) eagerCalls.add(node);
+    if (effect & (callEffect | writeEffect)) mutations.add(node);
+    // Building a closure does not run its body. Some generated iterator
+    // expressions invoke closures internally and are handled above.
+    return node.kind === "closure" ? effect & ~eagerEffect : effect;
   }
   visit(body);
-  return { calls, mutations };
+  return { calls, eagerCalls, mutations };
 }
 
 function slot(node) {

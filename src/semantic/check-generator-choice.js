@@ -1,15 +1,20 @@
 import { logicalOperandType } from "./check-expression.js";
 import { arrayType, functionType, isNullableType, joinTypes } from "./value-types.js";
+import { distinctCompletionShapes } from "./generator-completion-analysis.js";
+import { generatorResumeShapes, rememberResumeShapes } from "./generator-resume-shapes.js";
 
-function choiceType(itemTypes, result) {
+function choiceType(itemTypes, result, continuations) {
   const element = joinTypes(itemTypes.filter((type) => type !== "null").map((type) => type.element));
-  return arrayType([{ kind: "iterator", element }, functionType([], result)]);
+  const resume = functionType([], result);
+  const shapes = continuations.map(generatorResumeShapes);
+  if (shapes.every(Boolean)) rememberResumeShapes(resume, distinctCompletionShapes(shapes.flat()));
+  return arrayType([{ kind: "iterator", element }, resume]);
 }
 
 export function checkGeneratorValueChain(expression, check) {
   const first = check(expression.items);
   const [[, later], [, resume]] = check(expression.prepare).result.fields;
-  return choiceType([first, later], resume.result);
+  return choiceType([first, later], resume.result, [resume]);
 }
 
 export function checkGeneratorChoice(expression, check, fail) {
@@ -20,7 +25,7 @@ export function checkGeneratorChoice(expression, check, fail) {
     const selected = presentDefault ? "yes" : "no";
     expression.selected = selected;
     const [[, items], [, resume]] = check(expression[selected]).result.fields;
-    return choiceType([items], resume.result);
+    return choiceType([items], resume.result, [resume]);
   }
   const [[, noItems], [, noResume]] = check(expression.no).result.fields;
   const [[, yesItems], [, yesResume]] = check(expression.yes).result.fields;
@@ -51,5 +56,7 @@ export function checkGeneratorChoice(expression, check, fail) {
     default:
       result = joinTypes([yesResume.result, noResume.result]);
   }
-  return choiceType(itemTypes, result);
+  const continuations = expression.selected === "yes" ? [yesResume]
+    : expression.selected === "no" ? [noResume] : [yesResume, noResume];
+  return choiceType(itemTypes, result, continuations);
 }

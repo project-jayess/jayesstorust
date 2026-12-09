@@ -23,6 +23,9 @@ inputs yield empty results. Handles retain their single-use behavior.
 Ordinary async bodies run on the consuming thread. Explicitly spawned native
 workers can make progress while the batch waits on earlier inputs.
 
+Use `allSettledConcurrent` to let several local body tasks make progress in
+the same batch. [Concurrent local tasks](async-local-scheduler.md)
+
 ```js
 import { all, allSettled, rejected, resolved, waitSync } from "jayess:async";
 

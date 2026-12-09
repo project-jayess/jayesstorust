@@ -15,11 +15,15 @@ test("Rust fixed-array discovery validates element shapes and limits expanded sl
   assert.deepEqual(Object.keys(rustExports(`
     pub fn rows(value: [Option<(i16, [u8; 2])>; 2]) {}
     pub fn wrapped(value: [Arc<Box<[i16; 2]>>; 2]) -> [Cow<'static, str>; 2] {}
+    pub fn variants(value: [std::task::Poll<i16>; 2]) -> [std::io::Result<i16>; 2] {}
     pub fn too_wide(value: [[Option<(i16, i16)>; 16]; 16]) {}
     pub fn wrapped_too_wide(value: [Rc<[[i16; 32]; 32]>; 2]) {}
+    pub fn fallible_too_wide() -> [Result<[[i16; 32]; 32], String>; 1] {}
     pub fn unknown_wrapper(value: [Rc<Custom>; 0]) {}
     pub fn unknown(value: [Custom; 0]) {}
-  `)), ["rows", "wrapped"]);
+    pub fn unsupported_error_input(value: [std::io::Result<i16>; 0]) {}
+    pub fn unsupported_error_result() -> [Result<i16, bool>; 0] {}
+  `)), ["rows", "wrapped", "variants"]);
 });
 
 test("Rust fixed-array lengths normalize integer bases, separators, and usize suffixes", () => {

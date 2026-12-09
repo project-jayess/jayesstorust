@@ -16,4 +16,4 @@ The Node.js compiler accepts Jayess functions, lexical bindings, control flow, c
 | Library design and porting scope | [Standard library](standard-library.md) and [module inventory](standard-library-matrix.md) |
 | Native GUI and off-screen rendering | [Skia architecture](gui-skia.md) |
 
-The [implementation checklist](../checklist.md) tracks current work. The [development roadmap](../roadmap/README.md) preserves language decisions and library contracts for future Rust work.
+The [implementation checklist](../checklist.md) tracks pending work and completed features.

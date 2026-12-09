@@ -1,9 +1,10 @@
 import { isNullableType, isUnionType } from "../semantic/value-types.js";
-import { emitAsyncWait, emitDeferredTask } from "./emit-async-task.js";
+import { emitDeferredLocalTask, emitDeferredTask, emitLocalAwait } from "./emit-async-task.js";
 import { convertValue, matchUnion } from "./emit-union.js";
 import { emitAsyncRetry } from "./emit-async-retry.js";
 import { emitCaughtTypedThrow, emitTypedThrow } from "./emit-typed-throw.js";
 import { rejectionReason } from "../semantic/task-rejections.js";
+import { emitProtected } from "./emit-exceptions.js";
 
 function callbackResult(code, type, operation, finish) {
   if (isNullableType(type)) {
@@ -13,7 +14,7 @@ function callbackResult(code, type, operation, finish) {
   if (isUnionType(type)) {
     return matchUnion(code, type, "outcome", (value, member) => callbackResult(value, member, operation, finish));
   }
-  return type?.kind === "asyncTask" ? finish(emitAsyncWait(code, operation), type.result) : finish(code, type);
+  return type?.kind === "asyncTask" ? finish(emitLocalAwait(code, operation), type.result) : finish(code, type);
 }
 
 function emitRecovery(settlement, callback, sourceType, callbackType, result) {
@@ -48,10 +49,10 @@ export function emitAsyncComposition(operation, args, types, result) {
       (value, type) => convertValue(value, type, result.result));
     return emitAsyncRetry(args, invoke, result.rejection !== undefined);
   }
-  return emitDeferredTask(args, ([input, callback]) => {
+  return emitDeferredLocalTask(args, ([input, callback]) => {
     const [sourceType, callbackType] = types;
-    const wait = emitAsyncWait(input, operation);
-    const settlement = `std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| ${wait}))`;
+    const wait = emitLocalAwait(input, operation);
+    const settlement = emitProtected(` ${wait} `, true);
     if (operation === "async.catchError") return emitRecovery(settlement, callback, sourceType, callbackType, result.result);
     if (operation === "async.finallyDo") return emitCleanup(settlement, callback, callbackType, operation);
     throw new Error(`Unknown async composition operation '${operation}'`);

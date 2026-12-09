@@ -16,6 +16,7 @@ export function parseGeneratorLoop(cursor, { text, offset }, statements, block) 
   if (text === "for") {
     const parsed = parseFor(cursor, block, offset, {
       readCondition: parseGeneratorValue, readHeaderValue: parseGeneratorValue, readIterable: parseGeneratorValue,
+      allowAwait: false,
     });
     if (parsed.kind === "forEach") {
       const [binding, block] = parsed.body;
@@ -49,7 +50,7 @@ export function parseGeneratorLoop(cursor, { text, offset }, statements, block) 
   }
   const yieldCondition = condition.kind === "directYield";
   const first = condition.stages?.[0];
-  const resumedTest = yieldCondition && (condition.resumed.kind !== "null" || first.prepared || condition.stages.length > 1);
+  const resumedTest = yieldCondition && (condition.resumed?.kind !== "null" || first.prepared || condition.stages.length > 1);
   const test = resumedTest ? prepareGeneratorStages(condition, offset)
     : closure([returning(yieldCondition ? first.value : condition)]);
   const loop = {

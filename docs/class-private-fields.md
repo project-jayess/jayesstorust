@@ -33,7 +33,8 @@ Assignments use the usual fixed-layout and ownership rules. A
 suspending assignment keeps the selected instance across the yield.
 Workers copy the complete instance when its fields are all
 transferable, then access private state through the class as usual.
-Private statics and inheritance remain on the [class roadmap](../roadmap/classes.md).
+Use [private statics](class-private-statics.md) for state owned by the class.
+See [derived instances](class-instance-inheritance.md) for private field ownership across class hierarchies.
 
 Run `node custom-test/class-private-fields/run.js` to compare Rust
 output from both modes and build the native probe. The executable in

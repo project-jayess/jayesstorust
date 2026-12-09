@@ -1,5 +1,6 @@
 import { isUnionType, joinTypes, nullable } from "../semantic/value-types.js";
 import { typedIntrinsic } from "./typed-intrinsic.js";
+import { publicFieldSlots } from "../ast/class-field-slots.js";
 
 const dictionary = (element) => ({ kind: "dictionary", element });
 const section = dictionary("string");
@@ -10,7 +11,7 @@ const lookup = (name, result) => [name, {
 
 function objectOf(type, accepts) {
   if (type?.kind === "dictionary") return accepts(type.element);
-  return type?.kind === "record" && type.fields.every(([, field]) => accepts(field));
+  return type?.kind === "record" && publicFieldSlots(type).every(({ type }) => accepts(type));
 }
 
 function entry(type) {

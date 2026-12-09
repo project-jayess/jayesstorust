@@ -21,8 +21,10 @@ import { emitRustCowResult } from "./emit-rust-cow.js";
 import { rustValueWrapper } from "../modules/rust-value-wrapper.js";
 import { emitRustGuardResult, emitRustWrapperResult } from "./emit-rust-wrapper-result.js";
 import { rustBorrowGuard } from "../modules/rust-borrow-guard.js";
-import { rustDictionary } from "../modules/rust-dictionary-type.js";
+import { rustDictionaryResult } from "../modules/rust-dictionary-type.js";
 import { emitRustDictionaryResult } from "./emit-rust-dictionary.js";
+import { rustMapRows } from "../modules/rust-map-rows.js";
+import { emitRustMapRowsResult } from "./emit-rust-map-rows.js";
 import { rustCollection } from "../modules/rust-collection-type.js";
 import { emitRustCollectionResult } from "./emit-rust-collection.js";
 import { rustNativeTextResult } from "../modules/rust-native-text-type.js";
@@ -85,8 +87,10 @@ function resultValue(type, call, borrowed = false) {
   }
   const cow = rustCowContent(rustBorrowedCow(type) ?? type);
   if (cow) return emitRustCowResult(cow, call, resultValue);
-  const dictionary = rustDictionary(type);
+  const dictionary = rustDictionaryResult(type);
   if (dictionary) return emitRustDictionaryResult(dictionary, call, borrowed, resultValue);
+  const map = rustMapRows(type);
+  if (map) return emitRustMapRowsResult(map, call, borrowed, resultValue);
   const collection = rustCollection(type);
   if (collection) return emitRustCollectionResult(collection, call, borrowed, resultValue);
   if (borrowed) {

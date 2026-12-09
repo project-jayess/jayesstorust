@@ -1,11 +1,11 @@
-import { rustCollectionArguments } from "./rust-collection-arguments.js";
+import { rustMapType } from "./rust-map-type.js";
 import { rustSharedPointer } from "./rust-shared-pointer.js";
 import { rustCowContent } from "./rust-cow-type.js";
 import { rustBorrowedTextItem } from "./rust-borrowed-text-item.js";
 import { rustNativeText, rustNativeTextSlice } from "./rust-native-text-type.js";
 import { rustStoredTextItem } from "./rust-stored-text-item.js";
 
-function dictionaryKey(type) {
+export function rustDictionaryKey(type) {
   const key = /^(?:std|alloc)::string::String$/u.test(type) ? "String" : type;
   const borrowed = rustBorrowedTextItem(key);
   if (borrowed && !borrowed.optional) return { key, borrowedKey: borrowed };
@@ -20,21 +20,24 @@ function dictionaryKey(type) {
       (pointer.inner === "str" || rustNativeText(pointer.input)?.ownership === "ownedBuffer")) return { key };
 }
 
-export function rustDictionary(type) {
-  const match = /^(&(?:'static )?)?(?:std::collections::)?(BTreeMap|HashMap)<(.+)>$/u.exec(type);
-  if (!match) return undefined;
-  const fields = rustCollectionArguments(match[3], 2, match[2] === "HashMap");
-  if (!fields) return undefined;
-  const [key, value] = fields;
+export function rustDictionaryResult(type) {
+  const map = rustMapType(type);
+  if (!map) return undefined;
+  const layout = rustDictionaryKey(map.key);
+  if (!layout) return undefined;
+  const { value } = map;
   const borrowedValue = rustBorrowedTextItem(value);
   const storedValue = rustStoredTextItem(value);
-  if (value.includes("&") && !borrowedValue && !storedValue) return undefined;
-  const layout = dictionaryKey(key);
-  if (!layout) return undefined;
   return {
-    map: match[2], ...layout, value, borrowed: Boolean(match[1]), borrowedValue,
+    ...map, ...layout, borrowedValue,
     storedValue, borrowsEntries: Boolean(layout.borrowedKey || borrowedValue || layout.storedKey || storedValue),
   };
+}
+
+export function rustDictionary(type) {
+  const layout = rustDictionaryResult(type);
+  if (!layout || layout.value.includes("&") && !layout.borrowedValue && !layout.storedValue) return undefined;
+  return layout;
 }
 
 export function rustBorrowedMapItem(type) {

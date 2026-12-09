@@ -2,7 +2,7 @@
 
 `sendTextStream(response, source, options?, chunkSize?)` and `sendBytesStream(response, source, options?, chunkSize?)` from `jayess:http` return tasks. Both accept readable file handles from `jayess:stream`. Consuming the task transfers the open file to the response and seals it. All aliases to the original stream are then closed. For in-memory sources, pass a string to `sendTextStream` or a byte buffer to `sendBytesStream`. The task takes an owned copy when it runs.
 
-After the handler returns, dispatch sends any buffered prefix followed by the source data. Files stream from their current position. HTTP/1.1 responses use chunked framing and read incrementally. The default read size is 8 KiB. Provide a positive whole `chunkSize` to bound each source read. Text streaming defaults to `text/plain; charset=utf-8`. Supply UTF-8 content when streaming a file as text.
+After the handler returns, dispatch sends any buffered prefix followed by the source data. Files stream from their current position. The default read size is 8 KiB. Provide a positive whole `chunkSize` to bound each source read. Text streaming defaults to `text/plain; charset=utf-8`. Supply UTF-8 content when streaming a file as text. [Chunked writes and backpressure](http-stream-backpressure.md)
 
 Options follow the [buffered send helpers](http-send.md). Invalid options and invalid read sizes raise catchable exceptions before the file is transferred or the in-memory source is copied. Incremental client reads remain open.
 
@@ -17,6 +17,8 @@ Run `node custom-test/http-subprocess-stream/run.js` to verify chunked subproces
 Pass a zero-argument callable that returns a fresh task on each invocation. The task must resolve to a string or `null` for `sendTextStream`, or bytes or `null` for `sendBytesStream`. Dispatch pulls one chunk at a time after the handler returns and uses the existing timer queue when a producer awaits `jayess:timers` sleep. An empty chunk is skipped and `null` ends the body. The producer may capture cycle-safe state.
 
 An [inline async arrow](async-expressions.md) can produce the chunks directly.
+A producer can await concurrent local work before it returns the next
+chunk. [HTTP tasks and the local scheduler](http-local-scheduler.md)
 
 ```js
 import { sendTextStream } from "jayess:http";
@@ -35,7 +37,7 @@ async function handler(request, reply) {
 }
 ```
 
-Keep producer chunks reasonably sized. The response reader holds one producer chunk at a time, and `chunkSize` bounds reads from that chunk. An exception raised while producing a chunk propagates from dispatch after response transmission has begun.
+Keep producer chunks reasonably sized. The response reader holds one producer chunk at a time, and `chunkSize` bounds reads from that chunk. An exception raised while producing a chunk propagates through dispatch.
 
 Run `node custom-test/http-async-producer/run.js` to verify both compiler modes and run the loopback probe. It prints `42` and saves the executable under `custom-test/http-async-producer/dist/`.
 

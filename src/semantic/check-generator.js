@@ -49,15 +49,18 @@ export function checkGeneratorLoop(expression, check) {
   return { kind: "iterator", element };
 }
 
-export function checkGenerator(expression, check, fail) {
+export function checkGenerator(expression, context) {
+  const stages = context.generatorStages(expression);
   const elements = expression.steps.map((step) => {
-    const { result } = check(step);
+    const { result } = stages.check(step);
     if (step.completion) return undefined;
     if (!step.delegate) return result;
     const plan = iterationPlan("of", result);
-    if (!plan) fail(step, "Yield delegation requires an array, string, sequence, or iterator");
+    if (!plan) context.fail(step, "Yield delegation requires an array, string, sequence, or iterator");
+    if (step.delegateReturn) context.generatorCompletion.forward(step.body.at(-1).value);
     step.iteration = plan;
     return plan.iteration.types?.length === 0 ? undefined : plan.element;
   });
+  stages.finish();
   return { kind: "iterator", element: joinTypes(elements.filter((type) => type !== undefined)) };
 }

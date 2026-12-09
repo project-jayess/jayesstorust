@@ -28,11 +28,14 @@ function batch(name, wrapResult) {
   })];
 }
 
+const settled = (result, rejection) => recordType([
+  ["status", "string"],
+  ["value", nullable(result)],
+  ["reason", nullable(rejectionReason(rejection))],
+]);
+
 export const asyncBatchBuiltins = [
   batch("all", (result) => result),
-  batch("allSettled", (result, rejection) => recordType([
-    ["status", "string"],
-    ["value", nullable(result)],
-    ["reason", nullable(rejectionReason(rejection))],
-  ])),
+  batch("allSettled", settled),
+  batch("allSettledConcurrent", settled),
 ];

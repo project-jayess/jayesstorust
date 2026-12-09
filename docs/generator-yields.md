@@ -25,6 +25,7 @@ Use a direct `yield* source;` statement to delegate to a Jayess generator or Rus
 `yield*` also accepts every other value supported by `for...of`. Fixed array slots are read as iteration advances, and resizable arrays are snapshotted when delegation begins. Strings yield one Unicode scalar at a time. Empty fixed arrays contribute no items.
 
 [Delegated returns](generator-delegated-return.md) forward a child generator's completion value through `return yield* source;`.
+[Delegated expressions](generator-delegated-values.md) can use completion values in an enclosing expression.
 
 Anonymous generator expressions use `function* () { ... }` and capture outer bindings like ordinary function expressions. Generator declarations and expressions can use `return expression;` or `return;` before the end of a block. The expression runs when iteration advances to that return. Its value is discarded by `for...of`, and iteration ends.
 

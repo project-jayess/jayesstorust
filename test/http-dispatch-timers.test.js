@@ -21,7 +21,7 @@ test("HTTP dispatch includes the timer queue even without a timers import", (t) 
   const generated = transpileFile(entry, output);
   const rust = readFileSync(generated.entryPath, "utf8");
   assert.match(rust, /fn jayess_timer_next_deadline\(/u);
-  assert.match(rust, /server\.recv_timeout\(/u);
+  assert.match(rust, /server\.try_recv\(/u);
   assert.equal(existsSync(join(output, "target")), false);
 });
 

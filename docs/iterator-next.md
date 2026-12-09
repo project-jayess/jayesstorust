@@ -4,6 +4,12 @@ Import `next` from `jayess:iterator` to advance a Jayess generator or an importe
 
 Aliases, `next`, and `for...of` use the same cursor. A suspended generator executes until it yields, finishes, or throws.
 
+For an async iterator, consume `next(cursor)` as a Jayess task.
+[Pulling async iterators](async-iterator-pulls.md)
+
+Use [`next(cursor, input)`](generator-input.md) to send a value to a
+producer suspended at `receive(yield item, example)`.
+
 `completion(handle)` reads the completion state without advancing the cursor. It returns `{ done, value }`. After a generator finishes, `value` retains its explicit number, boolean, string, byte buffer, or null return. A returned byte buffer keeps its original handle and identity. Before exhaustion, or when the iterator has no supported completion value, `value` is null. `next` continues to return null in its value field at exhaustion. A delegated generator retains its own completion on its own handle.
 
 Use `completion(handle, example)` to read a fixed object, fixed array, resizable array, mutable object, immutable sequence, map, set, or parsed JSON return. The compiler uses the example's inferred type. Fixed shapes include field names, order, and types. Dynamic containers use their element type where applicable, so the example can have a different length or set of keys. An empty map or set or the result of `json.parse("null")` can serve as an example. The example is evaluated as an ordinary argument.

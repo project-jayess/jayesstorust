@@ -52,11 +52,18 @@ fn is_tga(path: &str) -> bool {
         .is_some_and(|extension| extension.eq_ignore_ascii_case("tga"))
 }
 
+fn decode_file_data(data: Data, tga_file: bool, operation: &str) -> RasterSurface {
+    if tga_file { return tga::decode(data.as_bytes(), operation); }
+    decode_data(data, None, operation)
+}
+
 pub(crate) fn load_image(path: Rc<str>) -> RasterSurface {
     let operation = "loadImage";
-    let data = read_file(&path, operation);
-    if is_tga(&path) { return tga::decode(data.as_bytes(), operation); }
-    decode_data(data, None, operation)
+    decode_file_data(read_file(&path, operation), is_tga(&path), operation)
+}
+
+pub(crate) fn pack_image((format, bytes): (&str, &'static [u8])) -> RasterSurface {
+    decode_file_data(Data::new_with_owner(bytes), format == "tga", "packImage")
 }
 codec_operations!(decode_png, load_png, Some(EncodedImageFormat::PNG), "decodePng", "loadPng");
 codec_operations!(decode_jpeg, load_jpeg, Some(EncodedImageFormat::JPEG), "decodeJpeg", "loadJpeg");

@@ -30,21 +30,22 @@ impl JayessTaskReadiness {
     }
 }
 
+fn jayess_first_ready<'a>(tasks: impl IntoIterator<Item = (usize, &'a JayessTaskReadiness)>) -> Option<usize> {
+    // Workers publish under this lock. Sample their completion order and timer deadlines together.
+    let _publishing = JAYESS_WORKER_ORDER.lock().unwrap();
+    let now = std::time::Instant::now();
+    tasks.into_iter().filter_map(|(index, task)| {
+        task.completion().filter(|(when, _)| *when <= now).map(|key| (key, index))
+    }).min().map(|(_, index)| index)
+}
+
 fn jayess_wait_first(tasks: &[JayessTaskReadiness]) -> usize {
     let (notify, receiver) = std::sync::mpsc::channel();
     let notify = std::sync::Arc::new(notify);
     let _subscriptions: Vec<_> = tasks.iter().filter_map(|task| task.subscribe(&notify)).collect();
     let deadline = tasks.iter().filter_map(JayessTaskReadiness::deadline).min();
     loop {
-        let first = {
-            // Workers publish under this lock. Sample their completion order and timer deadlines together.
-            let _publishing = JAYESS_WORKER_ORDER.lock().unwrap();
-            let now = std::time::Instant::now();
-            tasks.iter().enumerate().filter_map(|(index, task)| {
-                task.completion().filter(|(when, _)| *when <= now).map(|key| (key, index))
-            }).min()
-        };
-        if let Some((_, index)) = first { return index; }
+        if let Some(index) = jayess_first_ready(tasks.iter().enumerate()) { return index; }
         let _ = jayess_receive_scheduled(&receiver, deadline);
     }
 }
