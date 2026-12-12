@@ -1,0 +1,118 @@
+# Project settings and executable icons
+
+Store file-based compiler settings in the `jayess` object in the target
+project's `package.json`. For an executable icon, set `jayess.icon`.
+
+```json
+{
+  "name": "viewer",
+  "version": "1.2.3",
+  "jayess": {
+    "icon": "assets/viewer.png"
+  }
+}
+```
+
+`transpileFile()` and `compileFile()` look for the nearest `package.json`
+above the entry source. Pass `{ packageJson }` to select a specific file.
+The option path resolves from the caller's working directory. File API
+options supplied in the call override the corresponding manifest settings.
+Manifest paths for `icon`, `cargoManifest`, and local `rustCrates` entries
+resolve from the selected manifest's directory.
+
+If discovery finds no `package.json` or the selected file is missing,
+both APIs use compiler defaults and any options passed directly. Builds
+use the unversioned Cargo artifact name when no package version is available.
+
+```js
+import { compileFile, transpileFile } from "jayesstorust";
+
+const options = { packageJson: "./apps/viewer/package.json" };
+
+transpileFile("apps/viewer/src/main.js", "temp/viewer-rust", options);
+const built = await compileFile("apps/viewer/src/main.js", "temp/viewer-build", options);
+console.log(built.executablePath);
+```
+
+Use the same options object when calling either file API from Jayess.
+The Jayess library's `compileFile()` returns the build result synchronously.
+Use `transpileFile()` for Rust generation that reads project settings.
+
+## Versioned artifact names
+
+`compileFile()` adds the selected package's `version` to the executable or
+shared-library name by default. The version follows a hyphen and comes
+before the platform extension. Examples include
+`jayess_program-1.2.3.exe` and `libjayess_program-1.2.3.so`.
+
+The file API returns the versioned copy through `executablePath` or
+`libraryPath`. Cargo's build files remain available for rebuilds and
+linking. Packages without a version use the Cargo artifact name.
+
+Set `jayess.versionedArtifacts` to `false` to use the unversioned name.
+
+```json
+{
+  "name": "viewer",
+  "version": "1.2.3",
+  "jayess": {
+    "versionedArtifacts": false
+  }
+}
+```
+
+## Shared-library settings
+
+The Node.js compiler accepts its regular file API options inside `jayess`.
+For example, this package builds a shared library and declares the
+native parameter types for its exported `sum` function.
+
+```json
+{
+  "name": "math-library",
+  "jayess": {
+    "projectKind": "shared-library",
+    "catchExportErrors": true,
+    "exportParameters": {
+      "sum": ["number", "number"]
+    }
+  }
+}
+```
+
+`transpileFile()` generates the C header. `compileFile()` also builds
+the library and reports `libraryPath`. The Node.js compiler also accepts
+`exportReturns`, `cargoManifest`, `rustCrates`, and `filename` under `jayess`.
+Run `node custom-test/shared-library/run.js` for a complete example.
+[Native interop](native-interop.md)
+
+The standalone Jayess compiler reads `icon`, `versionedArtifacts`, and
+`projectKind: "auto"` from the same settings object. Building native
+shared-library exports requires the Node.js compiler.
+
+Packages with a `jayess` settings object can use `exports` or `main`
+to declare their source entry. A top-level `jayess` string still works
+as a source entry. Earlier `jayessApp.icon` settings also resolve.
+
+## Icon formats and targets
+
+The icon is a relative file path inside the selected package. Both file
+APIs copy it into the generated executable project. Include the asset in
+your package's `files` list when publishing the source for others to build.
+
+| Input | Windows MSVC executable |
+| --- | --- |
+| ICO | Embeds the supplied frames |
+| PNG, JPEG, BMP, GIF, WebP, TIFF, TGA, and PNM | Decodes the raster during Cargo build and generates icon frames from 16 to 256 pixels |
+
+Raster conversion preserves the aspect ratio and adds transparent
+padding as needed. It uses the Rust `image` crate as a Cargo build
+dependency. The build script uses Cargo's target configuration to
+decide when to link the Windows icon resource. [Image codecs](https://docs.rs/image/0.25.10/image/codecs/) · [Cargo build scripts](https://doc.rust-lang.org/cargo/reference/build-scripts.html) · [Windows resource linking](https://learn.microsoft.com/en-us/cpp/build/reference/dot-res-files-as-linker-input?view=msvc-170)
+
+Linux and macOS builds carry the source image in the generated project.
+Desktop launcher and app bundle integration are tracked in the
+[implementation checklist](../checklist.md#pending-work).
+
+Run `node custom-test/application-icon/run.js` to generate the example
+project, build it, and print the executable path.

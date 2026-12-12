@@ -7,7 +7,7 @@ import { usesLocalTaskRuntime } from "./local-task-runtime.js";
 import { usesAsyncIteratorRuntime } from "./async-iterator-runtime.js";
 import { nativeBuild } from "./native-build.js";
 
-export function emitProject(graph, main, reachable, sharedLibrary, catchExportErrors) {
+export function emitProject(graph, main, reachable, sharedLibrary, catchExportErrors, icon) {
   const dependencies = new Set([...reachable].flatMap((fn) => fn.dependencies ?? (fn.dependency ? [fn.dependency] : [])));
   const additional = [...reachable].flatMap((fn) => fn.runtimeSupport ?? []);
   const runtime = readRuntime(dependencies, additional);
@@ -43,5 +43,5 @@ export function emitProject(graph, main, reachable, sharedLibrary, catchExportEr
     header = native.header;
   }
   sources.set(entryFile, entrySource);
-  return { entryFile, sources, dependencies, sharedLibrary, header, ...nativeBuild(dependencies) };
+  return { entryFile, sources, dependencies, sharedLibrary, header, ...nativeBuild(dependencies, icon) };
 }

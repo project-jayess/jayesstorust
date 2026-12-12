@@ -1,16 +1,15 @@
 # Manual Jayess feature probes
 
-Keep one directory per feature. Store Jayess source in `custom-test/<feature>/src/` and generated Rust projects in `custom-test/<feature>/rust/`. Each successful probe copies the executable to `custom-test/<feature>/dist/` and prints the full path. Use `test/` for automated regressions.
+Keep one directory per feature. Store Jayess source in `custom-test/<feature>/src/`. Probe runners print the executable path after a successful run. Probes with persistent output keep generated Rust in `custom-test/<feature>/rust/` and their executables in `custom-test/<feature>/dist/`. Use `test/` for automated regressions.
 
-On Windows, run a probe and then launch its executable directly from PowerShell:
+From PowerShell, run a probe and launch the executable path it prints.
 
 ```powershell
 node custom-test/arithmetic/run.js
-& .\custom-test\arithmetic\dist\jayess_program.exe
-$LASTEXITCODE
 ```
 
-The shared-library probe produces `dist/host.exe` and `dist/jayess_program.dll`. Pass the DLL path when running the host directly.
+On Windows, the shared-library probe produces `dist/host.exe` and
+`dist/jayess_program-1.2.3.dll`. Pass the DLL path when running the host directly.
 
 Run each probe from the repository root:
 
@@ -43,6 +42,8 @@ Run each probe from the repository root:
 | Destructuring | `node custom-test/destructuring/run.js` | Nested declaration patterns and one-time evaluation |
 | Pattern defaults | `node custom-test/pattern-defaults/run.js` | Null-only defaults, rest projections, and pattern assignments |
 | Modules | `node custom-test/modules/run.js` | Relative imports, re-exports, and multi-file Rust generation |
+| Compiler library | `node custom-test/standalone-compiler/run.js` | Builds a Jayess app that imports the compiler package. The app emits Rust and builds a sample under `temp/`. |
+| Application icon | `node custom-test/application-icon/run.js` | Reads the icon from `package.json` and builds a sample. On Windows MSVC the executable carries the icon. |
 | Module initialization | `node custom-test/module-initialization/run.js` | Live values and dependency initialization order |
 | Rust crates | `node custom-test/rust-crates/run.js` | A generated executable calling an explicit local Rust crate |
 | Shared library | `node custom-test/shared-library/run.js` | A native host loads the generated library and calls its export |

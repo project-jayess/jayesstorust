@@ -31,3 +31,20 @@ test("transpiles text file operations and runs them only in the native program",
   assert.equal(run.stdout.trim(), "Jayess → Rust");
   assert.equal(readFileSync(data, "utf8"), "Jayess → Rust");
 });
+
+test("exclusive text writes preserve an existing file", { skip: !cargoAvailable }, async (t) => {
+  const { entry, output } = fixture(t, `
+    import { writeNewTextSync } from "jayess:fs";
+    function main() {
+      writeNewTextSync("result.txt", "original");
+      try { writeNewTextSync("result.txt", "replacement"); }
+      catch (error) { return 0; }
+      return 1;
+    }
+  `);
+  const built = await compileFile(entry, output);
+  const run = spawnSync(built.executablePath, [], { cwd: dirname(output), encoding: "utf8", timeout: 10000 });
+  assert.ifError(run.error);
+  assert.equal(run.status, 0, run.stderr);
+  assert.equal(readFileSync(join(dirname(output), "result.txt"), "utf8"), "original");
+});

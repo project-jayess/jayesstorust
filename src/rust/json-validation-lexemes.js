@@ -1,4 +1,5 @@
-export const jsonValidationLexemes = String.raw`
+export function jsonValidationLexemes() {
+  return `
   fn hex_unit(&mut self) -> JsonCheck<u16> {
     let mut unit = 0;
     for _ in 0..4 {
@@ -18,11 +19,11 @@ export const jsonValidationLexemes = String.raw`
       self.at += 1;
       match byte {
         b'"' => return Ok(String::from_utf8(output).expect("decoded JSON text is UTF-8")),
-        b'\\' => {
+        b'\\\\' => {
           if self.take(b'u') {
             let scalar = match self.hex_unit()? {
               high @ 0xd800..=0xdbff => {
-                if !self.take(b'\\') || !self.take(b'u') {
+                if !self.take(b'\\\\') || !self.take(b'u') {
                   return self.error("expected a low surrogate");
                 }
                 let low = self.hex_unit()?;
@@ -38,7 +39,7 @@ export const jsonValidationLexemes = String.raw`
             }
           } else {
             let decoded = match self.peek() {
-              Some(byte @ (b'"' | b'\\' | b'/')) => byte,
+              Some(byte @ (b'"' | b'\\\\' | b'/')) => byte,
               Some(b'b') => 8, Some(b'f') => 12, Some(b'n') => 10, Some(b'r') => 13, Some(b't') => 9,
               _ => return self.error("invalid string escape"),
             };
@@ -74,3 +75,4 @@ export const jsonValidationLexemes = String.raw`
     }
   }
 `;
+}

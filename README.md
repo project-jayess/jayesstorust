@@ -16,6 +16,44 @@ The compiler supports top-level functions, lexical bindings, conditional control
 
 Use a new or empty output directory for file generation. You can build a previously generated project with `cargo build --manifest-path <output>/Cargo.toml`.
 
+## Project settings
+
+Put file-based compiler settings in the `jayess` object in your project's
+`package.json`. For example, an executable can specify an icon.
+
+```json
+{
+  "name": "viewer",
+  "version": "1.2.3",
+  "jayess": {
+    "icon": "assets/viewer.png"
+  }
+}
+```
+
+The file APIs discover the nearest manifest above the entry file. You can
+also select one explicitly. If the manifest is absent, the APIs use their
+defaults and any options you pass directly.
+
+```js
+import { compileFile, transpileFile } from "jayesstorust";
+
+const options = { packageJson: "./package.json" };
+transpileFile("src/main.js", "temp/viewer-rust", options);
+await compileFile("src/main.js", "temp/viewer-build", options);
+```
+
+Windows MSVC builds embed the icon. PNG, JPEG, and other raster formats are converted during the build. [Project settings and supported icon formats](docs/project-settings.md)
+
+The package version is appended to built artifact names by default,
+as in `jayess_program-1.2.3.exe`. Set `"versionedArtifacts": false` inside
+`jayess` to use the unversioned name.
+
+For a shared library, set `"projectKind": "shared-library"` inside
+`jayess`. Options passed directly to the file APIs take precedence.
+
+Jayess applications can import `transpile`, `transpileFile`, and `compileFile` from this package as a native source library. [Jayess compiler library](docs/standalone-compiler.md)
+
 From this checkout, use `npm test` for automated checks. The [manual feature projects](custom-test/README.md) generate Rust, compile it, verify the native exit code, and print the path to the generated Rust.
 
 Use `npm run dev -- <entry-file> [project-directory]` to rebuild and restart a native app while editing. [Development mode](docs/dev-mode.md)

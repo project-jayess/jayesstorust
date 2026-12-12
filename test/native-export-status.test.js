@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { test } from "node:test";
 import { compileFile, transpileFile } from "jayesstorust";
@@ -15,7 +15,8 @@ test("emits reusable native status layouts without invoking Cargo", async (t) =>
   const { entry, output, write } = fixture(t, source);
   const root = dirname(output);
   const sourceOnly = join(root, "source-only");
-  const generated = transpileFile(entry, sourceOnly, options);
+  const packageJson = write("settings/package.json", JSON.stringify({ version: "2.3.4", jayess: options }));
+  const generated = transpileFile(entry, sourceOnly, { packageJson });
   const header = readFileSync(generated.headerPath, "utf8");
   assert.equal(existsSync(join(sourceOnly, "target")), false);
   assert.match(header, /struct JayessStatus_guarded \{\s*uint8_t ok;\s*struct JayessReturn_guarded value;/);
@@ -31,7 +32,8 @@ test("emits reusable native status layouts without invoking Cargo", async (t) =>
   await t.test("native caller recovers from export and initializer failures", { skip: !cargoAvailable }, async () => {
     const host = join(root, process.platform === "win32" ? "host.exe" : "host");
     execFileSync("rustc", ["--edition", "2021", fileURLToPath(new URL("host.rs", project)), "-o", host]);
-    const built = await compileFile(entry, output, options);
+    const built = await compileFile(entry, output, { packageJson });
+    assert.match(basename(built.libraryPath), /jayess_program-2\.3\.4\.(?:dll|so|dylib)$/u);
     assert.equal(readFileSync(built.headerPath, "utf8"), header);
     assert.equal(readFileSync(built.entryPath, "utf8"), readFileSync(generated.entryPath, "utf8"));
     assert.equal(execFileSync(host, [built.libraryPath], { encoding: "utf8", timeout: 10000 }).trim(), "42");

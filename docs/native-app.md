@@ -17,11 +17,5 @@ The runner compares the Rust sources and Cargo manifests from transpile-only
 and compile modes, then runs the executable. Success prints `42` and exits
 with status `42`. Generated projects and scratch files use `temp/`.
 
-Run the saved executable again with `--scratch` followed by the path to an
-existing writable directory. On Windows, from the repository root:
-
-```powershell
-.\custom-test\native-app\dist\jayess_program.exe --scratch .\temp
-```
-
-On macOS and Linux, use `./custom-test/native-app/dist/jayess_program`.
+Run the printed executable path again with `--scratch` followed by an
+existing writable directory, such as `./temp`.

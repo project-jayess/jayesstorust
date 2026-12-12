@@ -29,6 +29,10 @@ export function emitFilesystem(operation, args, diagnostic = operation) {
       return emitBytesValue(complete(`std::fs::read(${filename})`));
     case "fs.writeTextSync":
       return complete(`std::fs::write(${filename}, (${second}).as_bytes())`);
+    case "fs.writeNewTextSync":
+      return `{ let path = ${path}; let text = ${second};
+        let mut file = ${complete("std::fs::OpenOptions::new().write(true).create_new(true).open(&*path)")};
+        ${complete("std::io::Write::write_all(&mut file, text.as_bytes())")}; }`;
     case "fs.writeBytesSync":
       return `{ let path = ${path}; let bytes = ${second};
         ${complete("std::fs::write(&*path, bytes.borrow().as_slice())")}; }`;

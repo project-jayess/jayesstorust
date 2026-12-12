@@ -1,4 +1,4 @@
-import { readFileSync, realpathSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { syntaxError } from "../diagnostic.js";
 import { parseModule } from "../parser.js";
 import { resolveSource } from "./resolve-source.js";
@@ -7,13 +7,12 @@ import { rustImportDeclarations } from "./resolve-rust-import.js";
 import { resolveBuiltin } from "../stdlib/resolve-builtin.js";
 import { MissingRegistrySource, registrySourcesOption } from "./registry-source.js";
 
-export function loadGraph(entryFilename, {
-  filename: diagnosticName = entryFilename, rustCrates = {}, cargoManifest, [registrySourcesOption]: registrySources,
+export function loadGraph(entryPath, {
+  filename: diagnosticName = entryPath, rustCrates = {}, cargoManifest, [registrySourcesOption]: registrySources,
 } = {}) {
   const loaded = new Map();
   const dependencies = new Map();
   const ordered = [];
-  const entryPath = realpathSync(entryFilename);
   const declaration = rustImportDeclarations(entryPath, { cargoManifest, rustCrates, registrySources });
 
   function visit(filename, displayName = filename, packageRoot) {

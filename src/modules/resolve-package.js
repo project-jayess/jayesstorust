@@ -37,7 +37,8 @@ function readPackage(metadata, name) {
 function resolveEntry(root, pkg, name, subpath) {
   const key = subpath ? `./${subpath}` : ".";
   const hasExports = pkg.exports !== undefined;
-  const targets = hasExports ? packageExportTargets(pkg.exports, key) : [subpath || pkg.jayess || pkg.main || "index.js"];
+  const jayessEntry = typeof pkg.jayess === "string" ? pkg.jayess : undefined;
+  const targets = hasExports ? packageExportTargets(pkg.exports, key) : [subpath || jayessEntry || pkg.main || "index.js"];
   if (!targets.length) throw new Error(`Package '${name}' has no supported export '${key}'`);
   const packageRoot = realpathSync(root);
   const unavailable = [];

@@ -1,9 +1,10 @@
 import { spawn } from "node:child_process";
 import { copyFileSync, mkdirSync, mkdtempSync } from "node:fs";
 import { once } from "node:events";
-import { basename, join, resolve } from "node:path";
+import { join, resolve } from "node:path";
 import { buildProject } from "../api/compile-file.js";
-import { transpileFile } from "../api/transpile-file.js";
+import { generateProject } from "../api/transpile-file.js";
+import { artifactFilename } from "../api/versioned-artifact.js";
 import { projectSnapshot } from "./project-changes.js";
 
 export function watchProject(entry, root) {
@@ -45,10 +46,10 @@ export function watchProject(entry, root) {
     try {
       console.log("[jayess] Building");
       const output = mkdtempSync(join(session, "revision-"));
-      const project = transpileFile(entry, output);
+      const { project, version } = generateProject(entry, output);
       const { executablePath } = await buildProject(project, target);
       if (pending || stopped) return;
-      const executable = join(output, basename(executablePath));
+      const executable = join(output, artifactFilename(executablePath, version));
       copyFileSync(executablePath, executable);
       await stopProgram();
       if (stopped) return;

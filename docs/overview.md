@@ -10,6 +10,8 @@ The Node.js compiler accepts Jayess functions, lexical bindings, control flow, c
 | Loop and switch semantics | [Control flow](control-flow.md) |
 | Compiler stages and Rust ownership | [Compiler architecture](compiler-architecture.md) |
 | JavaScript API and emitted files | [Generated project layout](generated-project-layout.md) |
+| Package settings and executable icons | [Project settings](project-settings.md) |
+| Compiler APIs for Jayess applications | [Jayess compiler library](standalone-compiler.md) |
 | Static imports, exports, and reachability | [Module resolution](module-resolution.md) |
 | Rust dependencies and the native ABI | [Native interop](native-interop.md) |
 | Tests and manual feature projects | [Development workflow](workflow.md) |

@@ -38,3 +38,13 @@ test("a blocked export stays blocked even when a broader pattern matches", (t) =
   assert.throws(() => transpileFile(entry, output), /no supported export '\.\/features\/private\/item\.js'/u);
   assert.equal(existsSync(output), false);
 });
+
+test("packages can use either a Jayess settings object or a legacy source entry", (t) => {
+  const source = 'import { one } from "settings"; import { two } from "legacy"; function main() { return one() + two(); }';
+  const { entry, output, write } = fixture(t, source);
+  write("node_modules/settings/package.json", '{"jayess":{"projectKind":"shared-library"},"main":"./math.js"}');
+  write("node_modules/settings/math.js", "export function one() { return 1; }");
+  write("node_modules/legacy/package.json", '{"jayess":"./legacy.js","main":"./missing.js"}');
+  write("node_modules/legacy/legacy.js", "export function two() { return 2; }");
+  assert.match(readFileSync(transpileFile(entry, output).entryPath, "utf8"), /fn main\(\)/u);
+});

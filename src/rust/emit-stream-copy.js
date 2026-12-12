@@ -1,18 +1,12 @@
 import { emitThrow } from "./emit-exceptions.js";
+import { streamCopyRuntime } from "./stream-copy-runtime.js";
 
-export function emitStreamCopy([source, destination]) {
+export function emitStreamCopy([source, destination, preservePermissions = "false"]) {
   return `{
     let source = ${source};
     let destination = ${destination};
-    (|| -> std::io::Result<()> {
-      let mut reader = std::fs::File::open(&*source)?;
-      if !reader.metadata()?.is_file() {
-        return Err(std::io::Error::new(std::io::ErrorKind::InvalidInput, "source must be a regular file"));
-      }
-      let mut writer = std::fs::OpenOptions::new().write(true).create_new(true).open(&*destination)?;
-      std::io::copy(&mut reader, &mut writer)?;
-      Ok(())
-    })().unwrap_or_else(|error| {
+    ${streamCopyRuntime()}
+    copy_stream_file(&source, &destination, ${preservePermissions}).unwrap_or_else(|error| {
       ${emitThrow('format!("stream.copySync: {}", error)')}
     })
   }`;

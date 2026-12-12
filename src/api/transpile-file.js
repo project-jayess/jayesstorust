@@ -1,3 +1,4 @@
+import { realpathSync } from "node:fs";
 import { loadGraph } from "../modules/load-graph.js";
 import { selectFunctions } from "../modules/select-functions.js";
 import { analyzeModule, entryFunction } from "../semantic/analyze-module.js";
@@ -7,15 +8,27 @@ import { completeSpecializations } from "../semantic/specialize-function.js";
 import { prepareNativeExports } from "../semantic/prepare-native-exports.js";
 import { validateWorkers } from "../semantic/validate-workers.js";
 import { embedProjectAssets } from "../modules/embed-project-assets.js";
+import { readProjectPackage } from "../modules/project-package.js";
+import { projectIcon } from "../modules/project-icon.js";
+import { projectOptions } from "../modules/project-options.js";
+import { artifactVersion } from "../modules/artifact-version.js";
 
-export function transpileFile(entryFilename, targetDirname, options = {}) {
-  const { projectKind = "auto", catchExportErrors = false } = options;
+export function transpileFile(entryFilename, targetDirname, options) {
+  return generateProject(entryFilename, targetDirname, options).project;
+}
+
+export function generateProject(entryFilename, targetDirname, overrides = {}) {
+  const entryPath = realpathSync(entryFilename);
+  const pkg = readProjectPackage(entryPath, overrides.packageJson);
+  const options = projectOptions(pkg, overrides);
+  const version = artifactVersion(pkg, options.versionedArtifacts);
+  const { projectKind = "auto", catchExportErrors = false, filename = entryFilename } = options;
   if (!["auto", "shared-library"].includes(projectKind)) throw new TypeError(`Unknown project kind '${projectKind}'`);
   const sharedLibrary = projectKind === "shared-library";
   if (typeof catchExportErrors !== "boolean" || (catchExportErrors && !sharedLibrary)) {
     throw new TypeError("catchExportErrors must be a boolean and requires a shared-library project when enabled");
   }
-  const graph = loadGraph(entryFilename, options);
+  const graph = loadGraph(entryPath, { ...options, filename });
   const classes = new Map();
   for (const module of graph.ordered) analyzeModule(module, classes);
   const main = sharedLibrary ? null : entryFunction(graph.entry);
@@ -24,6 +37,8 @@ export function transpileFile(entryFilename, targetDirname, options = {}) {
   validateWorkers(graph.ordered);
   const reachable = selectFunctions(graph);
   const assets = embedProjectAssets(reachable);
-  const project = emitProject(graph, main, reachable, sharedLibrary, catchExportErrors);
-  return writeProject(targetDirname, { ...project, assets: [...assets, ...project.assets] });
+  const icon = main ? projectIcon(pkg) : undefined;
+  const project = emitProject(graph, main, reachable, sharedLibrary, catchExportErrors, icon);
+  const paths = writeProject(targetDirname, { ...project, assets: [...assets, ...project.assets] });
+  return { project: paths, version };
 }

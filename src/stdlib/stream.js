@@ -9,6 +9,8 @@ import { iteratorType } from "../semantic/value-types.js";
 const operation = (name, parameterTypes, returnType) =>
   [name, { intrinsic: `stream.${name}`, parameterTypes, returnType }];
 const fileHandles = new Set(["fileReadStream", "fileWriteStream"]);
+const [, copyFile] = operation("copySync", ["string", "string"], "null");
+const [, copyWithPermissions] = operation("copySync", ["string", "string", "boolean"], "null");
 
 function requireReadable(name, stream, arg, fail) {
   if (!isReadableStream(stream)) fail(arg, `${name} requires a readable stream`);
@@ -52,7 +54,7 @@ const synchronous = [
   ...collection,
   operation("openReadSync", ["string"], "fileReadStream"),
   operation("openWriteSync", ["string"], "fileWriteStream"),
-  operation("copySync", ["string", "string"], "null"),
+  ["copySync", { ...copyFile, overloads: new Map([[3, copyWithPermissions]]) }],
   operation("writeChunkSync", ["fileWriteStream", "bytes"], "null"),
   operation("writeTextSync", ["fileWriteStream", "string"], "null"),
   operation("writeLineSync", ["fileWriteStream", "string"], "null"),

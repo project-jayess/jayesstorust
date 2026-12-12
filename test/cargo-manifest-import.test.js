@@ -9,10 +9,10 @@ import { cargoAvailable, fixture } from "./helpers/fixture.js";
 test("discovers a Cargo dependency alias and infers its public numeric signature", { skip: !cargoAvailable }, async (t) => {
   const { output, write } = fixture(t, "");
   const entry = write("app/main.js", 'import { multiply } from "rust:math"; function main() { return multiply(6, 7); }');
-  const cargoManifest = write("cargo/Cargo.toml", '[dependencies]\nmath = { package = "local-math", path = "../local" }\n');
+  write("cargo/Cargo.toml", '[dependencies]\nmath = { package = "local-math", path = "../local" }\n');
   write("local/Cargo.toml", '[package]\nname = "local-math"\nversion = "0.1.0"\nedition = "2021"\n[lib]\npath = "math.rs"\n');
   write("local/math.rs", "pub fn multiply(a: f64, b: f64) -> f64 { a * b }");
-  const options = { cargoManifest };
+  const options = { packageJson: write("settings/package.json", '{"jayess":{"cargoManifest":"../cargo/Cargo.toml"}}') };
   const source = transpileFile(entry, join(output, "source"), options);
   const build = await compileFile(entry, join(output, "native"), options);
   assert.equal(readFileSync(source.manifestPath, "utf8"), readFileSync(build.manifestPath, "utf8"));

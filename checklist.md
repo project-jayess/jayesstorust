@@ -2,9 +2,38 @@
 
 ## Pending work
 
-All tracked implementation items are complete.
+### Desktop application icons
+
+- [ ] Use project icons in macOS app bundles and Linux desktop launchers.
+- [ ] Embed application icons with the Windows GNU toolchain.
+
+### Standalone compiler parity
+
+- [ ] Port the remaining Jayess syntax, static type and lifetime checks, and Rust interop to the standalone compiler.
+- [ ] Extend native project resolution and standard library coverage to match the Node.js compiler.
+- [ ] Run a consuming application built from the packed source library on Linux and macOS.
 
 ## Completed compiler work
+
+### Project package settings
+
+[Project settings and executable icons](docs/project-settings.md)
+
+- [x] Discover the entry project's package manifest and accept an explicit `packageJson` option in both file APIs and compiler implementations.
+- [x] Use compiler defaults and direct API options when the project manifest is absent.
+- [x] Read compiler settings from the `jayess` object, preserve string source entries, and use manifest settings to build a shared library.
+- [x] Include the package version in executable and shared-library artifact names by default and honor `jayess.versionedArtifacts` when disabled.
+- [x] Stage the selected image in the generated project and embed ICO or converted raster frames in Windows MSVC executables.
+
+### Standalone compiler
+
+[Compiler library APIs, consumer example, and coverage](docs/standalone-compiler.md)
+
+- [x] Export a compiler written in Jayess through the package's `jayess` condition. Expose source-only, project generation, and native build APIs.
+- [x] Resolve relative sources and installed npm packages with exact export keys. Reuse the native JSON parser for package metadata and Cargo artifacts.
+- [x] Compile and run a separate Jayess application that imports the public compiler library APIs.
+- [x] Verify deterministic Rust generation without Node.js or Cargo, and build a sample through the library using the executable path reported by Cargo.
+- [x] Install the npm tarball in a separate Windows project and run a consumer that builds a sample without Node.js on `PATH`. Check the generated consumer and sample Rust for `x86_64-unknown-linux-gnu`.
 
 ### XML scene interaction
 

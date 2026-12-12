@@ -1,7 +1,8 @@
 import { execFile } from "node:child_process";
 import { basename, dirname, join } from "node:path";
 import { promisify } from "node:util";
-import { transpileFile } from "./transpile-file.js";
+import { generateProject } from "./transpile-file.js";
+import { copyVersionedArtifact } from "./versioned-artifact.js";
 import { cargoErrorMessage } from "./cargo-error.js";
 import { fetchCargoSource } from "./fetch-cargo-source.js";
 import { MissingRegistrySource, registrySourceKey, registrySourcesOption } from "../modules/registry-source.js";
@@ -10,10 +11,10 @@ const execute = promisify(execFile);
 
 export async function compileFile(entryFilename, targetDirname, options) {
   const registrySources = new Map();
-  let project;
-  while (!project) {
+  let generated;
+  while (!generated) {
     try {
-      project = transpileFile(entryFilename, targetDirname, { ...options, [registrySourcesOption]: registrySources });
+      generated = generateProject(entryFilename, targetDirname, { ...options, [registrySourcesOption]: registrySources });
     } catch (error) {
       const missing = error.cause;
       if (!(missing instanceof MissingRegistrySource)) throw error;
@@ -22,8 +23,11 @@ export async function compileFile(entryFilename, targetDirname, options) {
       registrySources.set(key, await fetchCargoSource(targetDirname, missing));
     }
   }
-  const sharedLibrary = options?.projectKind === "shared-library";
-  return buildProject(project, join(dirname(project.manifestPath), "target"), sharedLibrary);
+  const { project, version } = generated;
+  const root = dirname(project.manifestPath);
+  const built = await buildProject(project, join(root, "target"), project.headerPath !== undefined);
+  const artifact = built.libraryPath ? "libraryPath" : "executablePath";
+  return { ...built, [artifact]: copyVersionedArtifact(built[artifact], root, version) };
 }
 
 export async function buildProject(project, targetDirname, sharedLibrary = false) {

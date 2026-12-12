@@ -6,6 +6,10 @@ uses Rust's streaming copy, so it can transfer large files without buffering
 the whole source. It closes both handles when the copy finishes. The new
 file gets default filesystem permissions. [Rust streaming copy](https://doc.rust-lang.org/std/io/fn.copy.html)
 
+Pass `true` as the third argument to preserve the source file's
+permissions. The compiler uses this when copying a built executable to
+its versioned filename.
+
 The destination must be absent. Exclusive creation rejects existing files,
 including aliases of the source, even if another copy reaches the same
 destination concurrently. A failed source open leaves the destination

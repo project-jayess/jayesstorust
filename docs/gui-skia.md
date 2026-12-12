@@ -20,8 +20,6 @@ Use `winit` for native windows and events. The window presenter reads a raster s
 - `node custom-test/skia-raster/run.js` emits Rust, builds through Cargo, and verifies a 320 × 180 PNG. The executable writes `skia-scene.png` alongside itself.
 - `node custom-test/skia-window/run.js` builds the window executable and opens a native window in smoke mode. It closes automatically after the first Skia frame is presented. Run the executable directly to keep the window open until you close it.
 
-```powershell
-& .\custom-test\skia-window-module\dist\jayess_program.exe
-```
+Launch the executable path printed by the window module probe to open the interactive window.
 
 The early raster and window bridge probes use explicit Rust crate imports. Packaged image, canvas, and window operations add their Cargo dependencies when reachable. Additional window and scene work is tracked in the [checklist](../checklist.md).

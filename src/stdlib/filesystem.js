@@ -34,6 +34,7 @@ const synchronous = [
   operation("readTextSync", ["string"], "string"),
   operation("readBytesSync", ["string"], "bytes"),
   operation("writeTextSync", ["string", "string"], "null"),
+  operation("writeNewTextSync", ["string", "string"], "null"),
   operation("writeBytesSync", ["string", "bytes"], "null"),
   operation("appendTextSync", ["string", "string"], "null"),
   operation("appendBytesSync", ["string", "bytes"], "null"),

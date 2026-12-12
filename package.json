@@ -1,6 +1,6 @@
 {
   "name": "jayesstorust",
-  "version": "0.0.1",
+  "version": "0.2.0",
   "description": "Jayess to Rust compiler and native build tooling",
   "homepage": "https://github.com/project-jayess/jayesstorust#readme",
   "bugs": {
@@ -13,7 +13,12 @@
   "license": "MIT",
   "author": "Victor Chanil Park",
   "type": "module",
-  "exports": "./src/index.js",
+  "exports": {
+    ".": {
+      "jayess": "./src/standalone/index.js",
+      "default": "./src/index.js"
+    }
+  },
   "files": [
     "src/",
     "scripts/dev.js"

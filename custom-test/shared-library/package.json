@@ -1,0 +1,15 @@
+{
+  "name": "jayess-shared-library-example",
+  "version": "1.2.3",
+  "private": true,
+  "type": "module",
+  "jayess": {
+    "projectKind": "shared-library",
+    "exportParameters": {
+      "setWhen": ["boolean", "number"],
+      "useOptional": ["number?", "boolean?"],
+      "summarize": [{ "data": ["number", { "enabled": "boolean" }], "extra": "number?" }],
+      "optionalRecord": [{ "$nullable": { "number": "number", "flag": "boolean" } }, "boolean"]
+    }
+  }
+}
