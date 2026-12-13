@@ -1,0 +1,16 @@
+{
+  "name": "standalone-shared-library-probe",
+  "version": "1.2.3",
+  "type": "module",
+  "jayess": {
+    "projectKind": "shared-library",
+    "catchExportErrors": true,
+    "exportParameters": {
+      "guarded": ["boolean", "number?"],
+      "label": ["boolean", "string"],
+      "narrow": ["i16"],
+      "wide": ["u64"]
+    },
+    "exportReturns": { "store": "null", "label": "string?", "narrow": "i16" }
+  }
+}

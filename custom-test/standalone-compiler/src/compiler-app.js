@@ -10,13 +10,16 @@ function main() {
   const entry = get(args, 2) ?? "";
   const sourceOutput = get(args, 3) ?? "";
   const buildOutput = get(args, 4) ?? "";
-  const options = { packageJson: get(args, 5) ?? "" };
-  if (entry === "" || sourceOutput === "") { return 2; }
-  const source = "function main() { return 42; }";
+  const options = { packageJson: get(args, 5) ?? "", cargoManifest: get(args, 6) ?? "" };
+  if (entry === "" || (sourceOutput === "" && buildOutput === "")) { return 2; }
+  const source = 'import * as numbers from "jayess:number"; import { waitSync } from "jayess:async"; async function read() { return numbers.parseFloat("42") ?? 0; } function main() { return waitSync(read()); }';
   const rust = transpile(source);
   if (rust !== transpile(source)) { return 1; }
   if (!includes(rust, "fn main()")) { return 1; }
-  print(transpileFile(entry, sourceOutput, options).entryPath);
-  if (buildOutput !== "") { print(compileFile(entry, buildOutput, options).executablePath); }
+  if (sourceOutput !== "") { print(transpileFile(entry, sourceOutput, options).entryPath); }
+  if (buildOutput !== "") {
+    const built = compileFile(entry, buildOutput, options);
+    print(built.libraryPath ?? built.executablePath ?? "");
+  }
   return 0;
 }

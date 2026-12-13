@@ -50,7 +50,7 @@ export function prepareNativeExports(module, { exportParameters = {}, exportRetu
   const location = { offset: 0 };
   for (const [option, fields, expected] of [
     ["exportParameters", exportParameters, "parameter type arrays"],
-    ["exportReturns", exportReturns, "integer return types"],
+    ["exportReturns", exportReturns, "scalar return types"],
   ]) {
     if (!fields || typeof fields !== "object" || Array.isArray(fields)) {
       throw new TypeError(`${option} must map exported names to ${expected}`);
@@ -69,14 +69,17 @@ export function prepareNativeExports(module, { exportParameters = {}, exportRetu
     }
     const parameters = explicit ? exportParameters[name] : fn.parameters.map(() => "number");
     const shapes = argumentShapes(fn.parameters, parameters, (message) => module.fail(location, `Export '${name}' ${message}`));
-    const result = Object.hasOwn(exportReturns, name) ? nativeIntegerAbi(exportReturns[name]) : undefined;
-    if (Object.hasOwn(exportReturns, name) && !result) {
-      module.fail(location, `Export '${name}' requires a fixed-width integer descriptor in exportReturns`);
+    const declared = Object.hasOwn(exportReturns, name) ? exportReturns[name] : undefined;
+    const result = nativeIntegerAbi(declared);
+    const expectedReturn = parameterTypes.get(declared);
+    if (Object.hasOwn(exportReturns, name) && !result && !expectedReturn) {
+      module.fail(location, `Export '${name}' requires a supported scalar descriptor in exportReturns`);
     }
     module.nativeExports.set(name, {
       fn: fn.specialize(shapes.map(({ type }) => type)),
       parameters: shapes.map(({ integer }) => integer),
       result,
+      expectedReturn,
     });
   }
 }

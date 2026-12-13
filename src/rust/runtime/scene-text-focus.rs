@@ -1,8 +1,7 @@
 use crate::jayess_scene_input::Input;
 use crate::jayess_scene_text_history::{Edit, History, Snapshot};
 use crate::jayess_scene_text_layout::{Caret, TextLayout};
-use crate::jayess_scene_text_lines::normalize_newlines;
-use crate::jayess_scene_text_options::TextOptions;
+use crate::jayess_scene_text_options::{normalize_value, TextOptions};
 use std::{ops::Range, rc::Rc, time::Instant};
 use unicode_segmentation::UnicodeSegmentation;
 
@@ -24,6 +23,8 @@ pub(crate) struct Focus {
     pub(crate) id: Rc<str>,
     pub(crate) value: Snapshot,
     pub(crate) dragging: bool,
+    pub(crate) masked: bool,
+    pub(crate) single_line: bool,
     desired_x: Option<f32>,
     history: History,
     editable: bool,
@@ -51,6 +52,8 @@ impl Focus {
             editable: options.editable,
             selectable: options.selectable,
             dragging: options.selectable,
+            masked: options.masked,
+            single_line: options.single_line,
             visible: true,
             desired_x: None,
             history: History::default(),
@@ -61,6 +64,8 @@ impl Focus {
     pub(crate) fn sync(&mut self, text: &Rc<str>, options: &TextOptions) {
         self.editable = options.editable;
         self.selectable = options.selectable;
+        self.masked = options.masked;
+        self.single_line = options.single_line;
         if &self.value.text != text {
             let offset = next_boundary(text, self.value.caret.offset.min(text.len()));
             self.value = Snapshot {
@@ -116,7 +121,8 @@ impl Focus {
 
     pub(crate) fn commit(&mut self, text: &str) {
         if self.editable && !text.is_empty() {
-            let text = normalize_newlines(text);
+            let text = normalize_value(text, self.single_line);
+            if text.is_empty() { return; }
             let range = self.selection();
             let kind = if range.is_empty() && !text.contains('\n') {
                 Edit::Insert
@@ -125,6 +131,43 @@ impl Focus {
             };
             self.replace(range, &text, kind, Instant::now());
         }
+    }
+
+    pub(crate) fn submits(&self, input: &Input) -> bool {
+        self.editable && self.single_line && !input.composing && !input.shortcut
+            && input.kind.as_ref() == "keyDown" && input.key.as_deref() == Some("enter")
+    }
+
+    pub(crate) fn clipboard_command(&self, input: &Input) -> Option<&'static str> {
+        if input.kind.as_ref() != "keyDown" || !input.shortcut || input.composing {
+            return None;
+        }
+        match input.key.as_deref() {
+            Some("c") if self.selectable && !self.masked => Some("copy"),
+            Some("x") if self.editable && self.selectable && !self.masked => Some("cut"),
+            Some("v") if self.editable => Some("paste"),
+            _ => None,
+        }
+    }
+
+    pub(crate) fn replace_selection(&mut self, value: &str) -> bool {
+        self.replace_range(value, self.selection())
+    }
+
+    pub(crate) fn replace_value(&mut self, value: &str) -> bool {
+        self.replace_range(value, 0..self.value.text.len())
+    }
+
+    fn replace_range(&mut self, value: &str, range: Range<usize>) -> bool {
+        if !self.editable {
+            return false;
+        }
+        let text = normalize_value(value, self.single_line);
+        if (!value.is_empty() && text.is_empty()) || self.value.text[range.clone()] == text {
+            return false;
+        }
+        self.replace(range, &text, Edit::Replace, Instant::now());
+        true
     }
 
     pub(crate) fn key(&mut self, input: &Input, layout: &TextLayout<'_>) {

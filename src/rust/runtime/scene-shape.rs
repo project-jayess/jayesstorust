@@ -99,7 +99,11 @@ impl Shape {
         }
         if self.style.fill.a() > 0 {
             paint.set_style(PaintStyle::Fill).set_color(self.style.fill);
+            if let Some(gradient) = &self.style.gradient {
+                paint.set_shader(gradient.shader(self.bounds));
+            }
             draw(paint);
+            if self.style.gradient.is_some() { paint.set_shader(None); }
         }
         if self.has_outline() {
             self.outline_paint(paint);

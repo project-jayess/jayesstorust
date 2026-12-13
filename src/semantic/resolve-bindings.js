@@ -196,6 +196,7 @@ export function resolveBindings(fn, functions, fail, moduleScope, recursiveAssum
     let escaping;
     const context = {
       fail,
+      useRuntime: (target) => fn.calls.add(target),
       generatorCompletion,
       generatorStages: (generator) => cursorFacts.checkStages(refinementWrites, (step, cursorInput, cursorExit) => {
         step.type = analyzeClosure(step, scope, undefined, undefined, { cursorInput, cursorExit });

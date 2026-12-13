@@ -13,7 +13,10 @@
 | `separator()` | Returns the target path separator. |
 | `delimiter()` | Returns the target path-list delimiter. |
 
-Both transpile-only and native modes support these helpers. Run `node custom-test/path-lexical/run.js` to build the path probe and check the host-specific output.
+The Node.js and standalone compilers support these helpers in both build
+modes. Run `node custom-test/path-lexical/run.js` to build the path probe and
+check the host-specific output. Use `run-standalone.js` in any of the path
+probe directories to build its standalone version.
 
 ## Path records
 

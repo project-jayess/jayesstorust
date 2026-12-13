@@ -1,0 +1,10 @@
+[package]
+name = "standalone-cargo-features"
+version = "0.1.0"
+edition = "2021"
+
+[features]
+default = ["unused"]
+left = []
+right = []
+unused = []

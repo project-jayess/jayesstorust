@@ -19,6 +19,21 @@
       "default": "./src/index.js"
     }
   },
+  "jayess": {
+    "rustCrates": {
+      "jayess_source_signatures": {
+        "packageName": "jayess-source-signatures",
+        "path": "src/native/rust-source",
+        "signatures": {
+          "rust_signatures": { "parameters": ["&str"], "result": "String" },
+          "registry_signatures": {
+            "parameters": ["&str", "&str", "&str", "&str", "&str", "bool"],
+            "result": "String"
+          }
+        }
+      }
+    }
+  },
   "files": [
     "src/",
     "scripts/dev.js"

@@ -2,7 +2,7 @@ import { realPathSync, statSync } from "jayess:fs";
 import { dirname, extname } from "jayess:path";
 import { join } from "jayess:array";
 
-export function sourceFile(path) {
+export function sourceFile(path = "") {
   const extension = extname(path);
   for (const supported of [".js", ".jayess", ".mjs"]) {
     if (extension === "" || extension === supported) {

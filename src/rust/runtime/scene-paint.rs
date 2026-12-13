@@ -33,6 +33,8 @@ pub(crate) fn can_clip(before: &SceneFrame, after: &SceneFrame, clip: Rect) -> b
     // A changed shadow can leave pixels well outside the original geometry.
     if before.views.has_clips()
         || after.views.has_clips()
+        || before.views.has_anchors()
+        || after.views.has_anchors()
         || before
             .shapes
             .iter()

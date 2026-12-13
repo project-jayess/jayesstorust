@@ -19,6 +19,12 @@ pub(crate) struct Images {
 }
 
 impl Images {
+    pub(crate) fn replace_raster(&mut self, key: &str, surface: &RasterSurface) -> bool {
+        let Some(ImageSource::Raster(image)) = self.handles.get_mut(key) else { return false; };
+        *image = SceneImage::new(surface.borrow_mut().snapshot());
+        true
+    }
+
     pub(crate) fn has_animations(&self) -> bool {
         !self.animations.is_empty()
             || self
@@ -47,17 +53,28 @@ enum ImageSource {
 }
 
 #[derive(Clone)]
-pub(crate) struct SceneImage(Image);
+pub(crate) struct SceneImage {
+    image: Image,
+    contain: bool,
+}
 
 impl PartialEq for SceneImage {
     fn eq(&self, other: &Self) -> bool {
-        self.0.unique_id() == other.0.unique_id()
+        self.image.unique_id() == other.image.unique_id() && self.contain == other.contain
     }
 }
 
 impl SceneImage {
+    fn new(image: Image) -> Self { Self { image, contain: false } }
+
     pub(crate) fn draw(&self, canvas: &Canvas, bounds: Rect) {
-        canvas.draw_image_rect(&self.0, None, bounds, &Paint::default());
+        let bounds = if self.contain {
+            let (width, height) = (self.image.width() as f32, self.image.height() as f32);
+            let scale = (bounds.width() / width).min(bounds.height() / height);
+            let (width, height) = (width * scale, height * scale);
+            Rect::from_xywh(bounds.center_x() - width / 2.0, bounds.center_y() - height / 2.0, width, height)
+        } else { bounds };
+        canvas.draw_image_rect(&self.image, None, bounds, &Paint::default());
     }
 }
 
@@ -68,7 +85,7 @@ pub(crate) fn snapshot(options: ImageOptions<'_>) -> Images {
         .map(|(name, input)| {
             let source = match input {
                 ImageInput::Raster(surface) => {
-                    ImageSource::Raster(SceneImage(surface.borrow_mut().snapshot()))
+                    ImageSource::Raster(SceneImage::new(surface.borrow_mut().snapshot()))
                 }
                 ImageInput::Animation(animation) => ImageSource::Animation(animation),
             };
@@ -91,7 +108,7 @@ pub(crate) fn normalize(
     elapsed: u64,
 ) -> Result<Shape, String> {
     let mut allowed = vec![
-        "x", "y", "xy", "id", "visible", "position", "src", "autoplay",
+        "x", "y", "xy", "id", "visible", "position", "src", "autoplay", "fit",
     ];
     allowed.extend_from_slice(BOX_ATTRIBUTES);
     allowed.extend_from_slice(FLEX_ATTRIBUTES);
@@ -104,7 +121,7 @@ pub(crate) fn normalize(
         .ok_or("image requires a source key or id")?;
     let autoplay = flag(element, "autoplay", false)?;
     let playback = Playback::parse(element)?;
-    let image = if let Some(image) = images.handles.get(source) {
+    let mut image = if let Some(image) = images.handles.get(source) {
         match image {
             ImageSource::Raster(image) => image.clone(),
             ImageSource::Animation(animation) => {
@@ -115,6 +132,11 @@ pub(crate) fn normalize(
         file_image(images, source, autoplay, elapsed, &playback)?
     } else {
         return Err(format!("unknown XML image source '{source}'"));
+    };
+    image.contain = match element.attributes.get("fit").map(String::as_str) {
+        None | Some("stretch") => false,
+        Some("contain") => true,
+        Some(_) => return Err("image fit must be stretch or contain".into()),
     };
     let (w, h) = match allocated {
         Some(size) => size,
@@ -131,6 +153,7 @@ pub(crate) fn normalize(
             fill: Color::TRANSPARENT,
             outline: Color::TRANSPARENT,
             thickness: 0.0,
+            gradient: None,
         },
         shadow: None,
         label: None,
@@ -156,7 +179,7 @@ fn file_image(
     if let Some(image) = images.files.get(source) {
         return Ok(image.clone());
     }
-    let image = SceneImage(load(source)?);
+    let image = SceneImage::new(load(source)?);
     Rc::make_mut(images)
         .files
         .insert(source.to_owned(), image.clone());
@@ -165,5 +188,5 @@ fn file_image(
 
 fn frame(animation: &Animation, elapsed: u64, playback: &Playback) -> SceneImage {
     let (duration, count, end) = animation.timing();
-    SceneImage(animation.image_at(playback.source_time(elapsed, duration, count, end)))
+    SceneImage::new(animation.image_at(playback.source_time(elapsed, duration, count, end)))
 }

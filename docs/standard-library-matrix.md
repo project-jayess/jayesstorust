@@ -45,6 +45,7 @@ This inventory links to the available `jayess:*` modules and their documented Ru
 | [`jayess:log`](json-log.md) | Level-based console output and JSON log formatting |
 | [`jayess:markdown`](markdown.md) | Markdown tokenization, escaped HTML rendering, and subset sanitization |
 | [`jayess:math`](math.md) | Available. Numeric operations, including variadic minimum and maximum |
+| [`jayess:media`](gui-media.md) | Local native video and audio playback, seek, volume, and Skia frame access on Windows |
 | [`jayess:mime`](mime.md) | MIME lookup, preferred extensions, text detection, and charset extraction |
 | [`jayess:net`](tcp.md) | TCP sockets, explicit accepts, [listener callbacks](tcp-listener.md), [connection timeout and cancellation](tcp-connect-control.md), and [cancellable byte I/O](tcp-cancellation.md) |
 | [`jayess:number`](number.md) | Available. Numeric predicates and strict decimal parsing |
@@ -70,6 +71,7 @@ This inventory links to the available `jayess:*` modules and their documented Ru
 | [`jayess:uuid`](uuid.md) | Random version 4 UUIDs and UUID text shape checking |
 | [`jayess:watch`](watch.md) | Deterministic polling for files and immediate directory entries |
 | `jayess:window` | native windows, events, and canvas presentation |
+| [`jayess:webview`](webview.md) | native browser children, packaged page assets, navigation, and load events |
 | [`jayess:workqueue`](workqueue.md) | Named worker spawning, typed batches, and ordered joins |
 | [`jayess:xml`](xml.md) | XML element trees, mixed content, and escaped formatting |
 | [`jayess:yaml`](yaml.md) | Configuration mappings, scalar arrays, parsing, and formatting |

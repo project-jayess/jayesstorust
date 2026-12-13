@@ -2,10 +2,15 @@ export function iconResourceSource() {
   return `
 const ICON_DIRECTORY_SIZE: usize = 6;
 const ICON_ENTRY_SIZE: usize = 16;
-const RT_ICON: u16 = 3;
-const RT_GROUP_ICON: u16 = 14;
+pub const RT_ICON: u16 = 3;
+pub const RT_GROUP_ICON: u16 = 14;
 
-pub fn encode(icon: &[u8]) -> Result<Vec<u8>, &'static str> {
+pub struct Icon<'a> {
+    pub frames: Vec<&'a [u8]>,
+    pub group: Vec<u8>,
+}
+
+pub fn parse(icon: &[u8]) -> Result<Icon<'_>, &'static str> {
     let header = icon.get(..ICON_DIRECTORY_SIZE).ok_or("Truncated ICO header")?;
     if header[..4] != [0, 0, 1, 0] {
         return Err("Expected an ICO image");
@@ -16,8 +21,7 @@ pub fn encode(icon: &[u8]) -> Result<Vec<u8>, &'static str> {
     }
     let directory_end = ICON_DIRECTORY_SIZE + ICON_ENTRY_SIZE * usize::from(frame_count);
     let directory = icon.get(ICON_DIRECTORY_SIZE..directory_end).ok_or("Truncated ICO directory")?;
-    let mut resources = Vec::new();
-    append_resource(&mut resources, 0, 0, &[]);
+    let mut frames = Vec::with_capacity(usize::from(frame_count));
     let mut group = header.to_vec();
     let mut frame_bytes = 0;
     for (index, entry) in directory.chunks_exact(ICON_ENTRY_SIZE).enumerate() {
@@ -30,12 +34,21 @@ pub fn encode(icon: &[u8]) -> Result<Vec<u8>, &'static str> {
         let frame = icon.get(offset..end).ok_or("Truncated ICO frame")?;
         frame_bytes += size;
         let id = (index + 1) as u16;
-        append_resource(&mut resources, RT_ICON, id, frame);
+        frames.push(frame);
         group.extend_from_slice(&entry[..12]);
         group.extend_from_slice(&id.to_le_bytes());
     }
-    append_resource(&mut resources, RT_GROUP_ICON, 1, &group);
-    Ok(resources)
+    Ok(Icon { frames, group })
+}
+
+pub fn encode(icon: &Icon<'_>) -> Vec<u8> {
+    let mut resources = Vec::new();
+    append_resource(&mut resources, 0, 0, &[]);
+    for (index, frame) in icon.frames.iter().enumerate() {
+        append_resource(&mut resources, RT_ICON, (index + 1) as u16, frame);
+    }
+    append_resource(&mut resources, RT_GROUP_ICON, 1, &icon.group);
+    resources
 }
 
 fn append_resource(output: &mut Vec<u8>, kind: u16, id: u16, data: &[u8]) {

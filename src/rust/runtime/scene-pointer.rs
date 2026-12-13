@@ -9,6 +9,10 @@ pub(crate) struct Pointer {
 }
 
 impl Pointer {
+    pub(crate) fn pressed(&self) -> Option<Rc<str>> {
+        self.pressed.clone()
+    }
+
     pub(crate) fn update(&mut self, input: &Input, target: Option<Rc<str>>) -> Vec<Event> {
         let Input {
             kind, x, y, button, ..
@@ -29,6 +33,8 @@ impl Pointer {
             }
             self.hovered = target.clone();
         }
+        let click = kind.as_ref() == "mouseUp" && button.as_deref() == Some("left")
+            && self.pressed == target;
         let pressed = match (kind.as_ref(), button.as_deref()) {
             ("mouseDown", Some("left")) => target,
             ("mouseUp", Some("left")) => None,
@@ -37,7 +43,10 @@ impl Pointer {
         };
         if self.pressed != pressed {
             if let Some(previous) = self.pressed.take() {
-                events.push(event("statechange", previous, point, button.clone(), false));
+                events.push(event("statechange", previous.clone(), point, button.clone(), false));
+                if click {
+                    events.push(event("click", previous, point, button.clone(), false));
+                }
             }
             if let Some(current) = &pressed {
                 events.push(event(

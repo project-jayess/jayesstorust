@@ -1,0 +1,19 @@
+{
+  "name": "standalone-abi-aggregates",
+  "version": "1.0.0",
+  "type": "module",
+  "jayess": {
+    "projectKind": "shared-library",
+    "catchExportErrors": true,
+    "exportParameters": {
+      "round_trip": [{ "title": "string", "point": { "$nullable": ["number", "boolean"] } }, "number"],
+      "invalid_result": ["boolean"],
+      "blank": [{}]
+    },
+    "exportReturns": {
+      "round_trip": { "title": "string", "point": { "$nullable": ["number", "boolean"] }, "total": "number" },
+      "invalid_result": ["string", "number"],
+      "blank": []
+    }
+  }
+}

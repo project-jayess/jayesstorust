@@ -23,3 +23,12 @@ Use `packXml` and `packImage` to embed the scene text and named images in the ex
 Run `node custom-test/skia-scene-image/run.js` to build the probe and compare PNGs for snapshot isolation and source changes.
 
 Run `node custom-test/skia-scene-image-file/run.js` to verify runtime decoding, cached files, and handle precedence. File-backed images can also opt into explicit playback. [Animated XML images](skia-xml-animation.md)
+
+## Live raster replacement
+
+Call `canvas.setSceneImage(surface, source, image)` to replace a raster
+registered in the scene's `images` map. Visible uses of that key update
+while the scene keeps focus, handlers, and scroll positions. It returns
+`true` when the replacement repaints the canvas. Set `fit="contain"` on
+`<image>` to center it at its original aspect ratio inside its box. The
+default `fit="stretch"` fills the box. [Native media components](gui-media.md)

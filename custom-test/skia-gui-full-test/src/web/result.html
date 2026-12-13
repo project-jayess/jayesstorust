@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<link rel="stylesheet" href="page.css">
+<title>WebView result</title>
+<main>
+  <h1>WebView result</h1>
+  <p id="result"></p>
+  <a href="index.html">Return to the form</a>
+</main>
+<script>
+  const values = new URLSearchParams(location.search);
+  const notes = { video: "The browser displayed a video frame, paused, and sought to the midpoint.",
+    "video-failed": "Video playback failed.", "form-failed": "The form style or script check failed." };
+  document.querySelector("#result").textContent = notes[values.get("check")] ?? `Received ${values.get("name") ?? ""}`;
+</script>
+</html>

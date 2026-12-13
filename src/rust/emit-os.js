@@ -1,4 +1,5 @@
 import { emitThrow } from "./emit-exceptions.js";
+import { homeEnvironmentKeys, hostArchitecture, hostnameEnvironmentKeys, hostNewline, hostPlatform } from "./host-os-values.js";
 
 const ownedString = (value) => `std::rc::Rc::<str>::from(${value})`;
 
@@ -17,27 +18,17 @@ function environment(keys, operation) {
 export function emitOs(operation) {
   switch (operation) {
     case "os.platform":
-      return ownedString(`match std::env::consts::OS {
-        "macos" => "darwin",
-        known @ ("linux" | "windows" | "freebsd") => known,
-        _ if cfg!(unix) => "unix",
-        _ => "unknown",
-      }`);
+      return ownedString(hostPlatform);
     case "os.arch":
-      return ownedString(`match std::env::consts::ARCH {
-        "x86_64" => "x64",
-        "aarch64" => "arm64",
-        known @ ("x86" | "arm") => known,
-        _ => "unknown",
-      }`);
+      return ownedString(hostArchitecture);
     case "os.homeDir":
-      return environment('(if cfg!(windows) { &["USERPROFILE", "HOME"][..] } else { &["HOME"][..] })', operation);
+      return environment(homeEnvironmentKeys, operation);
     case "os.hostname":
-      return environment('(if cfg!(windows) { ["COMPUTERNAME", "HOSTNAME"] } else { ["HOSTNAME", "COMPUTERNAME"] })', operation);
+      return environment(hostnameEnvironmentKeys, operation);
     case "os.tmpDir":
       return fromOsString("std::env::temp_dir().into_os_string()", operation);
     case "os.newline":
-      return ownedString('if cfg!(windows) { "\\r\\n" } else { "\\n" }');
+      return ownedString(hostNewline);
     default:
       throw new TypeError(`Unsupported OS intrinsic: ${operation}`);
   }

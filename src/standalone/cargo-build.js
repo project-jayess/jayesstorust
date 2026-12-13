@@ -1,0 +1,78 @@
+import { join as textJoin } from "jayess:array";
+import { realPathSync, statSync } from "jayess:fs";
+import { asString, items, kind, parse, get } from "jayess:json";
+import { join, parse as parsePath } from "jayess:path";
+import { endsWith, split, startsWith } from "jayess:string";
+import { runSync } from "jayess:subprocess";
+import { copySync } from "jayess:stream";
+import { stringField } from "./json-fields.js";
+import { inside } from "./source-path.js";
+
+function libraryArtifact(message, target) {
+  const types = get(target, "crate_types");
+  if (types === null || kind(types) !== "array") { return null; }
+  for (const type of items(types)) {
+    if (asString(type) === "cdylib") {
+      const files = get(message, "filenames");
+      if (files === null || kind(files) !== "array") { return null; }
+      for (const file of items(files)) {
+        const path = asString(file) ?? "";
+        if (endsWith(path, ".dll") || endsWith(path, ".so") || endsWith(path, ".dylib")) { return path; }
+      }
+    }
+  }
+  return null;
+}
+
+function artifactPath(messages, entryPath, library) {
+  for (const line of split(messages, "\n")) {
+    if (startsWith(line, "{")) {
+      const message = parse(line);
+      if (stringField(message, "reason") === "compiler-artifact") {
+        const target = get(message, "target");
+        if (target !== null) {
+          const source = stringField(target, "src_path");
+          const artifact = library ? libraryArtifact(message, target) : stringField(message, "executable");
+          if (artifact !== null && source !== null && statSync(source).isFile && realPathSync(source) === entryPath) {
+            return { artifact, packageId: stringField(message, "package_id") ?? "" };
+          }
+        }
+      }
+    }
+  }
+  throw library ? "Cargo completed without reporting a Jayess shared library" : "Cargo completed without reporting a Jayess executable";
+}
+
+function buildScriptOutput(messages, packageId) {
+  if (packageId === "") { return ""; }
+  for (const line of split(messages, "\n")) {
+    if (startsWith(line, "{")) {
+      const message = parse(line);
+      if (stringField(message, "reason") === "build-script-executed" && stringField(message, "package_id") === packageId) {
+        return stringField(message, "out_dir") ?? "";
+      }
+    }
+  }
+  return "";
+}
+
+function versioned(built, root, version) {
+  if (!statSync(built).isFile) { throw "Cargo reported a missing artifact"; }
+  const filename = realPathSync(built);
+  if (!inside(root, filename)) { throw "Cargo artifact is outside the output directory"; }
+  if (version === "") { return filename; }
+  const path = parsePath(filename);
+  const artifact = join(path.dir, textJoin([path.name, "-", version, path.ext], ""));
+  copySync(filename, artifact, true);
+  return artifact;
+}
+
+export function buildArtifact(project, root, version, icon, library) {
+  const target = join(root, "target");
+  const output = runSync("cargo", ["build", "--manifest-path", project.manifestPath,
+    "--target-dir", target, "--message-format=json-render-diagnostics"]);
+  if (output.exitCode !== 0) { throw textJoin(["Cargo build failed\n", output.stderr], ""); }
+  const found = artifactPath(output.stdout, project.entryPath, library);
+  return { path: versioned(found.artifact, root, version),
+    iconDirectory: icon ? buildScriptOutput(output.stdout, found.packageId) : "" };
+}

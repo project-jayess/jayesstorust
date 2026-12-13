@@ -40,4 +40,6 @@ export async function runProbe(moduleUrl, expectedExitCode, {
   copyFileSync(result.executablePath, executable);
   console.log(`Generated Rust at ${result.entryPath}`);
   console.log(`Executable at ${executable} (verified exit code ${expectedExitCode}).`);
+  if (result.bundlePath) console.log(`macOS app bundle at ${result.bundlePath}`);
+  if (result.desktopPath) console.log(`Linux desktop entry at ${result.desktopPath}`);
 }

@@ -21,6 +21,7 @@ pub(crate) fn try_copy(
     };
     if raster.attachment_changed()
         || raster.device_backed()
+        || scene.views().has_anchors()
         || scene.views().ancestors(slot).next().is_some()
         || group
             .viewport

@@ -1,0 +1,2 @@
+[dependencies]
+buffers = { package = "jayess-probe-buffers", path = "native" }

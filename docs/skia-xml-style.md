@@ -21,6 +21,18 @@ Update these attributes by stable ID with `canvas.setAttribute` or `canvas.setAt
 
 Run `node custom-test/skia-scene-style/run.js` to build the probe and produce PNG comparisons in its `dist` directory.
 
+## Gradients
+
+Use `fill-gradient` on a closed shape with a direction and at least two
+semicolon-separated colors. `horizontal` runs left to right, `vertical`
+runs top to bottom, and `sweep` rotates clockwise around the center.
+The stops are evenly spaced. Use `fill-gradient` with `opacity` and a
+separate `outline` when needed.
+
+```xml
+<ellipse w="48" h="48" fill-gradient="sweep;#f00;#0f0;#00f;#f00" />
+```
+
 ## Shadows
 
 Closed shapes accept `shadow="offsetX offsetY [blur] [spread] color"`. The signed offsets are in pixels. Blur is the Skia Gaussian sigma and spread is the outward expansion in pixels. Both are nonnegative and default to zero. The shadow color sets its alpha independently of the shape paints.

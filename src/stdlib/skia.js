@@ -5,6 +5,7 @@ export const skiaDependency = {
   name: "skia-safe", alias: "skia_safe", location: { version: "=0.158.0" },
   support: [
     { module: "jayess_skia_raster", source: new URL("../rust/runtime/skia-raster.rs", import.meta.url) },
+    { module: "jayess_raster_frames", source: new URL("../rust/runtime/raster-frames.rs", import.meta.url) },
     { module: "jayess_bitmap_font", source: new URL("../rust/runtime/bitmap-font.rs", import.meta.url) },
     { module: "jayess_bitmap_font_metrics", source: new URL("../rust/runtime/bitmap-font-metrics.rs", import.meta.url) },
     { module: "jayess_bitmap_font_draw", source: new URL("../rust/runtime/bitmap-font-draw.rs", import.meta.url) },
@@ -26,11 +27,9 @@ export const skiaDependency = {
     { module: "jayess_skia_image_netpbm", source: new URL("../rust/runtime/skia-image-netpbm.rs", import.meta.url) },
     { module: "jayess_skia_image_bmp", source: new URL("../rust/runtime/skia-image-bmp.rs", import.meta.url) },
     { module: "jayess_skia_image_tga", source: new URL("../rust/runtime/skia-image-tga.rs", import.meta.url) },
-    { module: "jayess_scene_image_file", source: new URL("../rust/runtime/scene-image-file.rs", import.meta.url) },
-    { module: "jayess_scene_animation", source: new URL("../rust/runtime/scene-animation.rs", import.meta.url) },
   ],
 };
-const codecDependency = {
+export const codecDependency = {
   name: "image-webp", alias: "jayess_image_webp", location: { version: "=0.2.5" },
   support: [
     { module: "jayess_skia_image_webp", source: new URL("../rust/runtime/skia-image-webp.rs", import.meta.url) },
@@ -39,6 +38,10 @@ const codecDependency = {
     { module: "jayess_skia_webp_animation_write", source: new URL("../rust/runtime/skia-webp-animation-write.rs", import.meta.url) },
   ],
 };
+export const sceneImageSupport = [
+  { module: "jayess_scene_image_file", source: new URL("../rust/runtime/scene-image-file.rs", import.meta.url) },
+  { module: "jayess_scene_animation", source: new URL("../rust/runtime/scene-animation.rs", import.meta.url) },
+];
 const surface = "rasterSurface";
 const number = "number";
 const color = { projectedFields: ["red", "green", "blue", "alpha"].map((name) => ({ name, type: number })) };
@@ -77,7 +80,8 @@ export const imageBuiltins = new Map([
   ["isAnimation", { intrinsic: "image.isAnimation", parameterTypes: ["any"], returnType: "boolean" }],
   ["loadAnimation", {
     rustPath: "crate::jayess_scene_animation::load_animation",
-    dependency: skiaDependency, parameterTypes: ["string"], returnType: "skiaAnimation",
+    dependencies: [skiaDependency, codecDependency], runtimeSupport: sceneImageSupport,
+    parameterTypes: ["string"], returnType: "skiaAnimation",
   }],
   ["create", native("create_image", [number, number, color], surface)],
   ["width", width], ["height", height], ["fill", clear], ["savePng", savePng],

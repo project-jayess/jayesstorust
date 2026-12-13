@@ -15,3 +15,5 @@
 Invalid keys, invalid exit codes, and values that cannot be returned as UTF-8 throw catchable strings. A successful `exit()` terminates the process immediately, including when called inside `try/finally`.
 
 Run `node custom-test/process-metadata/run.js` to verify argv, environment inspection, working-directory lookup, and exit status. The probe prints `42` and exits with status `42`.
+Use `node custom-test/process-metadata/run-standalone.js` to verify the
+same probe through the standalone compiler.

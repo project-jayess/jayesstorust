@@ -1,0 +1,18 @@
+{
+  "name": "standalone-abi-unions",
+  "type": "module",
+  "version": "1.0.0",
+  "jayess": {
+    "projectKind": "shared-library",
+    "catchExportErrors": true,
+    "exportParameters": {
+      "choice": [{ "$union": ["boolean", "string", "null"] }],
+      "record": ["boolean"]
+    },
+    "exportReturns": {
+      "choice": { "$union": ["boolean", "string", "null"] },
+      "record": { "$union": [{ "label": "string" }, { "score": "number" }] },
+      "ambiguous": { "$union": [["string?"], ["number?"]] }
+    }
+  }
+}

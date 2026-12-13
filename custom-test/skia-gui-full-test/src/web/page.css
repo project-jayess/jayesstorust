@@ -1,0 +1,21 @@
+:root {
+  color-scheme: light;
+  color: #19364a;
+  font: 16px/1.5 "Segoe UI", system-ui, sans-serif;
+  background: #f1f7f9;
+}
+body { margin: 0; }
+main { max-width: 52rem; margin: auto; padding: 1.15rem 1.5rem; }
+h1 { font-size: 1.65rem; line-height: 1.15; margin: 0 0 .5rem; }
+p { margin: .65rem 0; }
+form { display: flex; flex-wrap: wrap; gap: .55rem; align-items: center; margin: 1rem 0; }
+input, button { font: inherit; border: 1px solid #829aaa; border-radius: .3rem; padding: .35rem .7rem; }
+button { background: #15566a; color: white; cursor: pointer; }
+button:hover { background: #197d7b; }
+:focus-visible { outline: 3px solid #ba741d; outline-offset: 2px; }
+output { display: inline-block; padding: .45rem .7rem; }
+output[data-enabled="true"] { color: #14605d; background: #cfe9e5; border-radius: .3rem; }
+a { color: #175f87; }
+.scroll-gap { height: 12rem; }
+.player { max-width: 100%; display: block; max-height: 245px; width: 436px; background: #15364a; }
+.player-tools { display: flex; flex-wrap: wrap; gap: .85rem; align-items: center; margin-top: .45rem; }

@@ -1,41 +1,24 @@
 import { emitFormatPath, emitParsePath } from "./emit-path-parts.js";
 import { emitPathComposition, emitPathResolution } from "./emit-path-resolution.js";
+import { normalizePath } from "./path-lexical-runtime.js";
 
 const text = (code) => `std::rc::Rc::<str>::from(${code})`;
 
-const normalize = `|path: &std::path::Path| {
-  use std::path::Component;
-  let mut normalized = std::path::PathBuf::new();
-  for component in path.components() {
-    match component {
-      Component::CurDir => {},
-      Component::ParentDir => match normalized.components().next_back() {
-        Some(Component::Normal(_)) => { normalized.pop(); },
-        _ if !normalized.has_root() => normalized.push(".."),
-        _ => {},
-      },
-      part => normalized.push(part.as_os_str()),
-    }
-  }
-  if normalized.as_os_str().is_empty() { normalized.push("."); }
-  normalized
-}`;
-
 export function emitPath(operation, args) {
   const path = `std::path::Path::new(&*(${args[0]}))`;
-  const normalizeText = (value) => text(`(${normalize})(${value}).to_string_lossy().into_owned()`);
+  const normalizeText = (value) => text(`jayess_normalize_path(${value}).to_string_lossy().into_owned()`);
   switch (operation) {
     case "path.parse":
       return emitParsePath(args[0]);
     case "path.format":
       return emitFormatPath(args[0]);
     case "path.join":
-      return `{ ${emitPathComposition(args)} ${normalizeText("&path")} }`;
+      return `{ ${normalizePath}${emitPathComposition(args)} ${normalizeText("&path")} }`;
     case "path.resolve":
     case "path.relative":
-      return emitPathResolution(operation, args, normalize);
+      return emitPathResolution(operation, args);
     case "path.normalize":
-      return normalizeText(path);
+      return `{ ${normalizePath}${normalizeText(path)} }`;
     case "path.dirname":
       return `{ let value = ${args[0]}; let path = std::path::Path::new(&*value);
         let parent = path.parent().filter(|value| !value.as_os_str().is_empty())

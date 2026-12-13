@@ -1,4 +1,4 @@
-use crate::jayess_scene_hit_geometry::contains;
+use crate::jayess_scene_hit_geometry::element_contains;
 use crate::jayess_scene_input::Input;
 use crate::jayess_scene_interaction::{event, Event};
 use crate::jayess_scene_scroll_state::{Drag, PaneKey, ScrollState};
@@ -145,6 +145,10 @@ fn top_layer(
 ) -> Option<(usize, Option<PaneKey>)> {
     for layer in scene.views().layers().rev() {
         let (Layer::Contents(slot) | Layer::Bars(slot)) = layer;
+        let element = &scene.elements[slot + 1];
+        if element.attributes.get("pointer-events").map(String::as_str) == Some("none") {
+            continue;
+        }
         let placement = positions[slot];
         if !placement.clip.contains(point) {
             continue;
@@ -166,7 +170,7 @@ fn top_layer(
             if text.is_some_and(|bounds| bounds.contains(local)) {
                 return Some((slot, Some(PaneKey::Text(Target { slot, copy }))));
             }
-            if contains(shape, local) {
+            if element_contains(element, shape, local) {
                 return Some((slot, None));
             }
         }

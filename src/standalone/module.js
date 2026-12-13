@@ -1,99 +1,55 @@
-import { mutable, push, pop } from "jayess:array";
+import { mutable, pop, push } from "jayess:array";
 import { lex } from "./lexer.js";
-import { cursor, peek, take, at, accept, expect, name, string, fail } from "./cursor.js";
-
-function parameterList() {
-  const values = mutable([{ identifier: "", fallback: -1 }]);
-  pop(values);
-  return values;
-}
-
-function importNames(state) {
-  const bindings = mutable([{ imported: "", local: "" }]);
-  pop(bindings);
-  expect(state, "{");
-  while (!accept(state, "}")) {
-    const imported = name(state);
-    const local = accept(state, "as") ? name(state) : imported;
-    push(bindings, { imported, local });
-    if (!accept(state, ",")) {
-      expect(state, "}");
-      return bindings;
-    }
-  }
-  return bindings;
-}
-
-function readImport(state, imports) {
-  const bindings = importNames(state);
-  expect(state, "from");
-  const specifier = string(state);
-  expect(state, ";");
-  for (const binding of bindings) {
-    push(imports, { imported: binding.imported, local: binding.local, specifier, path: "" });
-  }
-}
-
-function parameters(state) {
-  const namesList = parameterList();
-  expect(state, "(");
-  while (!accept(state, ")")) {
-    const identifier = name(state);
-    var fallback = -1;
-    if (accept(state, "=")) {
-      fallback = state.index;
-      skipDefault(state);
-    }
-    push(namesList, { identifier, fallback });
-    if (!accept(state, ",")) {
-      expect(state, ")");
-      return namesList;
-    }
-  }
-  return namesList;
-}
-
-function skipDefault(state) {
-  var depth = 0;
-  while (depth > 0 || (!at(state, ",") && !at(state, ")"))) {
-    const item = take(state);
-    if (item.kind === "end") { fail(state, "Expected the end of the parameter list"); }
-    if (item.kind === "symbol") {
-      if (item.text === "(" || item.text === "{" || item.text === "[") { depth = depth + 1; }
-      if (item.text === ")" || item.text === "}" || item.text === "]") { depth = depth - 1; }
-    }
-  }
-}
-
-function skipBody(state) {
-  expect(state, "{");
-  var depth = 1;
-  while (depth > 0) {
-    const item = take(state);
-    if (item.kind === "end") { fail(state, "Expected '}' to close the function"); }
-    if (item.kind === "symbol" && item.text === "{") { depth = depth + 1; }
-    if (item.kind === "symbol" && item.text === "}") { depth = depth - 1; }
-  }
-}
+import { cursor, peek, at, accept, expect } from "./cursor.js";
+import { expose, moduleEdges, readExports, readImport } from "./module-edges.js";
+import { functionList, globalList, readFunction, readGlobal } from "./module-declarations.js";
+import { readAsyncModifier } from "./async-head.js";
+import { classList, readClass } from "./class-declaration.js";
 
 export function readModule(source = "", filename = "<source>") {
   const tokens = lex(source, filename);
   const state = cursor(tokens, filename, 0);
-  const imports = mutable([{ imported: "", local: "", specifier: "", path: "" }]);
-  const functions = mutable([{ identifier: "", exported: false, args: parameterList(), body: 0 }]);
-  pop(imports);
-  pop(functions);
+  const edges = moduleEdges();
+  const functions = functionList();
+  const globals = globalList();
+  const classes = classList();
+  const initializers = mutable([""]);
+  pop(initializers);
   while (peek(state).kind !== "end") {
-    if (accept(state, "import")) { readImport(state, imports); }
-    else {
-      const exported = accept(state, "export");
-      expect(state, "function");
-      const identifier = name(state);
-      const args = parameters(state);
-      const body = state.index;
-      skipBody(state);
-      push(functions, { identifier, exported, args, body });
+    const offset = state.index;
+    if (accept(state, "import")) {
+      readImport(state, edges, offset);
+      continue;
+    }
+    const exported = accept(state, "export");
+    if (exported && (at(state, "{") || at(state, "*"))) {
+      readExports(state, edges, offset);
+      continue;
+    }
+    const defaultExport = exported && accept(state, "default");
+    if (accept(state, "class")) {
+      const declaration = readClass(state);
+      push(classes, declaration);
+      push(initializers, "class");
+      if (exported) { expose(edges, declaration.identifier, defaultExport ? "default" : declaration.identifier, declaration.offset); }
+      continue;
+    }
+    if (!defaultExport && (at(state, "var") || at(state, "const"))) {
+      const writable = accept(state, "var");
+      if (!writable) { expect(state, "const"); }
+      const global = readGlobal(state, writable);
+      push(globals, global);
+      push(initializers, "global");
+      if (exported) { expose(edges, global.identifier, global.identifier, global.offset); }
+      continue;
+    }
+    const asynchronous = readAsyncModifier(state);
+    expect(state, "function");
+    const declaration = readFunction(state, defaultExport, asynchronous);
+    push(functions, declaration);
+    if (exported) {
+      expose(edges, declaration.identifier, defaultExport ? "default" : declaration.identifier, declaration.offset);
     }
   }
-  return { filename, tokens, imports, functions };
+  return { filename, packageRoot: "", tokens, edges, functions, globals, classes, initializers };
 }

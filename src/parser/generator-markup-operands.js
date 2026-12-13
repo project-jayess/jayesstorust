@@ -1,7 +1,14 @@
 import { saveCallTarget } from "./generator-call-operands.js";
 import { saveLiteralEntries } from "./generator-literal-operands.js";
 
-export function saveMarkupOperands(parts, component, save) {
+export function saveMarkupFrames(frame, component, save) {
+  for (let current = frame; current; current = current.parent) {
+    saveMarkupOperands(current.parts, component, save);
+    component = current.component;
+  }
+}
+
+function saveMarkupOperands(parts, component, save) {
   if (component) {
     saveLiteralEntries(component.args[0].fields, true, save);
     component.savedCallee ??= saveCallTarget(component.callee, save);

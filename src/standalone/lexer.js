@@ -1,7 +1,8 @@
-import { mutable, push, join } from "jayess:array";
+import { join, mutable, pop, push } from "jayess:array";
 import { includes } from "jayess:string";
 import { input, current, ahead, advance, lexError } from "./lex-input.js";
 import { readString } from "./lex-string.js";
+import { balanceTemplate, beginTemplate } from "./lex-template.js";
 
 function contains(text, char) {
   return char !== "" && includes(text, char);
@@ -63,12 +64,12 @@ function symbol(state) {
   const first = advance(state);
   const two = join([first, current(state)], "");
   const three = join([two, ahead(state, 1)], "");
-  if (three === "===" || three === "!==") {
+  if (three === "===" || three === "!==" || three === "...") {
     advance(state);
     advance(state);
     return three;
   }
-  if (current(state) !== "" && includes(" <= >= && || ?? ++ -- ** == != => ", join([" ", two, " "], ""))) {
+  if (current(state) !== "" && includes(" <= >= && || ?? ?. ++ -- ** == != => ", join([" ", two, " "], ""))) {
     advance(state);
     return two;
   }
@@ -85,10 +86,14 @@ function token(state) {
   var text = "";
   if (char === "") { kind = "end"; }
   else if (letter(char)) { kind = "word"; text = word(state); }
+  else if (char === "#" && letter(ahead(state, 1))) {
+    kind = "private";
+    text = join([advance(state), word(state)], "");
+  }
   else if (digit(char) || (char === "." && digit(ahead(state, 1)))) {
     kind = "number";
     text = number(state);
-  } else if (char === "'" || char === "\"" || char === "`") {
+  } else if (char === "'" || char === "\"") {
     kind = "string";
     text = readString(state, char);
   } else { text = symbol(state); }
@@ -97,15 +102,21 @@ function token(state) {
 
 export function lex(source, filename) {
   const state = input(source, filename);
-  trivia(state);
-  const first = token(state);
-  const tokens = mutable([first]);
-  var kind = first.kind;
+  const frames = mutable([{ depth: 1 }]);
+  const tokens = mutable([{ kind: "", text: "", line: 0, column: 0 }]);
+  pop(frames);
+  pop(tokens);
+  var kind = "";
   while (kind !== "end") {
     trivia(state);
-    const next = token(state);
-    push(tokens, next);
-    kind = next.kind;
+    if (current(state) === "`") {
+      beginTemplate(state, tokens, frames);
+    } else {
+      const item = token(state);
+      push(tokens, item);
+      balanceTemplate(state, tokens, frames, item);
+      kind = item.kind;
+    }
   }
   return tokens;
 }

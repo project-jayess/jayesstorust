@@ -1,0 +1,10 @@
+{
+  "name": "standalone-rust-crate-probe",
+  "type": "module",
+  "jayess": {
+    "rustCrates": {
+      "arithmetic": { "packageName": "standalone-numeric-demo", "path": "native", "functions": { "add": 2 } },
+      "constants": { "packageName": "standalone-numeric-demo", "path": "native", "functions": { "starting_score": 0 } }
+    }
+  }
+}

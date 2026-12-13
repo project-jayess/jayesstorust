@@ -7,19 +7,15 @@ pub fn load(path: &str) -> Result<Vec<u8>, Box<dyn std::error::Error>> {
 `;
   }
   return `
-use jayess_icon_image::{ExtendedColorType, ImageReader, RgbaImage};
+use super::image;
+use jayess_icon_image::ExtendedColorType;
 use jayess_icon_image::codecs::ico::{IcoEncoder, IcoFrame};
-use jayess_icon_image::imageops::{FilterType, overlay};
 
 pub fn load(path: &str) -> Result<Vec<u8>, Box<dyn std::error::Error>> {
-    let source = ImageReader::open(path)?.with_guessed_format()?.decode()?;
+    let source = image::load(path)?;
     let mut frames = Vec::new();
     for size in [16, 24, 32, 48, 64, 128, 256] {
-        let resized = source.resize(size, size, FilterType::Lanczos3).into_rgba8();
-        let mut canvas = RgbaImage::new(size, size);
-        let left = i64::from((size - resized.width()) / 2);
-        let top = i64::from((size - resized.height()) / 2);
-        overlay(&mut canvas, &resized, left, top);
+        let canvas = image::frame(&source, size);
         frames.push(IcoFrame::as_png(canvas.as_raw(), size, size, ExtendedColorType::Rgba8)?);
     }
     let mut icon = Vec::new();

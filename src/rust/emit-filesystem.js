@@ -6,6 +6,7 @@ import { emitBytesValue } from "./emit-byte-ranges.js";
 import { emitFilesystemTree } from "./emit-filesystem-tree.js";
 import { emitFilesystemTemp } from "./emit-filesystem-temp.js";
 import { emitFilesystemAppend } from "./emit-filesystem-append.js";
+import { exclusiveTextFile } from "./exclusive-text-file.js";
 
 export function emitFilesystem(operation, args, diagnostic = operation) {
   const [path, second] = args;
@@ -31,7 +32,8 @@ export function emitFilesystem(operation, args, diagnostic = operation) {
       return complete(`std::fs::write(${filename}, (${second}).as_bytes())`);
     case "fs.writeNewTextSync":
       return `{ let path = ${path}; let text = ${second};
-        let mut file = ${complete("std::fs::OpenOptions::new().write(true).create_new(true).open(&*path)")};
+        ${exclusiveTextFile()}
+        let mut file = ${complete(`open_exclusive_text(&path, ${args[2] ?? "false"})`)};
         ${complete("std::io::Write::write_all(&mut file, text.as_bytes())")}; }`;
     case "fs.writeBytesSync":
       return `{ let path = ${path}; let bytes = ${second};
@@ -41,6 +43,8 @@ export function emitFilesystem(operation, args, diagnostic = operation) {
       return emitFilesystemAppend(path, second, operation === "fs.appendBytesSync", complete);
     case "fs.createDirectoriesSync":
       return complete(`std::fs::create_dir_all(${filename})`);
+    case "fs.createDirectorySync":
+      return complete(`std::fs::create_dir(${filename})`);
     case "fs.listSync":
       return `{
         let entries = ${complete(`std::fs::read_dir(${filename})`)};
@@ -64,7 +68,7 @@ export function emitFilesystem(operation, args, diagnostic = operation) {
     case "fs.realPathSync":
       return emitFilesystemPath("canonicalize", filename, "resolved path", complete);
     case "fs.walkSync":
-      return emitFilesystemWalk(path, second, complete, diagnostic);
+      return emitFilesystemWalk(path, second, complete);
     case "fs.copySync":
       return `{
         let source = ${path};

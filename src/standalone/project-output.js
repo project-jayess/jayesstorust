@@ -17,7 +17,7 @@ function writeIcon(directory, icon) {
   writeNewTextSync(join(directory, "jayess_native_build.rs"), build);
 }
 
-export function writeProject(result, directory, icon) {
+export function writeProject(result, directory, icon, native) {
   const requested = resolve(directory);
   const metadata = lstatSync(requested);
   if (metadata.exists && (!metadata.isDirectory || metadata.isSymbolicLink)) {
@@ -28,14 +28,16 @@ export function writeProject(result, directory, icon) {
   for (const existing of listSync(root)) { throw "Compiler output directory must be empty"; }
 
   const manifestPath = join(root, "Cargo.toml");
+  const headerPath = result.header === "" ? null : join(root, "jayess.h");
   const sources = join(root, "src");
   const entryPath = join(sources, result.executable ? "main.rs" : "lib.rs");
-  writeNewTextSync(manifestPath, projectManifest(icon.extension));
+  writeNewTextSync(manifestPath, projectManifest(icon.extension, native, headerPath !== null));
   createDirectoriesSync(sources);
   if (lstatSync(sources).isSymbolicLink || dirname(realPathSync(sources)) !== root) {
     throw "Invalid generated source directory";
   }
   if (icon.filename !== "") { writeIcon(sources, icon); }
   writeNewTextSync(entryPath, result.rust);
-  return { manifestPath, entryPath };
+  if (headerPath !== null) { writeNewTextSync(headerPath, result.header); }
+  return { manifestPath, entryPath, headerPath };
 }

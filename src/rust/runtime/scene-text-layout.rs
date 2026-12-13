@@ -1,5 +1,6 @@
 use crate::jayess_scene_text_font::SceneFont;
 use crate::jayess_scene_text_lines::{lines, Line};
+use crate::jayess_scene_text_presentation::Presentation;
 use skia_safe::{Point, Rect};
 use std::ops::Range;
 use unicode_segmentation::UnicodeSegmentation;
@@ -27,6 +28,7 @@ pub(crate) struct TextLayout<'a> {
     top: f32,
     height: f32,
     advance: f32,
+    presentation: Option<&'a Presentation>,
 }
 
 impl<'a> TextLayout<'a> {
@@ -37,7 +39,9 @@ impl<'a> TextLayout<'a> {
         wrap: bool,
         horizontal: f32,
         vertical: f32,
+        presentation: Option<&'a Presentation>,
     ) -> Self {
+        let text = presentation.map_or(text, |view| &view.text);
         let lines = lines(text, |line| font.width(line), viewport.width(), wrap);
         let (height, advance) = font.layout();
         let occupied = height + (lines.len() - 1) as f32 * advance;
@@ -50,6 +54,7 @@ impl<'a> TextLayout<'a> {
             top,
             height,
             advance,
+            presentation,
         }
     }
 
@@ -131,30 +136,32 @@ impl<'a> TextLayout<'a> {
 
     pub(crate) fn hit(&self, point: Point) -> Caret {
         let index = ((point.y - self.top) / self.advance) as usize;
-        self.nearest(index.min(self.lines.len() - 1), point.x)
+        self.source_caret(self.nearest(index.min(self.lines.len() - 1), point.x))
     }
 
     pub(crate) fn caret_x(&self, caret: Caret) -> f32 {
+        let caret = self.display_caret(caret);
         self.x_at(self.line_index(caret), caret.offset)
     }
 
     pub(crate) fn vertical(&self, caret: Caret, step: isize, x: f32) -> Caret {
-        let index = self.line_index(caret);
+        let index = self.line_index(self.display_caret(caret));
         let destination = index.saturating_add_signed(step).min(self.lines.len() - 1);
         if index == destination {
             caret
         } else {
-            self.nearest(destination, x)
+            self.source_caret(self.nearest(destination, x))
         }
     }
 
     pub(crate) fn edge(&self, caret: Caret, end: bool) -> Caret {
-        let index = self.line_index(caret);
+        let index = self.line_index(self.display_caret(caret));
         let line = &self.lines[index];
-        self.caret_at(index, if end { line.end() } else { line.start })
+        self.source_caret(self.caret_at(index, if end { line.end() } else { line.start }))
     }
 
     pub(crate) fn caret_rect(&self, caret: Caret) -> Rect {
+        let caret = self.display_caret(caret);
         let index = self.line_index(caret);
         Rect::from_xywh(
             self.x_at(index, caret.offset),
@@ -165,6 +172,9 @@ impl<'a> TextLayout<'a> {
     }
 
     pub(crate) fn highlights(&self, range: Range<usize>) -> impl Iterator<Item = Rect> + '_ {
+        let range = self.presentation.map_or_else(
+            || range.clone(), |view| view.display_offset(range.start)..view.display_offset(range.end),
+        );
         self.lines
             .iter()
             .enumerate()
@@ -188,5 +198,19 @@ impl<'a> TextLayout<'a> {
                     self.height,
                 ))
             })
+    }
+
+    fn display_caret(&self, mut caret: Caret) -> Caret {
+        if let Some(view) = self.presentation {
+            caret.offset = view.display_offset(caret.offset);
+        }
+        caret
+    }
+
+    fn source_caret(&self, mut caret: Caret) -> Caret {
+        if let Some(view) = self.presentation {
+            caret.offset = view.source_offset(caret.offset);
+        }
+        caret
     }
 }

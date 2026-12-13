@@ -26,3 +26,8 @@ and generator switches in both compiler modes. Generated Rust and build
 files go into `temp/`. The executable in
 `custom-test/switch-case-expressions/dist/` prints `42` and exits with
 status `42`.
+
+The standalone compiler supports ordinary switches, including computed
+labels and `break` or `continue` across `finally`. Run
+`node custom-test/standalone-switch/run.js` to compare its source-only and
+native builds. The executable prints `42`.

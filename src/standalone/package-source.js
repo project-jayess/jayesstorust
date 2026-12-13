@@ -51,7 +51,7 @@ function entrySource(root, metadata, subpath) {
     if (filename !== "" && !inside(packageRoot, filename)) {
       throw join([metadata, ": package entry escapes its directory"], "");
     }
-    if (filename !== "") { return filename; }
+    if (filename !== "") { return { filename, packageRoot }; }
   }
   throw join([metadata, ": no usable Jayess source for '", key, "'"], "");
 }

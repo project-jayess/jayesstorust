@@ -2,12 +2,14 @@ import { bounded, characters, exclusive, wide } from "rust:iterator-probe";
 import { next } from "jayess:iterator";
 import { print } from "jayess:console";
 
+function* remaining(source) { yield* source; }
+
 function main() {
   const items = exclusive(19, 21);
   const first = next(items);
   const alias = items;
   var sum = first.value ?? 0;
-  for (const item of alias) { sum = sum + item; }
+  for (const item of remaining(alias)) { sum = sum + item; }
   if (sum !== 39) { return 1; }
   const end = next(items);
   if (!end.done) { return 2; }

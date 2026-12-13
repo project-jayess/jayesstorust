@@ -1,7 +1,20 @@
 use crate::jayess_scene_shape::{Geometry, Shape};
+use crate::jayess_xml_tree::Element;
 use skia_safe::{
     path_utils::fill_path_with_paint, Contains, Paint, Path, PathBuilder, Point, RRect,
 };
+
+pub(crate) fn hits(element: &Element, shapes: &[Shape], point: Point) -> bool {
+    shapes.iter().any(|shape| element_contains(element, shape, point))
+}
+
+pub(crate) fn element_contains(element: &Element, shape: &Shape, point: Point) -> bool {
+    match element.attributes.get("pointer-events").map(String::as_str) {
+        Some("none") => false,
+        Some("bounding-box") => shape.bounds.contains(point),
+        _ => contains(shape, point),
+    }
+}
 
 pub(crate) fn contains(shape: &Shape, point: Point) -> bool {
     if !shape.ink_bounds().contains(point) {

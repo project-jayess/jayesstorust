@@ -14,6 +14,9 @@ Import these helpers from `jayess:string`. They accept typed arguments and use t
 | `repeat(text, count)` | Repeats the text. A nonpositive count produces an empty string. |
 | `toLower(text)`, `toUpper(text)` | Convert ASCII letter case. |
 
-Character indexes and lengths count Unicode scalar values, as string iteration does. Numeric arguments must be finite whole numbers. Unrepresentable padding and repetition sizes raise catchable Jayess exceptions. Both replacement helpers also accept [compiled regex patterns](regex.md).
+Character indexes and lengths count Unicode scalar values, as string iteration does. Numeric arguments must be finite whole numbers. Unrepresentable padding and repetition sizes raise catchable Jayess exceptions. The Node.js compiler also accepts compiled patterns for both replacement helpers. [Regular expressions](regex.md)
 
 Run `node custom-test/string/run.js` to generate Rust, compile the probe, and verify that it prints `42`. The executable is saved in `custom-test/string/dist/`.
+
+Run `node custom-test/string/run-standalone.js` to verify the same literal
+string operations through the standalone compiler library.

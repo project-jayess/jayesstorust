@@ -106,7 +106,7 @@ pub(crate) fn normalize(
         let layout = if element.name == "group" {
             let mut allowed = vec![
                 "x", "y", "xy", "visible", "id", "layout", "position", "padding", "gap", "align",
-                "justify",
+                "justify", "anchor",
             ];
             allowed.extend_from_slice(BOX_ATTRIBUTES);
             allowed.extend_from_slice(FLEX_ATTRIBUTES);
@@ -155,7 +155,8 @@ pub(crate) fn normalize(
         tree_parents.push(parent_slot);
         view_parents.push(if fixed { None } else { parent_slot });
     }
-    let views = SceneViews::new(&shapes_by_slot, groups, view_parents, tree_parents);
+    let anchors = crate::jayess_scene_anchor::resolve(tree, &shapes_by_slot, &groups)?;
+    let views = SceneViews::new(&shapes_by_slot, groups, view_parents, tree_parents, anchors);
     Ok(SceneFrame {
         width,
         height,

@@ -22,3 +22,6 @@ other non-scalar values.
 Run `node custom-test/template-literals/run.js` to compare transpile-only
 output with a native build. The executable prints `answer: 42` and is
 saved under `custom-test/template-literals/dist/`.
+
+Run `node custom-test/template-literals/run-standalone.js` to build the same
+probe through the standalone compiler library.

@@ -1,0 +1,21 @@
+{
+  "name": "standalone-rust-scalar-probe",
+  "type": "module",
+  "jayess": {
+    "rustCrates": {
+      "scalars": {
+        "packageName": "standalone-scalar-demo",
+        "path": "native",
+        "signatures": {
+          "adjust": { "parameters": ["i16", "Option<u64>"], "result": "i64" },
+          "append": { "parameters": ["String", "char"], "result": "String" },
+          "check": { "parameters": ["bool"], "result": "()" },
+          "label": { "parameters": ["&str", "bool"], "result": "Option<&str>" },
+          "large": { "parameters": [], "result": "u128" },
+          "precision": { "parameters": ["f32"], "result": "f32" },
+          "ready": { "parameters": [], "result": "&'static str" }
+        }
+      }
+    }
+  }
+}

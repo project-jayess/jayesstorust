@@ -1,4 +1,6 @@
 import { nullable } from "../semantic/value-types.js";
+import { zonedDateBuiltins } from "./zoned-date.js";
+import { calendarDateBuiltins } from "./calendar-date.js";
 
 export const chronoDependency = { name: "chrono", alias: "jayess_chrono",
   location: { version: "=0.4.42", "default-features": false, features: ["std", "now"] } };
@@ -7,6 +9,8 @@ const operation = (name, parameterTypes, returnType) =>
   [name, { intrinsic: `date.${name}`, parameterTypes, returnType, dependency: chronoDependency }];
 
 export const dateBuiltins = new Map([
+  ...zonedDateBuiltins,
+  ...calendarDateBuiltins,
   operation("now", [], date),
   operation("fromUnixMillis", ["number"], date),
   operation("toUnixMillis", [date], "number"),

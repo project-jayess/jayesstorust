@@ -1,5 +1,5 @@
 import { requireType } from "./check-expression.js";
-import { canAssign, isNullableType, isRecordType, isUnionType, sameType } from "./value-types.js";
+import { canAssign, isNullableType, isRecordType, isUnionType, sameType, valueAlternatives } from "./value-types.js";
 import { nativeContainerArgument } from "./native-container-argument.js";
 
 function isScalar(type) {
@@ -11,6 +11,12 @@ function isScalar(type) {
 export function checkNativeArguments(expression, name, argumentTypes, parameters, fail, rustConversions = false) {
   function project(actual, expected, arg, subject) {
     if (actual === "markup" && expected === "string") return null;
+    if (expected.sceneMarkup) {
+      if (!valueAlternatives(actual).every((type) => ["markup", "interactiveMarkup", "string"].includes(type))) {
+        fail(arg, `'${name}' requires XML text or scene markup`);
+      }
+      return { kind: "sceneMarkup" };
+    }
     if (expected.projectedItems) {
       if (actual === "null" && expected.allowNull) return { kind: "items", fields: [] };
       const item = (type) => isUnionType(type)

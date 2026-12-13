@@ -1,0 +1,7 @@
+{
+  "name": "native-nineteen",
+  "exports": { ".": { "jayess": "./index.js" } },
+  "jayess": { "rustCrates": {
+    "arithmetic": { "packageName": "scope-nineteen", "path": "native", "functions": { "value": 0 } }
+  } }
+}

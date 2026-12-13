@@ -16,3 +16,23 @@ end in a dot or space.
 The caller owns the created entry and can remove it with the filesystem
 helpers. Run `node custom-test/filesystem-temp/run.js` to verify all three
 execution modes using a scratch directory under `temp/`.
+
+```js
+import { readTextSync, removeSync, tempFileSync, writeTextSync } from "jayess:fs";
+
+function main() {
+  const path = tempFileSync("jayess-example-", ".txt");
+  try {
+    writeTextSync(path, "42");
+    return readTextSync(path) === "42" ? 42 : 1;
+  } finally {
+    removeSync(path);
+  }
+}
+```
+
+The standalone compiler supports the same entry points. Referencing one
+adds the pinned `uuid` crate to the generated Cargo manifest. Use
+`transpileFile()` to emit the sources or `compileFile()` to build the project.
+Run `node custom-test/standalone-filesystem-temp/run.js` to verify both
+paths and save the executable under the probe's `dist/` directory.

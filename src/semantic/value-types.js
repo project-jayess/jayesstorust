@@ -280,9 +280,10 @@ export function isSharedType(type) {
 const nativeHandles = new Set([
   "timerToken",
   "bytes", "processHandle", "subprocessStream", "fileReadStream", "fileWriteStream",
-  "cancellationToken", "timerToken", "rasterSurface", "nativeWindow", "skiaScene", "skiaAnimation", "jsonValue", "regexHandle", "dateHandle",
+  "cancellationToken", "timerToken", "rasterSurface", "nativeWindow", "skiaScene", "skiaAnimation", "interactiveMarkup", "jsonValue", "regexHandle", "dateHandle",
   "hashHandle",
   "fontHandle",
+  "nativeWebView", "webAsset", "nativeMedia",
   "gpuDevice", "gpuSurface", "gpuBuffer", "gpuTexture", "gpuShader", "gpuPipeline", "gpuFrame",
   "validationSchema",
   "watchHandle",

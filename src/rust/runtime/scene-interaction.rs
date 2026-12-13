@@ -1,4 +1,7 @@
 use crate::jayess_scene_pointer::Pointer;
+use crate::jayess_scene_bindings::Binding;
+use crate::jayess_scene_control_focus::ControlFocus;
+use crate::jayess_scene_frames::Frames;
 use crate::jayess_scene_render_stats::Stats;
 use crate::jayess_scene_scroll_state::ScrollState;
 use crate::jayess_scene_text_focus::{Focus, Overlay};
@@ -16,16 +19,19 @@ type Fields = (
     Option<f64>,
     Option<Rc<str>>,
     bool,
+    Option<Rc<str>>,
 );
 pub(crate) type Event = Rc<RefCell<Fields>>;
-type Listener = Rc<dyn Fn(Event, RasterSurface)>;
+pub(crate) type Listener = Rc<dyn Fn(Event, RasterSurface)>;
 
 #[derive(Default)]
 pub(crate) struct Interaction {
     pub(crate) pointer: RefCell<Pointer>,
+    pub(crate) control_focus: RefCell<ControlFocus>,
     pub(crate) focus: RefCell<Option<Focus>>,
     pub(crate) scroll: RefCell<ScrollState>,
     pub(crate) stats: Stats,
+    pub(crate) frames: RefCell<Frames>,
     listeners: RefCell<Vec<(Rc<str>, Listener)>>,
     dispatching: Cell<bool>,
 }
@@ -35,12 +41,17 @@ impl Interaction {
         self.focus.borrow().as_ref().map(Focus::overlay)
     }
 
-    pub(crate) fn emit(&self, surface: &RasterSurface, events: &[Event]) {
-        let _dispatch = Dispatch(&self.dispatching);
-        self.dispatching.set(true);
+    pub(crate) fn emit(&self, surface: &RasterSurface, events: &[Event], bindings: &[Binding]) {
+        let _dispatch = Dispatch(&self.dispatching, self.dispatching.replace(true));
         let listeners = self.listeners.borrow().clone();
         for event in events {
-            let name = event.borrow().0.clone();
+            let (name, id) = {
+                let fields = event.borrow();
+                (fields.0.clone(), fields.1.clone())
+            };
+            for binding in bindings {
+                binding.dispatch(&name, &id, event, surface);
+            }
             for (registered, listener) in &listeners {
                 if *registered == name {
                     listener(event.clone(), surface.clone());
@@ -54,11 +65,11 @@ impl Interaction {
     }
 }
 
-struct Dispatch<'a>(&'a Cell<bool>);
+struct Dispatch<'a>(&'a Cell<bool>, bool);
 
 impl Drop for Dispatch<'_> {
     fn drop(&mut self) {
-        self.0.set(false);
+        self.0.set(self.1);
     }
 }
 
@@ -97,5 +108,5 @@ pub(crate) fn event(
     button: Option<Rc<str>>,
     pressed: bool,
 ) -> Event {
-    Rc::new(RefCell::new((Rc::from(kind), id, x, y, button, pressed)))
+    Rc::new(RefCell::new((Rc::from(kind), id, x, y, button, pressed, None)))
 }

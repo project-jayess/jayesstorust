@@ -1,11 +1,14 @@
 use crate::jayess_scene_image_file::read;
+use crate::jayess_skia_image_transform::failure;
+use crate::jayess_skia_image_webp::detects;
+use crate::jayess_skia_webp_animation_read::read_frames;
 use skia_safe::{codec::Options, Codec, Image};
 use std::{any::Any, rc::Rc};
 
 pub(crate) type AnimationHandle = Rc<Animation>;
 
 pub(crate) fn load_animation(source: Rc<str>) -> Rc<dyn Any> {
-    Rc::new(Animation::load(&source).unwrap_or_else(|error| panic!("Jayess image: {error}")))
+    Rc::new(Animation::load(&source).unwrap_or_else(|error| failure("loadAnimation", &error)))
 }
 
 #[derive(Clone)]
@@ -17,7 +20,18 @@ pub(crate) struct Animation {
 impl Animation {
     pub(crate) fn load(source: &str) -> Result<Self, String> {
         let error = || format!("cannot decode animated XML image '{source}'");
-        let mut codec = Codec::from_data(read(source)?).ok_or_else(error)?;
+        let data = read(source)?;
+        if detects(data.as_bytes()) {
+            let decoded = read_frames(data.as_bytes(), "loadAnimation", false)
+                .map_err(|detail| format!("{}: {detail}", error()))?;
+            let mut duration = 0;
+            let frames = decoded.frames.into_iter().map(|(image, millis)| {
+                duration += u64::from(millis.max(1));
+                (duration, image.borrow_mut().snapshot())
+            }).collect();
+            return Ok(Self { frames, duration });
+        }
+        let mut codec = Codec::from_data(data).ok_or_else(error)?;
         let mut duration = 0_u64;
         let mut frames = Vec::new();
         for index in 0..codec.get_frame_count().max(1) {

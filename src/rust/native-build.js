@@ -11,7 +11,7 @@ export function nativeBuild(dependencies, icon) {
   if (icon) {
     const ico = icon.extension === ".ico";
     const filename = `jayess_app_icon${icon.extension}`;
-    if (!ico) dependencies.add(iconImageDependency());
+    dependencies.add(iconImageDependency());
     assets.set(filename, icon.bytes);
     for (const source of iconBuildSources(ico)) assets.set(source.filename, source.source);
     statements.push(`    jayess_icon_build::embed(${quotedString(`src/${filename}`)});`);

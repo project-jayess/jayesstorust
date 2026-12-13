@@ -15,6 +15,7 @@ const dependencies = [
       runtime("jayess_window_input", "window-input"),
       runtime("jayess_window_dispatch", "window-dispatch"),
       runtime("jayess_window_callbacks", "window-callbacks"),
+      runtime("jayess_window_children", "window-children"),
       runtime("jayess_window_frame_schedule", "window-frame-schedule"),
       runtime("jayess_window_pacing", "window-pacing"),
       runtime("jayess_window_render_queue", "window-render-queue"),

@@ -1,0 +1,10 @@
+[package]
+name = "standalone-discovery-probe"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+path = "native/lib/index.rs"
+
+[dependencies]
+lookup = { package = "standalone-discovered-api", path = "native", version = "0.1" }

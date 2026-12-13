@@ -1,36 +1,10 @@
+import { join } from "jayess:array";
+import { padText, repeatText } from "../rust/string-sizing-runtime.js";
+
 export function runtime_text() {
-  return `
-pub fn array_mutable(args: Vec<V>) -> V {
-    V::resizable(as_array(&arg(&args, 0)).borrow().clone())
-}
-
-pub fn array_push(args: Vec<V>) -> V {
-    let items = arg(&args, 0);
-    let value = arg(&args, 1);
-    check_write(&items, &value);
-    let mut items = mutable_array(&items).borrow_mut();
-    items.push(value);
-    V::Number(items.len() as f64)
-}
-
-pub fn array_pop(args: Vec<V>) -> V {
-    mutable_array(&arg(&args, 0)).borrow_mut().pop().unwrap_or(V::Null)
-}
-
-pub fn array_get(args: Vec<V>) -> V {
-    let items = arg(&args, 0);
-    index(&arg(&args, 1)).and_then(|i| as_array(&items).borrow().get(i).cloned()).unwrap_or(V::Null)
-}
-
-pub fn array_length(args: Vec<V>) -> V {
-    V::Number(as_array(&arg(&args, 0)).borrow().len() as f64)
-}
-
-pub fn array_join(args: Vec<V>) -> V {
-    let items = arg(&args, 0);
-    let separator = if args.len() > 1 { text(&args[1]) } else { "," };
-    let joined = as_array(&items).borrow().iter().map(scalar).collect::<Vec<_>>().join(separator);
-    V::text(joined)
+  return join([padText, repeatText, `
+pub fn string_trim(args: Vec<V>) -> V {
+    V::text(text(&args[0]).trim())
 }
 
 pub fn string_includes(args: Vec<V>) -> V {
@@ -45,8 +19,19 @@ pub fn string_endsWith(args: Vec<V>) -> V {
     V::Bool(text(&arg(&args, 0)).ends_with(text(&arg(&args, 1))))
 }
 
+pub fn string_indexOf(args: Vec<V>) -> V {
+    let value = arg(&args, 0);
+    let value = text(&value);
+    let index = value.find(text(&arg(&args, 1))).map(|offset| value[..offset].chars().count());
+    V::Number(index.map_or(-1.0, |index| index as f64))
+}
+
 pub fn string_toLower(args: Vec<V>) -> V {
     V::text(text(&arg(&args, 0)).to_ascii_lowercase())
+}
+
+pub fn string_toUpper(args: Vec<V>) -> V {
+    V::text(text(&args[0]).to_ascii_uppercase())
 }
 
 pub fn string_split(args: Vec<V>) -> V {
@@ -54,9 +39,9 @@ pub fn string_split(args: Vec<V>) -> V {
     let separator = arg(&args, 1);
     let (value, separator) = (text(&value), text(&separator));
     if separator.is_empty() {
-        return V::array(value.chars().map(|c| V::text(c.to_string())).collect());
+        return V::sequence(value.chars().map(|c| V::text(c.to_string())).collect());
     }
-    V::array(value.split(separator).map(V::text).collect())
+    V::sequence(value.split(separator).map(V::text).collect())
 }
 
 pub fn string_slice(args: Vec<V>) -> V {
@@ -67,21 +52,34 @@ pub fn string_slice(args: Vec<V>) -> V {
 
 fn whole_index(value: &V) -> usize {
     let n = number(value);
-    if !n.is_finite() || n.fract() != 0.0 { fault("Expected a whole-number index"); }
+    if n.fract() != 0.0 { fault("string: expected a finite whole number"); }
     n as usize
 }
 
-pub fn string_replaceAll(args: Vec<V>) -> V {
-    let value = arg(&args, 0);
-    let needle = arg(&args, 1);
-    if text(&needle).is_empty() { return value; }
-    V::text(text(&value).replace(text(&needle), text(&arg(&args, 2))))
+fn replace_text(args: Vec<V>, first: bool) -> V {
+    let (input, needle, replacement) = (text(&args[0]), text(&args[1]), text(&args[2]));
+    if needle.is_empty() { return args[0].clone(); }
+    V::text(if first { input.replacen(needle, replacement, 1) } else { input.replace(needle, replacement) })
 }
 
-pub fn number_parseFloat(args: Vec<V>) -> V {
-    let value = arg(&args, 0);
-    text(&value).trim_ascii().parse::<f64>().ok().filter(|value| value.is_finite())
-        .map(V::Number).unwrap_or(V::Null)
+pub fn string_replaceFirst(args: Vec<V>) -> V { replace_text(args, true) }
+pub fn string_replaceAll(args: Vec<V>) -> V { replace_text(args, false) }
+
+fn pad_text(args: Vec<V>, before: bool) -> V {
+    let V::Text(input) = &args[0] else { fault("Expected a string"); };
+    let size = whole_index(&args[1]);
+    let fill = args.get(2).map_or(" ", text);
+    V::Text(jayess_pad_text(input, size, fill, before).unwrap_or_else(|| fault("string: result is too large")))
 }
-`;
+
+pub fn string_padStart(args: Vec<V>) -> V { pad_text(args, true) }
+pub fn string_padEnd(args: Vec<V>) -> V { pad_text(args, false) }
+
+pub fn string_repeat(args: Vec<V>) -> V {
+    let input = text(&args[0]);
+    let count = whole_index(&args[1]);
+    V::Text(jayess_repeat_text(input, count).unwrap_or_else(|| fault("string: result is too large")))
+}
+
+`], "");
 }

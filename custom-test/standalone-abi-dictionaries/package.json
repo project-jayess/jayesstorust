@@ -1,0 +1,15 @@
+{
+  "name": "standalone-abi-dictionaries",
+  "type": "module",
+  "version": "1.0.0",
+  "jayess": {
+    "projectKind": "shared-library",
+    "catchExportErrors": true,
+    "exportParameters": {
+      "update": [{ "$nullable": { "$dictionary": "string?" } }]
+    },
+    "exportReturns": {
+      "update": { "$nullable": { "$dictionary": "string?" } }
+    }
+  }
+}

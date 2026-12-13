@@ -12,4 +12,6 @@ Import these helpers from `jayess:encoding`. They use Jayess strings and `jayess
 
 Malformed encoded input raises a catchable Jayess exception.
 
-Run `node custom-test/encoding/run.js` to build and run the probe. It prints `42` and saves the executable in `custom-test/encoding/dist/`.
+Run `node custom-test/encoding/run.js` with the Node.js compiler or
+`node custom-test/encoding/run-standalone.js` with the standalone compiler.
+The probe prints `42` and saves its executable in `custom-test/encoding/dist/`.

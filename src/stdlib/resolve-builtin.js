@@ -3,6 +3,8 @@ import { imageBuiltins } from "./skia.js";
 import { canvasBuiltins } from "./canvas.js";
 import { gpuBuiltins } from "./gpu.js";
 import { windowBuiltins } from "./window.js";
+import { webviewBuiltins } from "./webview.js";
+import { mediaBuiltins } from "./media.js";
 import { sokolBuiltins } from "./sokol.js";
 import { rawSokolBuiltins } from "./sokol-raw.js";
 import { sceneBuiltins } from "./skia-scene.js";
@@ -141,6 +143,8 @@ const modules = new Map([
   ["jayess:canvas", { exportsByName: new Map([...canvasBuiltins, ...sceneBuiltins]), fileOnly: true }],
   ["jayess:gpu", { exportsByName: gpuBuiltins, fileOnly: true }],
   ["jayess:window", { exportsByName: windowBuiltins, fileOnly: true }],
+  ["jayess:webview", { exportsByName: webviewBuiltins, fileOnly: true }],
+  ["jayess:media", { exportsByName: mediaBuiltins, fileOnly: true }],
   ["jayess:sokol", { exportsByName: sokolBuiltins, fileOnly: true }],
   ["jayess:sokol/raw", { exportsByName: rawSokolBuiltins, fileOnly: true }],
 ]);

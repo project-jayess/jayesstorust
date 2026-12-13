@@ -86,9 +86,9 @@ the library and reports `libraryPath`. The Node.js compiler also accepts
 Run `node custom-test/shared-library/run.js` for a complete example.
 [Native interop](native-interop.md)
 
-The standalone Jayess compiler reads `icon`, `versionedArtifacts`, and
-`projectKind: "auto"` from the same settings object. Building native
-shared-library exports requires the Node.js compiler.
+The standalone compiler uses the same settings for icons, versions, and
+Cargo dependencies. It also accepts `projectKind: "shared-library"` for
+scalar C exports. [Standalone shared libraries](standalone-shared-library.md) · [Standalone Cargo dependencies](standalone-cargo.md)
 
 Packages with a `jayess` settings object can use `exports` or `main`
 to declare their source entry. A top-level `jayess` string still works
@@ -100,19 +100,22 @@ The icon is a relative file path inside the selected package. Both file
 APIs copy it into the generated executable project. Include the asset in
 your package's `files` list when publishing the source for others to build.
 
-| Input | Windows MSVC executable |
+| Input | Windows executable |
 | --- | --- |
 | ICO | Embeds the supplied frames |
 | PNG, JPEG, BMP, GIF, WebP, TIFF, TGA, and PNM | Decodes the raster during Cargo build and generates icon frames from 16 to 256 pixels |
 
 Raster conversion preserves the aspect ratio and adds transparent
 padding as needed. It uses the Rust `image` crate as a Cargo build
-dependency. The build script uses Cargo's target configuration to
-decide when to link the Windows icon resource. [Image codecs](https://docs.rs/image/0.25.10/image/codecs/) · [Cargo build scripts](https://doc.rust-lang.org/cargo/reference/build-scripts.html) · [Windows resource linking](https://learn.microsoft.com/en-us/cpp/build/reference/dot-res-files-as-linker-input?view=msvc-170)
+dependency. The build script links an MSVC resource file or a COFF resource
+object for Windows GNU based on Cargo's target configuration. The icon
+build uses the same decoded frames for both targets. [Image codecs](https://docs.rs/image/0.25.10/image/codecs/) · [Cargo build scripts](https://doc.rust-lang.org/cargo/reference/build-scripts.html) · [PE resource format](https://learn.microsoft.com/en-us/windows/win32/debug/pe-format#the-rsrc-section)
 
-Linux and macOS builds carry the source image in the generated project.
-Desktop launcher and app bundle integration are tracked in the
-[implementation checklist](../checklist.md#pending-work).
+On Linux and macOS, the generated Cargo build script converts the staged
+image to a desktop icon. The Node.js `compileFile` API also assembles the
+launcher or bundle next to the generated project. `transpileFile` writes
+the image and the Rust build script for later compilation.
+[Desktop launcher and bundle outputs](desktop-application-icons.md)
 
 Run `node custom-test/application-icon/run.js` to generate the example
 project, build it, and print the executable path.

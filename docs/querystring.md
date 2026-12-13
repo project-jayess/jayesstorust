@@ -9,3 +9,4 @@ Import `parse`, `stringify`, `get`, `has`, and `set` from `jayess:querystring`. 
 Parsing decodes `+` as a space and percent escapes as UTF-8 bytes. Invalid escapes or invalid UTF-8 raise catchable Jayess exceptions. Serialization emits spaces as `+` and percent-encodes bytes outside ASCII letters, digits, and `-._~`.
 
 Run `node custom-test/querystring/run.js` to build and run the probe. It prints `42` and saves the executable in `custom-test/querystring/dist/`.
+Use `node custom-test/querystring/run-standalone.js` to run the standalone version.

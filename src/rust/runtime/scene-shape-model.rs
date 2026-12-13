@@ -34,6 +34,7 @@ pub(crate) fn normalize_shapes(
     let mut allowed = vec!["x", "y", "xy", "visible", "id", "position", "opacity"];
     if !open {
         allowed.push("fill");
+        if name != "pixel" { allowed.push("fill-gradient"); }
     }
     if name != "pixel" {
         allowed.extend(["outline", "outline-thickness", "outline-opacity"]);
@@ -98,7 +99,7 @@ pub(crate) fn normalize_shapes(
             let shape = Shape {
                 bounds,
                 geometry,
-                style,
+                style: style.clone(),
                 shadow,
                 label: label.clone(),
             };

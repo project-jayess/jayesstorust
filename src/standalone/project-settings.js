@@ -1,21 +1,12 @@
 import { readTextSync, statSync } from "jayess:fs";
-import { dirname, join as pathJoin, resolve } from "jayess:path";
+import { dirname, resolve } from "jayess:path";
 import { get, asString, kind, parse } from "jayess:json";
 import { join } from "jayess:array";
 import { artifactVersion } from "./artifact-version.js";
+import { stringField } from "./json-fields.js";
 import { projectIcon } from "./project-icon.js";
-
-function nearestPackage(entry) {
-  var directory = dirname(entry);
-  while (true) {
-    const filename = pathJoin(directory, "package.json");
-    if (statSync(filename).isFile) { return filename; }
-    const parent = dirname(directory);
-    if (parent === directory) { return ""; }
-    directory = parent;
-  }
-  return "";
-}
+import { nearestFile } from "./project-metadata.js";
+import { libraryOptions } from "./library-options.js";
 
 function fail(filename, message) {
   throw join([filename, ": ", message], "");
@@ -27,24 +18,46 @@ function projectSettings(manifest, filename) {
   const type = kind(settings);
   if (type === "string" || type === "null") { return null; }
   if (type !== "object") { fail(filename, "jayess requires a settings object"); }
-  const projectKind = get(settings, "projectKind");
-  if (projectKind !== null && asString(projectKind) !== "auto") {
-    fail(filename, "The standalone compiler supports only 'auto' for jayess.projectKind");
-  }
   return settings;
 }
 
-export function loadProjectSettings(entry, packageJson, executable) {
-  const defaults = { icon: { filename: "", extension: "" }, version: "" };
-  const filename = packageJson === "" ? nearestPackage(entry) : resolve(packageJson);
-  if (filename === "") { return defaults; }
-  const metadata = statSync(filename);
-  if (!metadata.exists) { return defaults; }
-  if (!metadata.isFile) { fail(filename, "Project package must be a file"); }
-  const manifest = parse(readTextSync(filename));
-  if (kind(manifest) !== "object") { fail(filename, "Project package must contain a JSON object"); }
+function selectCargoManifest(settings, filename, requested) {
+  if (requested !== "") { return requested; }
+  const field = settings === null ? null : get(settings, "cargoManifest");
+  if (field === null) { return ""; }
+  const name = asString(field) ?? "";
+  if (name === "") { fail(filename, "jayess.cargoManifest must be a path string"); }
+  return resolve(dirname(filename), name);
+}
+
+function requestedPath(options, name) {
+  const field = get(options, name);
+  if (field === null) { return ""; }
+  const value = asString(field);
+  if (value === null) { throw join([name, " must be a path string"], ""); }
+  return value ?? "";
+}
+
+export function loadProjectSettings(entry, options, executable) {
+  const packageJson = requestedPath(options, "packageJson");
+  const cargoManifest = requestedPath(options, "cargoManifest");
+  const requested = cargoManifest === "" ? "" : resolve(cargoManifest);
+  const filename = packageJson === "" ? nearestFile(entry, "package.json") : resolve(packageJson);
+  var manifest = parse("{}");
+  if (filename !== "") {
+    const metadata = statSync(filename);
+    if (metadata.exists) {
+      if (!metadata.isFile) { fail(filename, "Project package must be a file"); }
+      manifest = parse(readTextSync(filename));
+      if (kind(manifest) !== "object") { fail(filename, "Project package must contain a JSON object"); }
+    }
+  }
   const settings = projectSettings(manifest, filename);
+  const library = libraryOptions(settings, options, filename === "" ? entry : filename);
   const version = artifactVersion(manifest, settings, filename);
-  const icon = executable ? projectIcon(manifest, settings, filename) : defaults.icon;
-  return { icon, version };
+  const icon = executable && !library.enabled ? projectIcon(manifest, settings, filename) : { filename: "", extension: "" };
+  const rustCrates = (settings === null ? null : get(settings, "rustCrates")) ?? parse("{}");
+  if (kind(rustCrates) !== "object") { fail(filename, "jayess.rustCrates requires a settings object"); }
+  return { icon, version, appName: stringField(manifest, "name") ?? "", packagePath: filename, rustCrates, library,
+    cargoManifest: selectCargoManifest(settings, filename, requested) };
 }

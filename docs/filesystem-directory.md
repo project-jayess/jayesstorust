@@ -4,6 +4,7 @@ These `jayess:fs` functions run in the native program. Relative paths resolve fr
 
 | Function | Behavior |
 | --- | --- |
+| `createDirectorySync(path)` | Creates one directory exclusively. Throws if it exists or its parent is missing. Returns `null`. |
 | `createDirectoriesSync(path)` | Creates the directory and missing parents. Returns `null`. |
 | `listSync(path)` | Returns a sorted snapshot of immediate UTF-8 entry names, including files and directories. Iterate it with `for...of`. |
 | `walkSync(path, options?)` | Returns a sorted snapshot of descendant records. Omit options or pass `{}`. |

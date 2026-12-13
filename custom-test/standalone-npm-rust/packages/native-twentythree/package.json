@@ -1,0 +1,7 @@
+{
+  "name": "native-twentythree",
+  "exports": { ".": { "jayess": "./index.js" } },
+  "jayess": { "rustCrates": {
+    "arithmetic": { "functions": { "value": 0 } }
+  } }
+}

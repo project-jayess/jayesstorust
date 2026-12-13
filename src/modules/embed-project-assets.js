@@ -30,7 +30,9 @@ export function embedProjectAssets(reachable) {
           fail(input, `Cannot package ${format.label} '${path}': ${error.message}`);
         }
       }
-      expression.embeddedAsset = { index, name: cache.get(key), format: extension.slice(1), text: format.text };
+      expression.embeddedAsset = {
+        index, name: cache.get(key), format: format.format?.(extension) ?? extension.slice(1), text: format.text,
+      };
     }
   }
   return assets;

@@ -1,7 +1,7 @@
 import { canAssign, nullable, recordType } from "../semantic/value-types.js";
 import { typedIntrinsic } from "./typed-intrinsic.js";
+import { urlFields } from "../rust/url-runtime.js";
 
-export const urlFields = ["scheme", "host", "path", "query", "fragment"];
 const parts = recordType(urlFields.map((name) => [name, "string"]));
 const operation = (name, parameterTypes, returnType = "string") =>
   [name, { intrinsic: `url.${name}`, parameterTypes, returnType }];

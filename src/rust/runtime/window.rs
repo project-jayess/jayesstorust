@@ -1,5 +1,6 @@
 use crate::jayess_skia_raster::RasterSurface;
 use crate::jayess_window_callbacks::{dispatch_pending, Callbacks};
+use crate::jayess_window_children::Children;
 use crate::jayess_window_event::{named, Event};
 use crate::jayess_window_frame::Presenter;
 use crate::jayess_window_frame_schedule::Frames;
@@ -24,6 +25,7 @@ pub(crate) struct NativeView {
 }
 
 pub(crate) struct WindowState {
+    pub(crate) children: Children,
     pub(crate) settings: Settings,
     pub(crate) visible: bool,
     pub(crate) closing: bool,
@@ -58,6 +60,7 @@ pub(crate) fn create(settings: Settings) -> WindowHandle {
         );
     }
     let state = Rc::new(RefCell::new(WindowState {
+        children: Children::default(),
         settings,
         visible: false,
         closing: false,
@@ -120,12 +123,16 @@ pub(crate) fn should_close(handle: WindowHandle) -> bool {
 }
 
 pub(crate) fn close(handle: WindowHandle) {
-    let mut state = handle.borrow_mut();
-    state.request_close();
-    state.visible = false;
-    state.view = None;
-    state.render_queue.release();
-    state.frames = Frames::default();
+    let (children, view) = {
+        let mut state = handle.borrow_mut();
+        state.request_close();
+        state.visible = false;
+        state.render_queue.release();
+        state.frames = Frames::default();
+        (std::mem::take(&mut state.children), state.view.take())
+    };
+    drop(children);
+    drop(view);
 }
 
 pub(crate) fn present(handle: WindowHandle, surface: RasterSurface) {
@@ -133,6 +140,7 @@ pub(crate) fn present(handle: WindowHandle, surface: RasterSurface) {
     if state.closing {
         return;
     }
+    state.children.present(&surface);
     state.render_queue.present(surface);
     if let Some(view) = &state.view {
         view.window.request_redraw();
@@ -144,6 +152,7 @@ pub(crate) fn request_render(handle: WindowHandle, surface: RasterSurface) {
     if state.closing {
         return;
     }
+    state.children.present(&surface);
     state.render_queue.schedule(surface);
     if let Some(view) = &state.view {
         view.window.request_redraw();

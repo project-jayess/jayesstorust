@@ -12,6 +12,7 @@ export const mimeTypes = [
   ["image/jpeg", ["jpg", "jpeg"]],
   ["image/gif", ["gif"]],
   ["image/svg+xml", ["svg"]],
+  ["video/mp4", ["mp4"]],
   ["application/wasm", ["wasm"]],
 ];
 

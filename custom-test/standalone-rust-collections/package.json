@@ -1,0 +1,12 @@
+{
+  "name": "standalone-rust-collections-probe",
+  "type": "module",
+  "jayess": {
+    "rustCrates": {
+      "collections": {
+        "packageName": "standalone-native-collections",
+        "path": "native"
+      }
+    }
+  }
+}

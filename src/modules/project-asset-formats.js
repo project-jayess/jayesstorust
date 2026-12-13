@@ -1,4 +1,11 @@
+import { mimeTypes } from "../stdlib/mime.js";
+
 const utf8 = new TextDecoder("utf-8", { fatal: true });
+const webTypes = new Map([
+  ...mimeTypes,
+  ["image/webp", ["webp"]], ["image/x-icon", ["ico"]],
+  ["font/woff", ["woff"]], ["font/woff2", ["woff2"]], ["font/ttf", ["ttf"]], ["font/otf", ["otf"]],
+].flatMap(([mime, extensions]) => extensions.map((extension) => [`.${extension}`, mime])));
 
 function validateFont(bytes, extension) {
   if (extension === ".json") {
@@ -26,5 +33,11 @@ export const projectAssetFormats = {
     label: "image",
     extensions: new Set([".bmp", ".gif", ".jpeg", ".jpg", ".pgm", ".png", ".ppm", ".tga", ".webp"]),
     invalidPath: "Packaged images require a relative path with a supported raster extension",
+  },
+  web: {
+    label: "web asset",
+    extensions: new Set(webTypes.keys()),
+    invalidPath: "Packaged web assets require a relative path with a recognized web file extension",
+    format: (extension) => webTypes.get(extension),
   },
 };

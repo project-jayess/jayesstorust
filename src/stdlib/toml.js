@@ -1,8 +1,9 @@
 import { isJsonValue } from "./json.js";
 import { typedIntrinsic } from "./typed-intrinsic.js";
+import { tomlVersion } from "../rust/toml-values.js";
 
 export const tomlDependency = {
-  name: "toml", alias: "jayess_toml", location: { version: "=1.2.3" },
+  name: "toml", alias: "jayess_toml", location: { version: tomlVersion },
 };
 
 const stringify = typedIntrinsic("toml.stringify", 1, ([type], [arg], fail) => {

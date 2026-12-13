@@ -5,6 +5,8 @@ export function emitNumeric(operation, args) {
     case "math.floor":
     case "math.ceil":
     case "math.round":
+    case "math.sin":
+    case "math.cos":
       return `f64::${operation.split(".")[1]}(${value})`;
     case "math.min":
     case "math.max":
@@ -13,6 +15,8 @@ export function emitNumeric(operation, args) {
       return `{ let value = ${value}; if value < 0.0 { None } else { Some(value.sqrt()) } }`;
     case "math.pow":
       return `f64::powf(${value}, ${other})`;
+    case "math.atan2":
+      return `f64::atan2(${value}, ${other})`;
     case "number.parseInt":
     case "number.parseFloat":
       return parseNumber(value, operation === "number.parseInt");

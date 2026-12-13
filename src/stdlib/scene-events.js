@@ -10,13 +10,18 @@ const scrollInputSupport = {
   module: "jayess_scene_scroll_input",
   source: new URL("../rust/runtime/scene-scroll-input.rs", import.meta.url),
 };
+const controlEventsSupport = {
+  module: "jayess_scene_control_events",
+  source: new URL("../rust/runtime/scene-control-events.rs", import.meta.url),
+};
 const surface = "rasterSurface";
 const event = recordType([
   ["type", "string"], ["targetId", "string"],
   ["x", nullable("number")], ["y", nullable("number")],
-  ["button", nullable("string")], ["pressed", "boolean"],
+  ["button", nullable("string")], ["pressed", "boolean"], ["key", nullable("string")],
 ]);
-const listener = functionType([event, surface], "null");
+export const sceneListener = functionType([event, surface], "null");
+const listener = sceneListener;
 const input = projectWindowInput([
   "type", "x", "y", "button", "key", "text", "ctrlKey", "shiftKey", "altKey", "metaKey",
   "deltaX", "deltaY", "deltaMode", "isComposing",
@@ -40,9 +45,17 @@ export function sceneEventBuiltins(dependencies) {
     ["removeEventListener", native("remove_listener", "interaction", parameters, "number")],
     ["dispatchEvent", {
       ...native("dispatch", "dispatch", [surface, input], sequenceType(event)),
-      runtimeSupport: [...sceneQuerySupport, dispatchSupport, scrollInputSupport],
+      runtimeSupport: [...sceneQuerySupport, dispatchSupport, scrollInputSupport, controlEventsSupport],
     }],
     ["selectedText", native("selected_text", "text_edit", [surface], nullable("string"))],
+    ["textValue", native("text_value", "text_edit", [surface, "string"], nullable("string"))],
+    ["replaceSelection", native("replace_selection", "text_edit", [surface, "string"], "boolean")],
+    ["replaceTextValue", native("replace_text_value", "text_edit", [surface, "string", "string"], "boolean")],
     ["tickTextCursor", native("tick_text_cursor", "text_edit", [surface], "boolean")],
+    ["requestSceneFrame", native("request", "frames", [surface, "string", "number"], "boolean")],
+    ["tickSceneFrames", native("tick", "frames", [surface], "boolean")],
+    ["scrollElementIntoView", native("reveal", "reveal", [surface, "string"], "boolean")],
+    ["focusedElement", native("focused", "focus_api", [surface], nullable("string"))],
+    ["focusElement", native("focus_element", "focus_api", [surface, "string"], "boolean")],
   ];
 }

@@ -71,6 +71,14 @@ pub(crate) fn dispatch(
             false,
         ))
     };
+    if let Some(active) = attached.interaction.focus.borrow().as_ref() {
+        if active.submits(input) {
+            emit("submit", active.id.clone());
+        }
+        if let Some(command) = active.clipboard_command(input) {
+            emit(command, active.id.clone());
+        }
+    }
     if let Some((id, text)) = changed_text {
         if edit_text(surface.clone(), &id, &text) {
             emit("textinput", id);
@@ -117,17 +125,29 @@ fn update(
     let kind = input.kind.as_ref();
     let left = input.button.as_deref() == Some("left");
     if kind == "mouseDown" && left {
-        *focus = input.point().and_then(|point| {
+        if let Some(active) = focus.as_mut() {
+            if target.and_then(|id| scene.focus_owner(id)) == Some(active.id.as_ref()) {
+                active.dragging = false;
+                return;
+            }
+        }
+        *focus = input.point().zip(target.filter(|id| scene.accepts_activation(id))).and_then(|(point, id)| {
             focus_at(
                 scene,
                 focus.take(),
                 scroll,
                 positions,
-                target?,
+                id,
                 point,
                 input.shift,
             )
         });
+        return;
+    }
+    if kind == "keyDown" && input.key.as_deref() == Some("tab") {
+        if let Some(id) = target {
+            *focus = crate::jayess_scene_control_focus::focus_text(scene, id);
+        }
         return;
     }
     if matches!(kind, "blur" | "close") {
@@ -184,7 +204,8 @@ fn focus_at(
                 return None;
             }
             let (viewport, layout) = text.view(shape.bounds)?;
-            if !layout.viewport.contains(point) {
+            let inside_field = text.options.editable && shape.bounds.contains(point);
+            if !inside_field && !layout.viewport.contains(point) {
                 return None;
             }
             let target = Target { slot, copy };
@@ -231,8 +252,33 @@ fn same_selection(before: Option<&Selection>, after: Option<&Selection>) -> bool
 pub(crate) fn selected_text(surface: RasterSurface) -> Option<Rc<str>> {
     let attached = surface.borrow().attachment::<AttachedScene>()?;
     let focus = attached.interaction.focus.borrow();
-    let (_, range, text) = selection(focus.as_ref())?;
+    let (_, range, text) = selection(focus.as_ref().filter(|active| !active.masked))?;
     Some(Rc::from(&text[range]))
+}
+
+pub(crate) fn text_value(surface: RasterSurface, id: Rc<str>) -> Option<Rc<str>> {
+    let attached = surface.borrow().attachment::<AttachedScene>()?;
+    let (_, shapes) = attached.model.slot(&id)?;
+    shapes.iter().find_map(|shape| shape.text().map(|text| text.content.clone()))
+}
+
+pub(crate) fn replace_selection(surface: RasterSurface, value: Rc<str>) -> bool {
+    replace_focused(surface, |active| active.replace_selection(&value))
+}
+
+pub(crate) fn replace_text_value(surface: RasterSurface, id: Rc<str>, value: Rc<str>) -> bool {
+    replace_focused(surface, |active| active.id == id && active.replace_value(&value))
+}
+
+fn replace_focused(surface: RasterSurface, replace: impl FnOnce(&mut Focus) -> bool) -> bool {
+    let Some(attached) = surface.borrow().attachment::<AttachedScene>() else { return false };
+    let change = {
+        let mut focus = attached.interaction.focus.borrow_mut();
+        focus.as_mut().and_then(|active| {
+            replace(active).then(|| (active.id.clone(), active.value.text.clone()))
+        })
+    };
+    change.is_some_and(|(id, text)| edit_text(surface, &id, &text))
 }
 
 pub(crate) fn tick_text_cursor(surface: RasterSurface) -> bool {

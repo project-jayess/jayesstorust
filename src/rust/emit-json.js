@@ -3,22 +3,12 @@ import { emitThrow } from "./emit-exceptions.js";
 import { emitJsonAggregate } from "./emit-json-aggregate.js";
 import { matchUnion } from "./emit-union.js";
 import { emitJsonSpacing } from "./emit-json-spacing.js";
+import { jsonQuote } from "./json-quote.js";
 
-const writer = String.raw`
+const writer = `
+  ${jsonQuote}
   let mut output = String::new();
-  let quote = |value: &str, output: &mut String| {
-    use std::fmt::Write as _;
-    output.push('"');
-    for ch in value.chars() {
-      match ch {
-        '"' => output.push_str("\\\""),
-        '\\' => output.push_str("\\\\"),
-        ch if ch <= '\u{1f}' => write!(output, "\\u{:04x}", ch as u32).unwrap(),
-        ch => output.push(ch),
-      }
-    }
-    output.push('"');
-  };
+  let quote = _jayess_json_quote;
   let key_prefix = |key: &str, depth, first: &mut bool, output: &mut String| {
     prefix(depth, first, output);
     quote(key, output);

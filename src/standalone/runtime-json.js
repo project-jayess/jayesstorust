@@ -30,9 +30,23 @@ pub fn json_get(args: Vec<V>) -> V {
     }
 }
 
+pub fn json_at(args: Vec<V>) -> V {
+    match json_ref(&args[0]) {
+        JayessJson::Array(values) => index(&args[1]).and_then(|i| values.get(i).cloned()).map(V::Json).unwrap_or(V::Null),
+        _ => V::Null,
+    }
+}
+
 pub fn json_asString(args: Vec<V>) -> V {
     match json_ref(&arg(&args, 0)) {
         JayessJson::Text(value) => V::Text(value.clone()),
+        _ => V::Null,
+    }
+}
+
+pub fn json_asNumber(args: Vec<V>) -> V {
+    match json_ref(&arg(&args, 0)) {
+        JayessJson::Number(value) => V::Number(*value),
         _ => V::Null,
     }
 }
@@ -46,15 +60,15 @@ pub fn json_asBoolean(args: Vec<V>) -> V {
 
 pub fn json_items(args: Vec<V>) -> V {
     match json_ref(&arg(&args, 0)) {
-        JayessJson::Array(items) => V::array(items.iter().cloned().map(V::Json).collect()),
-        _ => V::array(Vec::new()),
+        JayessJson::Array(items) => V::sequence(items.iter().cloned().map(V::Json).collect()),
+        _ => V::sequence(Vec::new()),
     }
 }
 
 pub fn json_keys(args: Vec<V>) -> V {
     match json_ref(&arg(&args, 0)) {
-        JayessJson::Object(fields) => V::array(fields.keys().map(V::text).collect()),
-        _ => V::array(Vec::new()),
+        JayessJson::Object(fields) => V::sequence(fields.keys().map(V::text).collect()),
+        _ => V::sequence(Vec::new()),
     }
 }
 `;

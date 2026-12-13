@@ -43,7 +43,7 @@ transpileFile("src/main.js", "temp/viewer-rust", options);
 await compileFile("src/main.js", "temp/viewer-build", options);
 ```
 
-Windows MSVC builds embed the icon. PNG, JPEG, and other raster formats are converted during the build. [Project settings and supported icon formats](docs/project-settings.md)
+Windows builds embed the icon. The Node.js compiler also returns a desktop launcher on Linux or an app bundle on macOS when an icon is configured. [Project settings and supported icon formats](docs/project-settings.md) · [Desktop icon outputs](docs/desktop-application-icons.md)
 
 The package version is appended to built artifact names by default,
 as in `jayess_program-1.2.3.exe`. Set `"versionedArtifacts": false` inside

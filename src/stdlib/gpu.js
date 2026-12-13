@@ -1,5 +1,6 @@
 import { rasterBuiltin, skiaDependency } from "./skia.js";
 import { gpuCommandBuiltins } from "./gpu-commands.js";
+import { win32Dependency } from "./win32.js";
 
 const windowsTarget = "cfg(windows)";
 const acceleratedSkia = {
@@ -9,16 +10,10 @@ const acceleratedSkia = {
   target: windowsTarget,
   support: [{ module: "jayess_skia_gpu", source: new URL("../rust/runtime/skia-gpu.rs", import.meta.url) }],
 };
-const direct3d = {
-  name: "windows",
-  alias: "jayess_windows_d3d",
-  location: {
-    version: "=0.62.2",
-    features: ["Win32_Graphics_Direct3D", "Win32_Graphics_Direct3D12", "Win32_Graphics_Dxgi_Common"],
-  },
-  target: windowsTarget,
-  support: [{ module: "jayess_skia_direct3d", source: new URL("../rust/runtime/skia-direct3d.rs", import.meta.url) }],
-};
+const direct3d = win32Dependency(
+  ["Win32_Graphics_Direct3D", "Win32_Graphics_Direct3D12", "Win32_Graphics_Dxgi_Common"],
+  [{ module: "jayess_skia_direct3d", source: new URL("../rust/runtime/skia-direct3d.rs", import.meta.url) }],
+);
 
 const surface = "rasterSurface";
 const create = (symbol, parameterTypes) => ({

@@ -2,8 +2,9 @@
 
 A generator can yield inside a scene attribute, child expression, or
 component prop. Earlier interpolations run once, in source order. If a
-component prop suspends, the generator retains the selected callable and
-the earlier props. The remaining expressions run when execution resumes.
+component prop or nested child suspends, the generator retains the selected
+callables and the earlier props and interpolations. The remaining expressions
+run when execution resumes.
 
 ```jsx
 import { print } from "jayess:console";

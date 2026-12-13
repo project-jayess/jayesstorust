@@ -1,0 +1,11 @@
+{
+  "name": "standalone-cargo-probe",
+  "type": "module",
+  "jayess": {
+    "cargoManifest": "deps/Cargo.toml",
+    "rustCrates": {
+      "low": { "functions": { "left": 0 } },
+      "high": { "signatures": { "right": { "parameters": [], "result": "i16" } } }
+    }
+  }
+}

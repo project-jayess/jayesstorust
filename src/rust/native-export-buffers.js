@@ -1,5 +1,6 @@
 import { isNullableType } from "../semantic/value-types.js";
 import { disposeNativeValue } from "./native-export-release.js";
+import { ownedNativeBuffer, readNativeBuffer } from "./native-abi-buffer-runtime.js";
 
 export const bufferViewName = "JayessBufferView";
 const view = { name: bufferViewName, fields: [["data", "*const u8"], ["length", "usize"]] };
@@ -40,31 +41,9 @@ export function nativeExportBuffer(type, source, input) {
 export function nativeBufferSupport(declarations) {
   const rust = [];
   const signatures = [];
-  if (declarations.has(view.name)) rust.push(`
-unsafe fn jayess_read_buffer(value: &JayessBufferView) -> &[u8] {
-    if value.data.is_null() || value.length == 0 || value.length > isize::MAX as usize {
-        return &[];
-    }
-    unsafe { std::slice::from_raw_parts(value.data, value.length) }
-}`);
+  if (declarations.has(view.name)) rust.push(readNativeBuffer);
   if (declarations.has(owned.name)) {
-    rust.push(`
-fn jayess_make_buffer(bytes: &[u8]) -> JayessOwnedBuffer {
-    if bytes.is_empty() {
-        return JayessOwnedBuffer::default();
-    }
-    let length = bytes.len();
-    let data = Box::into_raw(Box::<[u8]>::from(bytes)).cast::<u8>();
-    JayessOwnedBuffer { data, length }
-}
-
-#[no_mangle]
-pub unsafe extern "C" fn ${freeBufferName}(buffer: JayessOwnedBuffer) {
-    if !buffer.data.is_null() {
-        let bytes = std::ptr::slice_from_raw_parts_mut(buffer.data, buffer.length);
-        unsafe { drop(Box::from_raw(bytes)) };
-    }
-}`);
+    rust.push(ownedNativeBuffer);
     signatures.push({ name: freeBufferName, parameters: [owned.name] });
   }
   return { rust, signatures };

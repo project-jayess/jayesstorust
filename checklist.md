@@ -2,18 +2,49 @@
 
 ## Pending work
 
-### Desktop application icons
-
-- [ ] Use project icons in macOS app bundles and Linux desktop launchers.
-- [ ] Embed application icons with the Windows GNU toolchain.
-
 ### Standalone compiler parity
 
-- [ ] Port the remaining Jayess syntax, static type and lifetime checks, and Rust interop to the standalone compiler.
-- [ ] Extend native project resolution and standard library coverage to match the Node.js compiler.
-- [ ] Run a consuming application built from the packed source library on Linux and macOS.
+- [ ] Track caller-dependent shapes through mutable fields and task composition. Extend dispatch and control-flow checking as stable information becomes available. [Caller-dependent field checks](docs/standalone-caller-shapes.md)
+- [ ] Refine ownership across suspending expressions, shared mutable bindings, and producer local scope exits. [Ownership checks](docs/standalone-ownership.md)
+- [ ] Port remaining standard-library modules and compiler options to the standalone library. [Standalone coverage](docs/standalone-compiler.md#current-language-coverage)
+
+### Deferred macOS work
+
+Resume native media support and run the WebView, GUI gallery, app-bundle
+launch, and packed compiler probes when macOS hardware is available.
+[Native desktop verification](docs/native-desktop-verification.md)
 
 ## Completed compiler work
+
+### Reusable Skia controls
+
+[Jayess GUI controls and runnable probes](docs/gui-controls.md)
+
+- [x] Add a reusable `Button` with hover, pressed, focus, and disabled states. Route pointer and keyboard activation through the scene and skip disabled controls during Tab traversal.
+- [x] Add a labeled `Checkbox` with initial checked and disabled props. Click the label or press Space while focused to toggle it and report the boolean change once.
+- [x] Compose controls in a JSX `ScrollArea` with independent overflow axes. Reuse hit testing, scrollbars, and editor caret follow.
+- [x] Add `TextInput` and `TextArea` with placeholders, value callbacks, single-line submission, multiline input, selection, undo, and clipboard shortcuts through the shared editor.
+- [x] Mask `TextInput type="password"` one glyph per grapheme. Share caret, selection, and scroll geometry with the editor and supply the underlying value to change and submit callbacks.
+- [x] Animate Button and Checkbox hover and press styles through scheduled scene frames. Retarget an interrupted transition from its current color and cancel pending updates on scene replacement.
+- [x] Add `Slider` for horizontal and vertical ranges. Share stepping and bounds between pointer clicks, captured drags, and keyboard input. [Slider controls](docs/gui-controls.md#sliders)
+- [x] Add a JSX `Clock` that updates at second boundaries in the system or a specified IANA time zone. Support 12- and 24-hour display, optional dates, theme settings, and refresh cancellation. [Live clocks](docs/gui-clock.md)
+- [x] Apply signed years and days in the clock's display zone and then add elapsed hours, minutes, and seconds. Verify daylight-saving and leap-day shifts.
+- [x] Share local date projection and calendar arithmetic between clocks and the date-only model. Verify ISO date parsing and year, month, and week shifts. [Date-only calendar values](docs/calendar-dates.md)
+- [x] Add a shared theme with per-control overrides for existing controls, including slider parts and select styles. Verify hit testing and editing at two scene sizes with registered and packed fonts. [GUI control themes](docs/gui-theme.md)
+- [x] Add `Select` with labeled `Option` children, selected values, disabled choices, and `onChange`. Support pointer and keyboard selection, dismissal, scrolled anchoring, and automatic reveal of the highlighted row. [Select controls](docs/gui-select.md)
+- [x] Add opt-in autocomplete for `TextInput` and `Select`. Share filtering and scrollable menus, preserve undo for text suggestions, and commit valid option values for selects. [Field autocomplete](docs/gui-autocomplete.md)
+- [x] Add inline and popover calendars for single dates, ranges, weeks, months, and years. Support one- and two-month range views and month and year navigation. [Date pickers](docs/gui-calendar.md)
+- [x] Share selectable bounds and disabled dates across typed, keyboard, and pointer calendar input. Support localized labels and week starts and theme the focus, today, range, and unavailable cells.
+- [x] Add palette, spectrum, wheel, and channel views for an RGBA selection, inline or in a swatch popover. [Color pickers](docs/gui-color.md)
+- [x] Synchronize hex, RGBA, and HSL with the visual color selection and preview. Support optional alpha, keyboard input, theme overrides, and draft Apply and Cancel.
+- [x] Verify calendar and color modes across leap-day ranges, locale changes, color and alpha retention, focus, and popover commits. [Calendar tests](test/gui-calendar.test.js) · [Color tests](test/gui-color.test.js)
+- [x] Combine the controls and picker variants in an interactive JSX gallery. Check themed input at two native Windows window sizes with a packed font. [GUI gallery](docs/gui-gallery.md)
+- [x] Add an opt-in JSX `WebView` for inline HTML, packaged pages with relative assets, and HTTP(S) URLs. Expose navigation events and page-load events. [JSX WebView](docs/webview.md)
+- [x] Integrate browser bounds, scaling, focus, and cleanup with the native window adapter. Verify styled, script-driven form interaction and localhost navigation in the Windows probe. [WebView probe](custom-test/webview/run.js)
+- [x] Build and run the native GUI gallery and WebView probes under Linux X11. Verify themed input at two window sizes and browser placement, focus, navigation, and cleanup. [Native desktop verification](docs/native-desktop-verification.md)
+- [x] Build the Windows Skia GUI full test with JSX tabs for reusable controls, Canvas drawing and fonts, image codecs, native WebP/GIF playback, and WebView2. Verify matching Rust across build modes, scaled input, and browser navigation. [Skia GUI full test](docs/skia-gui-full-test.md)
+- [x] Add native JSX video and audio players and use them in the Windows Skia full test. Verify changing Skia frames, playback, keyboard seeking, loop, mute, volume, and executable asset loading. [Media players](docs/gui-media.md)
+- [x] Add Linux native video and audio playback. Build from a fresh Cargo manifest and verify the full Skia workbench under Xvfb. [Linux media setup](docs/gui-media.md#platform-setup)
 
 ### Project package settings
 
@@ -24,6 +55,10 @@
 - [x] Read compiler settings from the `jayess` object, preserve string source entries, and use manifest settings to build a shared library.
 - [x] Include the package version in executable and shared-library artifact names by default and honor `jayess.versionedArtifacts` when disabled.
 - [x] Stage the selected image in the generated project and embed ICO or converted raster frames in Windows MSVC executables.
+- [x] Emit a target-specific resource object for Windows GNU executable icons. Verify the icon in the PE linked in GNU mode.
+- [x] Generate PNG and ICNS resources for Linux and macOS. Assemble icon-bearing desktop launchers and app bundles through the Node.js build API and verify their generated contents. [Desktop launcher and bundle outputs](docs/desktop-application-icons.md)
+- [x] Assemble the desktop launcher and app bundle through the standalone compiler library. Verify metadata, resource copies, and exclusive output creation. [Standalone artifact test](test/standalone-desktop-icon.test.js)
+- [x] Launch a generated desktop entry with GIO on Linux and verify execution from a path containing spaces, `%`, and `=`. [Native desktop verification](docs/native-desktop-verification.md)
 
 ### Standalone compiler
 
@@ -31,6 +66,69 @@
 
 - [x] Export a compiler written in Jayess through the package's `jayess` condition. Expose source-only, project generation, and native build APIs.
 - [x] Resolve relative sources and installed npm packages with exact export keys. Reuse the native JSON parser for package metadata and Cargo artifacts.
+- [x] Resolve [standalone npm export patterns](docs/standalone-compiler.md#current-language-coverage) by specificity, with fallback sources and blocked subpaths. Compile and run the package sample from the native consumer.
+- [x] Link standalone namespace imports from Jayess source packages and supported standard modules through the same export table as named imports. Verify missing members and local shadowing.
+- [x] Add standalone optional property and index reads. Skip computed keys for null receivers and diagnose writes through optional access.
+- [x] Resolve standalone default imports and exports, side-effect imports, local aliases, and named and star re-exports in dependency order. Diagnose duplicate and ambiguous exports and import cycles. [Standalone static modules](docs/standalone-modules.md)
+- [x] Initialize standalone module bindings before the entry point. Preserve live values through named and namespace imports and reject direct writes to imported bindings. [Module probe](custom-test/standalone-modules/run.js)
+- [x] Check standalone function arity and known numeric operand kinds before writing output. Validate numeric Rust argument kinds and keep runtime checks for values that require evaluation. [Standalone Rust imports](docs/standalone-rust-imports.md)
+- [x] Generate standalone Cargo dependencies and wrappers for declared `f64` Rust functions. Reuse matching crate aliases and compare Rust generation with the native build. [Rust crate probe](custom-test/standalone-rust-crate/run.js)
+- [x] Lower standalone classic `for` and `do...while` with scoped bindings, postfix numeric updates, and correct loop transfers. [Loop probe](custom-test/standalone-loops/run.js)
+- [x] Lower standalone fixed array and object spread in literal order. Copy each operand once and preserve nested value identity. [Spread probe](custom-test/standalone-spread/run.js)
+- [x] Bind standalone local array and object patterns with nested defaults and final rest. Verify classic and `for...of` loop headers and one-time source evaluation. [Pattern probe](custom-test/standalone-patterns/run.js)
+- [x] Lower standalone named callable values and expression arrows with immutable local captures. Verify lifetime after return, arity, optional calls, rest parameters, and argument spread order. [Standalone callable values](docs/standalone-callables.md)
+- [x] Implement standalone array callbacks and immutable sequence snapshots. Verify early search results, slot snapshots during callback mutation, and reduction kind checks. [Standalone array callbacks](docs/standalone-array-callbacks.md)
+- [x] Resolve Rust aliases from the package that owns the importing source, with consuming project overrides and legacy fallback. [Rust imports from installed packages](docs/standalone-rust-imports.md#rust-imports-from-installed-packages)
+- [x] Bind typed Rust scalar signatures, including nullable values and borrowed strings. Verify safe integer bounds, character conversions, and type diagnostics in both file build modes. [Standalone Rust scalar signatures](docs/standalone-rust-scalars.md)
+- [x] Handle standalone `try`, `catch`, and `finally`. Preserve typed payload identity and replay returns and loop transfers after cleanup. [Standalone exceptions](docs/standalone-exceptions.md)
+- [x] Add the `jayess:math` and `jayess:number` operations to the standalone compiler. Share call-site argument validation with Rust imports and run the numeric probe in both modes. [Numeric probe](custom-test/numeric-modules/run-standalone.js)
+- [x] Lower standalone block arrows and retain shared mutable bindings across captured closures. Verify escaping closures and isolated control flow. [Closure probe](custom-test/standalone-closures/run.js)
+- [x] Read standalone Rust dependency paths, versions, and features from Cargo manifests and emit `jayess:toml` for file-based projects. [Cargo and TOML probe](custom-test/standalone-cargo/run.js)
+- [x] Lower standalone nested template literals with ordered scalar interpolation, escaped characters, and multiline text. [Template probe](custom-test/template-literals/run-standalone.js)
+- [x] Port literal string operations to the standalone compiler and share checked repetition and Unicode padding with the Node.js emitter. [String probe](custom-test/string/run-standalone.js)
+- [x] Port native path helpers to the standalone compiler and share normalization, relative paths, and record formatting across emitters. [Path probes](docs/path.md)
+- [x] Lower standalone switches with lazy computed labels and scoped arms. Share loop and switch transfers across protected blocks. [Switch probe](custom-test/standalone-switch/run.js)
+- [x] Build versioned standalone shared libraries with scalar C exports, generated headers, and recoverable statuses. Verify ownership from a native host and compile the header as C11. [Shared library probe](docs/standalone-shared-library.md)
+- [x] Discover Rust signatures from local Cargo libraries and cached registry sources, including local re-exports and exact or locked versions. Compare transpile-only and native builds. [Standalone Cargo dependencies](docs/standalone-cargo.md#discover-rust-signatures)
+- [x] Bind standalone function and arrow parameter patterns with defaults, rest, and escaping captures. [Parameter probe](docs/standalone-parameters.md)
+- [x] Lower owned Rust vectors and fixed arrays through checked recursive conversions. Verify nullable elements and borrowed string results. [Rust collections probe](docs/standalone-rust-collections.md)
+- [x] Add standalone JSON serialization and array indexing. Share string quoting with the Node.js emitter and use JSON for direct file API settings. [Standalone JSON probe](docs/json-pretty.md)
+- [x] Lower standalone async declarations, anonymous functions, and arrows to deferred single-use tasks. Preserve eager defaults, local captures, typed throws, and awaited cleanup. [Standalone async](docs/standalone-async.md)
+- [x] Resolve uncached registry dependencies during standalone native builds. Preserve exact and locked versions, pin a resolved range, and remove temporary Cargo metadata files. [Standalone Cargo dependencies](docs/standalone-cargo.md#discover-rust-signatures)
+- [x] Export standalone fixed records and tuples through the C ABI, including nested and nullable layouts. Generate whole-result release functions and verify checked and direct calls from a native host. [Standalone aggregate ABI](docs/standalone-abi-aggregates.md)
+- [x] Convert standalone Rust `Box`, `Rc`, `Arc`, and pinned owner signatures through supported sized values. Copy results through shared views, including nested collections and borrowed strings. [Standalone Rust pointers](docs/standalone-rust-pointers.md)
+- [x] Compose standalone tasks with typed recovery, awaited cleanup, retries, and ordered sequential and concurrent batches. Preserve one-shot handles through snapshots and settlement. [Standalone task composition](docs/standalone-async-batches.md)
+- [x] Bind standalone shared Rust slices, vectors, and fixed arrays, including pinned borrows and views nested inside owning shapes. Keep temporary storage alive through result copying. [Standalone Rust collection views](docs/standalone-rust-views.md)
+- [x] Select and cancel standalone tasks with recorded readiness times, distinct one-shot handles, deadlines, and shared cancellation tokens. Verify ordered reasons, nested waits, and cancellation from a sibling task. [Standalone task selection and cancellation](docs/standalone-task-selection.md)
+- [x] Lower named standalone classes with private and public fields, methods, statics, and inheritance. Preserve receiver identity through base initialization, bound callables, and async method suspension. [Standalone classes](docs/standalone-classes.md)
+- [x] Import Rust owning and pinned pointers to unsized text and slices. Preserve nested view backing and diagnose C strings with embedded NUL bytes. [Standalone Rust owning pointers](docs/standalone-rust-pointers.md)
+- [x] Borrow standalone byte handles through shared, mutable, and pinned Rust slice, vector, and fixed-array references. Detect overlapping borrows before the call and copy returned views. [Standalone Rust byte buffers](docs/standalone-rust-bytes.md)
+- [x] Keep byte handles and guards live for shared and exclusive Rust views within owned and shared borrowed collections. [Standalone Rust byte buffers](docs/standalone-rust-bytes.md)
+- [x] Define standalone computed class fields and methods, reserve known keys, and check conflicts during class definition. [Standalone computed class declarations](docs/standalone-class-keys.md)
+- [x] Diagnose known inherited field mismatches, incompatible assignments, and computed-name overlaps during standalone transpilation. [Standalone class layouts](docs/standalone-class-layouts.md)
+- [x] Resolve standalone class layouts through named function returns, direct arguments, defaults, and awaits. Validate field initializers and definite incompatible writes before emitting either project mode. [Shape inference](docs/standalone-shape-flow.md)
+- [x] Match standalone generator input and completion against inferred scalar, class, and fresh fixed aggregate alternatives while retaining exemplar evaluation. [Generator examples](docs/standalone-shape-flow.md#generator-examples)
+- [x] Port byte ranges, shared buffers, shared encoding primitives, and synchronous, deferred, and background text and byte I/O to the standalone compiler. [Standalone file data](docs/standalone-file-data.md)
+- [x] Resolve standalone shape evidence across known indirect calls, lexical captures, class methods, and bounded recursive return summaries. Use the evidence for generator examples and field diagnostics. [Callable shapes](docs/standalone-call-shapes.md)
+- [x] Check deep standalone storage graphs without recursive traversal. Validate generator completion ownership and preserve the destination of a rejected cyclic write. [Ownership checks](docs/standalone-ownership.md)
+- [x] Port `jayess:process`, `jayess:os`, `jayess:system`, and `jayess:querystring` to the standalone compiler. Verify environment snapshots, exit status, and shared query values in both modes. [Host modules](docs/standalone-host-modules.md)
+- [x] Check standalone callable entry writes using known caller arguments and finite computed selectors, including directly consumed tasks. Preserve fixed record field names across aliases and report definite missing destinations. [Caller-dependent field checks](docs/standalone-caller-shapes.md)
+- [x] Release temporary observations when synchronous calls finish inside a standalone generator. Preserve escaping returns, typed payloads, and ownership across nested pulls. [Ownership checks](docs/standalone-ownership.md)
+- [x] Share native path, recursive filesystem, JSON, and exclusive text operations across standalone synchronous, deferred, and background APIs. [Standalone filesystem](docs/standalone-filesystem.md)
+- [x] Check caller-dependent writes in provable branches and through known task consumption via helper returns, parameters, and callable aliases. [Caller-dependent field checks](docs/standalone-caller-shapes.md)
+- [x] Match partially inferred generator examples by combining static alternatives with the evaluated shapes of unknown fields and items. [Generator examples](docs/standalone-shape-flow.md#generator-examples)
+- [x] Release temporary ownership observations during non-suspending producer expressions while preserving retained results, shared local storage, and exceptions. [Ownership checks](docs/standalone-ownership.md)
+- [x] Port standalone temporary paths and UUID helpers. Request the pinned Cargo dependency when a program references a helper that needs it. [Temporary paths](docs/filesystem-temp.md) · [UUIDs](docs/uuid.md)
+- [x] Share URL parsing, formatting, path joining, and raw query operations between the Node.js and standalone compilers. [URL helpers](docs/url.md)
+- [x] Suspend standalone functions, closures, and methods through sync and async generator cursors. Support delegation, sent values, typed cleanup, and cycle-checked storage. [Standalone generators](docs/standalone-generators.md)
+- [x] Lower labeled transfers, single-statement control bodies, ordered key snapshots, and async iterator loops. [Standalone loops](docs/standalone-loops.md)
+- [x] Run standalone iterator helpers and import owned Rust ranges with lazy per-item conversion. [Standalone iterator helpers](docs/standalone-iterators.md)
+- [x] Export standalone dictionaries and tagged unions with copied inputs, nested layouts, and whole-result release. [Dictionaries](docs/standalone-abi-dictionaries.md) · [Tagged unions](docs/standalone-abi-unions.md)
+- [x] Run named standalone functions on native threads and await worker tasks with the local scheduler. Copy transferable data, propagate exceptions, and validate module and Rust dependencies before emission. [Standalone workers](docs/standalone-workers.md)
+- [x] Share standalone worker channels, snapshot queued messages, and run and join named worker batches. [Standalone channels and work queues](docs/standalone-worker-queues.md)
+- [x] Generate standalone C layouts for sequences and resizable arrays, including nested records, nullable entries, and byte buffers. Preserve Rust ownership through fallible output conversion and release complete native results. [Standalone sequence ABI](docs/standalone-abi-sequences.md)
+- [x] Build a Windows consumer from the packed source library. Use it to build a second compiler and run a Rust-linked sample. [Native desktop verification](docs/native-desktop-verification.md)
+- [x] Run the packed compiler in Linux. Use native Cargo there to build a second compiler and execute its Rust-linked sample. [Native desktop verification](docs/native-desktop-verification.md)
 - [x] Compile and run a separate Jayess application that imports the public compiler library APIs.
 - [x] Verify deterministic Rust generation without Node.js or Cargo, and build a sample through the library using the executable path reported by Cargo.
 - [x] Install the npm tarball in a separate Windows project and run a consumer that builds a sample without Node.js on `PATH`. Check the generated consumer and sample Rust for `x86_64-unknown-linux-gnu`.
@@ -39,6 +137,8 @@
 
 Build on the existing scene model and event loop. [Scene input](docs/scene-input.md) · [Scene scrolling](docs/scene-scrolling.md) · [Renderer metrics](docs/scene-rendering-metrics.md) · [Window callbacks](docs/window-callbacks.md)
 
+- [x] Pass [nested JSX children](docs/scene-markup.md) as typed component props. Compose conditional and repeated child markup in source order and preserve element IDs, including when a generator suspends during child evaluation.
+- [x] Bind [typed JSX handler props](docs/scene-input.md#jsx-handler-props) to scene element IDs. Activate a click on a matching left press and release. Redrawing a surface replaces its declarative registrations, and events reach the current scene once.
 - [x] Forward normalized window events to scene dispatch. Keep window listeners, scene listeners, and element state explicit, and send scene mutations through incremental repaint and deferred window presentation.
 - [x] Insert committed `textInput` text and use `keyDown` for navigation, deletion, and shortcuts. Preserve host layout, dead keys, modifiers, and Unicode input.
 - [x] Add caret movement and temporary pointer selection to focused editable elements. Keep persistent XML selection independent, select all with Ctrl+A or Meta+A on selectable focused elements, and emit selection changes for clipboard actions.

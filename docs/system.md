@@ -7,3 +7,4 @@ Import `args()`, `cwd()`, `getEnv(name)`, and `hasEnv(name)` from `jayess:system
 An uncaught Jayess exception exits with status `1`. To terminate immediately with a specific status, use `exit(code)` from `jayess:process`. A shared library has no executable entry point to apply a stored status.
 
 Run `node custom-test/system/run.js` to verify both compiler modes and build the probe. It prints `42` before exiting with status `42`. The executable is saved in `custom-test/system/dist/`.
+Use `node custom-test/system/run-standalone.js` to run the standalone version.

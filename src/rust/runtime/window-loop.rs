@@ -1,6 +1,7 @@
 use crate::jayess_window::{NativeView, WindowHandle, WindowState};
 use crate::jayess_window_event::named;
 use crate::jayess_window_frame::Presenter;
+use crate::jayess_window_render_queue;
 use std::{
     cell::RefCell,
     rc::{Rc, Weak},
@@ -42,15 +43,37 @@ pub(crate) fn attach(window: &WindowHandle) {
 }
 
 pub(crate) fn pump(handle: &WindowHandle, timeout: Duration) {
-    DRIVER.with(|slot| {
-        if let Some(driver) = slot.borrow_mut().as_mut() {
-            driver
-                .event_loop
-                .pump_app_events(Some(timeout), &mut driver.app);
-        }
+    let windows = DRIVER.with(|slot| {
+        let mut driver = slot.borrow_mut();
+        let Some(driver) = driver.as_mut() else {
+            return Vec::new();
+        };
+        let windows: Vec<_> = driver
+            .app
+            .windows
+            .iter()
+            .filter_map(Weak::upgrade)
+            .collect();
+        let now = Instant::now();
+        let timeout = windows
+            .iter()
+            .filter_map(jayess_window_render_queue::deadline)
+            .fold(timeout, |remaining, deadline| {
+                remaining.min(deadline.saturating_duration_since(now))
+            });
+        let timeout = windows.iter().fold(timeout, |wait, handle| handle.borrow().children.wait(wait));
+        driver
+            .event_loop
+            .pump_app_events(Some(timeout), &mut driver.app);
+        windows
     });
     if let Some(error) = &handle.borrow().error {
         panic!("Jayess window: {error}");
+    }
+    let now = Instant::now();
+    for window in windows {
+        jayess_window_render_queue::tick(&window, now);
+        crate::jayess_window_children::place(&window);
     }
 }
 

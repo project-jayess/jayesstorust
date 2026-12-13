@@ -1,4 +1,6 @@
+pub(crate) use crate::jayess_scene_attributes::{edit_text, set_attribute, set_attributes};
 pub(crate) use crate::jayess_scene_data::Scene;
+use crate::jayess_scene_bindings::{Binding, Markup};
 use crate::jayess_scene_interaction::Interaction;
 use crate::jayess_scene_paint::{can_clip, damage, paint_scene, pixel_bounds};
 use crate::jayess_scene_scroll_state::PaneKey;
@@ -23,12 +25,20 @@ pub(crate) fn parse_scene(xml: Rc<str>) -> Rc<dyn Any> {
 }
 
 pub(crate) fn parse_scene_with_images(xml: Rc<str>, options: ImageOptions<'_>) -> Rc<dyn Any> {
-    parse(xml, options)
+    parse(&xml, options, Rc::default())
 }
 
-fn parse(xml: Rc<str>, options: ImageOptions<'_>) -> SceneHandle {
-    parse_elements(&xml)
-        .and_then(|elements| Scene::prepare(elements, Rc::new(snapshot(options)), 0))
+pub(crate) fn parse_scene_bound(markup: Rc<Markup>) -> Rc<dyn Any> {
+    parse_scene_with_images_bound(markup, (Vec::new(),))
+}
+
+pub(crate) fn parse_scene_with_images_bound(markup: Rc<Markup>, options: ImageOptions<'_>) -> Rc<dyn Any> {
+    parse(&markup.xml, options, markup.bindings.clone())
+}
+
+fn parse(xml: &str, options: ImageOptions<'_>, bindings: Rc<Vec<Binding>>) -> SceneHandle {
+    parse_elements(xml)
+        .and_then(|elements| Scene::prepare(elements, Rc::new(snapshot(options)), 0, bindings))
         .unwrap_or_else(|error| panic!("Jayess XML scene: {error}"))
 }
 
@@ -37,7 +47,18 @@ pub(crate) fn render_scene(xml: Rc<str>) -> RasterSurface {
 }
 
 pub(crate) fn render_scene_with_images(xml: Rc<str>, options: ImageOptions<'_>) -> RasterSurface {
-    let scene = parse(xml, options);
+    render(parse(&xml, options, Rc::default()))
+}
+
+pub(crate) fn render_scene_bound(markup: Rc<Markup>) -> RasterSurface {
+    render_scene_with_images_bound(markup, (Vec::new(),))
+}
+
+pub(crate) fn render_scene_with_images_bound(markup: Rc<Markup>, options: ImageOptions<'_>) -> RasterSurface {
+    render(parse(&markup.xml, options, markup.bindings.clone()))
+}
+
+fn render(scene: SceneHandle) -> RasterSurface {
     let surface = create_canvas(f64::from(scene.frame.width), f64::from(scene.frame.height));
     draw(surface, scene)
 }
@@ -59,6 +80,7 @@ fn draw(surface: RasterSurface, scene: SceneHandle) -> RasterSurface {
             .map(|attached| attached.interaction.clone())
             .unwrap_or_default();
         *interaction.pointer.borrow_mut() = Default::default();
+        *interaction.control_focus.borrow_mut() = Default::default();
         *interaction.focus.borrow_mut() = None;
         *interaction.scroll.borrow_mut() = Default::default();
         paint_scene(raster.canvas(), &scene.frame, None, &interaction);
@@ -67,60 +89,8 @@ fn draw(surface: RasterSurface, scene: SceneHandle) -> RasterSurface {
             interaction,
         }));
     }
+    crate::jayess_scene_frames::mount(&surface);
     surface
-}
-
-pub(crate) fn set_attribute(
-    surface: RasterSurface,
-    id: Rc<str>,
-    name: Rc<str>,
-    value: Rc<str>,
-) -> bool {
-    update(surface, &id, [(&*name, &*value)], false)
-}
-
-pub(crate) fn edit_text(surface: RasterSurface, id: &str, value: &str) -> bool {
-    update(surface, id, [("text", value)], true)
-}
-
-pub(crate) fn set_attributes(
-    surface: RasterSurface,
-    id: Rc<str>,
-    fields: Vec<(&str, Rc<str>)>,
-) -> bool {
-    update(
-        surface,
-        &id,
-        fields.iter().map(|(name, value)| (*name, value.as_ref())),
-        false,
-    )
-}
-
-fn update<'a>(
-    surface: RasterSurface,
-    id: &str,
-    changes: impl IntoIterator<Item = (&'a str, &'a str)>,
-    follow_caret: bool,
-) -> bool {
-    let Some(attached) = surface.borrow().attachment::<AttachedScene>() else {
-        return false;
-    };
-    let scene = &attached.model;
-    let Some(&index) = scene.ids.get(id) else {
-        return false;
-    };
-    let mut elements = scene.elements.clone();
-    for (name, value) in changes {
-        if name == "id" {
-            return false;
-        }
-        elements[index].attributes.insert(name.into(), value.into());
-    }
-    let Ok(updated) = Scene::prepare(elements, scene.images.clone(), scene.elapsed) else {
-        return false;
-    };
-    apply(surface, &attached, updated, true, follow_caret);
-    true
 }
 
 pub(crate) fn tick_animations(surface: RasterSurface, millis: f64) -> bool {
@@ -135,13 +105,13 @@ pub(crate) fn tick_animations(surface: RasterSurface, millis: f64) -> bool {
         return false;
     }
     let elapsed = scene.elapsed.saturating_add(millis as u64);
-    let Ok(updated) = Scene::prepare(scene.elements.clone(), scene.images.clone(), elapsed) else {
+    let Ok(updated) = Scene::prepare(scene.elements.clone(), scene.images.clone(), elapsed, scene.bindings.clone()) else {
         return false;
     };
     apply(surface, &attached, updated, false, false)
 }
 
-fn apply(
+pub(crate) fn apply(
     surface: RasterSurface,
     attached: &AttachedScene,
     updated: SceneHandle,
@@ -175,7 +145,8 @@ fn apply(
         .into_iter()
         .chain(changed_overlay)
         .reduce(Rect::join2);
-    let changed_views = (scene.views().has_clips() || updated.views().has_clips())
+    let changed_views = (scene.views().has_clips() || updated.views().has_clips()
+        || scene.views().has_anchors() || updated.views().has_anchors())
         && scene.views() != updated.views();
     attached
         .interaction

@@ -25,7 +25,7 @@ const predicates = new Map([
   ["set.isSet", (type) => type === "setHandle"],
   ["map.isMap", (type) => type === "mapHandle"],
   ["json.isJsonValue", (type) => type === "jsonValue"],
-  ["xml.isMarkup", (type) => type === "markup"],
+  ["xml.isMarkup", (type) => type === "markup" || type === "interactiveMarkup"],
   ["validate.isSchema", (type) => type === "validationSchema"],
   ["array.isArray", (type) => type?.kind === "array" || type?.kind === "vector"],
   ["object.isStringDictionary", (type) => type?.kind === "dictionary" && type.element === "string"],

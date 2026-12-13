@@ -17,5 +17,6 @@ The Node.js compiler accepts Jayess functions, lexical bindings, control flow, c
 | Tests and manual feature projects | [Development workflow](workflow.md) |
 | Library design and porting scope | [Standard library](standard-library.md) and [module inventory](standard-library-matrix.md) |
 | Native GUI and off-screen rendering | [Skia architecture](gui-skia.md) |
+| GUI controls, JSX, and interaction coverage | [Skia GUI component coverage](gui-components.md) |
 
 The [implementation checklist](../checklist.md) tracks pending work and completed features.

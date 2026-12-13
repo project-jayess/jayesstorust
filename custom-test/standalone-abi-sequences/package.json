@@ -1,0 +1,19 @@
+{
+  "name": "standalone-abi-sequences",
+  "type": "module",
+  "version": "1.0.0",
+  "jayess": {
+    "projectKind": "shared-library",
+    "catchExportErrors": true,
+    "exportParameters": {
+      "copy_rows": [{ "$sequence": { "$nullable": { "tag": "bytes", "label": "string", "scores": { "$sequence": "number" } } } }],
+      "append": [{ "$vector": "number" }],
+      "broken": []
+    },
+    "exportReturns": {
+      "copy_rows": { "$sequence": { "$nullable": { "tag": "bytes", "label": "string", "scores": { "$sequence": "number" } } } },
+      "append": { "$vector": "number" },
+      "broken": { "$sequence": [{ "$sequence": "string" }, "number"] }
+    }
+  }
+}

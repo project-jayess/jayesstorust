@@ -1,0 +1,10 @@
+[package]
+name = "standalone-rust-registry-probe"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+path = "src/registry.rs"
+
+[dependencies]
+dpi = "=0.1.2"

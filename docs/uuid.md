@@ -7,3 +7,6 @@
 `isUuid` works in standalone `transpile()` output. Programs that call `v4()` use `transpileFile()` to generate Rust and a Cargo manifest or `compileFile()` to build the executable.
 
 Run `node custom-test/uuid/run.js` to verify both project modes and build the native probe. It prints `42` and saves the executable in `custom-test/uuid/dist/`.
+
+The [standalone temporary-path probe](filesystem-temp.md) also exercises
+both UUID helpers and the shared manifest dependency.

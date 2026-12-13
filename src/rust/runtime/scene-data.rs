@@ -1,3 +1,4 @@
+use crate::jayess_scene_bindings::{self as bindings, Binding};
 use crate::jayess_scene_image::Images;
 use crate::jayess_scene_model::{normalize, SceneFrame};
 use crate::jayess_scene_scroll_state::PaneKey;
@@ -14,6 +15,7 @@ pub(crate) struct Scene {
     pub(crate) frame: SceneFrame,
     pub(crate) images: Rc<Images>,
     pub(crate) elapsed: u64,
+    pub(crate) bindings: Rc<Vec<Binding>>,
 }
 
 impl Scene {
@@ -21,21 +23,32 @@ impl Scene {
         elements: Vec<Element>,
         mut images: Rc<Images>,
         elapsed: u64,
+        bindings: Rc<Vec<Binding>>,
     ) -> Result<Rc<Self>, String> {
         let frame = normalize(&elements, &mut images, elapsed)?;
-        let ids = elements
+        let ids: BTreeMap<String, usize> = elements
             .iter()
             .enumerate()
             .filter_map(|(index, element)| {
                 element.attributes.get("id").map(|id| (id.clone(), index))
             })
             .collect();
+        for owner in elements
+            .iter()
+            .filter_map(|element| element.attributes.get("focus-owner"))
+        {
+            if !ids.contains_key(owner.as_str()) {
+                return Err(format!("focus owner '{owner}' requires an element id"));
+            }
+        }
+        bindings::validate(&bindings, &ids)?;
         Ok(Rc::new(Self {
             elements,
             ids,
             frame,
             images,
             elapsed,
+            bindings,
         }))
     }
 
@@ -68,6 +81,16 @@ impl Scene {
 
     pub(crate) fn element(&self, id: &str) -> Option<&Element> {
         self.ids.get(id).map(|&index| &self.elements[index])
+    }
+
+    pub(crate) fn focus_owner(&self, id: &str) -> Option<&str> {
+        self.element(id)?.attributes.get("focus-owner").map(String::as_str)
+    }
+
+    pub(crate) fn accepts_activation(&self, id: &str) -> bool {
+        self.element(id).is_some_and(|element| {
+            element.attributes.get("disabled").map(String::as_str) != Some("true")
+        })
     }
 
     pub(crate) fn paint_order(

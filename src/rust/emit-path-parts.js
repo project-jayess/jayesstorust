@@ -1,4 +1,5 @@
 import { emitAggregate } from "./emit-object.js";
+import { formatPath } from "./path-lexical-runtime.js";
 
 export function emitParsePath(value) {
   const fromPath = (code) => `std::rc::Rc::<str>::from(${code}.to_string_lossy().into_owned())`;
@@ -19,14 +20,9 @@ export function emitParsePath(value) {
 
 export function emitFormatPath(value) {
   return `{
+    ${formatPath}
     let (root, dir, base, ext, name) = ${value};
-    let mut path = std::path::PathBuf::from(if dir.is_empty() { &*root } else { &*dir });
-    if !base.is_empty() {
-      path.push(&*base);
-    } else if !name.is_empty() || !ext.is_empty() {
-      let dot = if ext.is_empty() || ext.starts_with('.') { "" } else { "." };
-      path.push(format!("{}{}{}", name, dot, ext));
-    }
+    let path = jayess_format_path(&root, &dir, &base, &ext, &name);
     std::rc::Rc::<str>::from(path.to_string_lossy().into_owned())
   }`;
 }

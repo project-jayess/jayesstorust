@@ -6,8 +6,8 @@ use crate::jayess_scene_style::Style;
 use crate::jayess_scene_text_focus::Overlay;
 use crate::jayess_scene_text_font::SceneFont;
 use crate::jayess_scene_text_layout::TextLayout;
-use crate::jayess_scene_text_lines::normalize_newlines;
 use crate::jayess_scene_text_options::TextOptions;
+use crate::jayess_scene_text_presentation::Presentation;
 use crate::jayess_scene_viewport::{Offset, Viewport, ATTRIBUTES as OVERFLOW_ATTRIBUTES};
 use crate::jayess_xml_tree::Element;
 use skia_safe::{Canvas, Color, Paint, Rect};
@@ -17,6 +17,7 @@ use std::rc::Rc;
 pub(crate) struct Text {
     pub(crate) content: Rc<str>,
     pub(crate) options: TextOptions,
+    presentation: Option<Presentation>,
     font: SceneFont,
     padding: f32,
     horizontal: f32,
@@ -35,6 +36,9 @@ pub(crate) const TEXT_ATTRIBUTES: &[&str] = &[
     "text-align-y",
     "text-wrap",
     "text-input",
+    "text-single-line",
+    "text-password",
+    "placeholder",
     "mouse-select",
     "text-select",
 ];
@@ -67,6 +71,7 @@ pub(crate) fn normalize(
             fill: Color::TRANSPARENT,
             outline: Color::TRANSPARENT,
             thickness: 0.0,
+            gradient: None,
         },
         shadow: None,
         label: None,
@@ -74,7 +79,7 @@ pub(crate) fn normalize(
 }
 
 pub(crate) fn label(element: &Element) -> Result<Option<Text>, String> {
-    if ["text", "text-input", "mouse-select", "text-select"]
+    if ["text", "text-input", "mouse-select", "text-select", "placeholder"]
         .iter()
         .chain(OVERFLOW_ATTRIBUTES)
         .any(|name| element.attributes.contains_key(*name))
@@ -109,10 +114,14 @@ fn parse_text(element: &Element, label: bool) -> Result<Text, String> {
         .attributes
         .get("text")
         .map_or_else(|| element.text.trim(), String::as_str);
-    let content = normalize_newlines(source);
+    let (options, content) = TextOptions::parse(element, source)?;
+    let wrap = wrap && !options.single_line;
+    let placeholder = element.attributes.get("placeholder").map_or("", String::as_str);
+    let presentation = Presentation::new(&content, options.masked, placeholder);
     Ok(Text {
-        options: TextOptions::parse(element, &content)?,
-        content: Rc::from(content),
+        options,
+        content,
+        presentation,
         font: SceneFont::select(family, requested_size),
         padding,
         horizontal: alignment(element, "text-align-x", ["left", "center", "right"], label)?,
@@ -149,7 +158,7 @@ impl Text {
                     .enabled()
                     .into_iter()
                     .any(|enabled| enabled)
-                || (self.color.a() > 0 && !self.content.is_empty())))
+                || (self.color.a() > 0 && (!self.content.is_empty() || self.presentation.is_some()))))
         .then_some(content)
     }
 
@@ -165,6 +174,7 @@ impl Text {
                     self.wrap,
                     self.horizontal,
                     self.vertical,
+                    self.presentation.as_ref(),
                 );
                 let size = layout.size();
                 (layout, size)

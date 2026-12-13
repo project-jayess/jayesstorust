@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="page.css">
+<title>Packaged WebView form</title>
+<main>
+  <h1>Packaged WebView form</h1>
+  <p>Type a name, toggle the preview, and submit the form.</p>
+  <form id="sample" action="result.html">
+    <label for="name">Name</label>
+    <input id="name" name="name" autocomplete="off" required>
+    <input type="hidden" name="check" value="form">
+    <button type="submit">Submit</button>
+  </form>
+  <button type="button" id="toggle">Toggle preview</button>
+  <output id="preview" aria-live="polite">Preview is off</output>
+  <p><a href="#end">Jump to the bottom</a></p>
+  <div class="scroll-gap" aria-hidden="true"></div>
+  <p id="end">End of the scrollable page. <a href="#">Back to top</a></p>
+</main>
+<script src="form.js"></script>
+</html>

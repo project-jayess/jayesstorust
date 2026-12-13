@@ -1,0 +1,10 @@
+[package]
+name = "scope-twentythree-catalog"
+version = "0.0.0"
+edition = "2021"
+
+[lib]
+path = "native/src/lib.rs"
+
+[dependencies]
+arithmetic = { package = "scope-twentythree", path = "native" }

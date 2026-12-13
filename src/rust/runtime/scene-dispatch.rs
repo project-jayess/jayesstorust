@@ -23,7 +23,7 @@ pub(crate) fn dispatch(surface: RasterSurface, fields: InputFields) -> Rc<Vec<Ev
         &positions,
         &mut events,
     ) {
-        interaction.emit(&surface, &events);
+        interaction.emit(&surface, &events, &attached.model.bindings);
         return Rc::new(events);
     }
     let target = match input.kind.as_ref() {
@@ -38,14 +38,21 @@ pub(crate) fn dispatch(surface: RasterSurface, fields: InputFields) -> Rc<Vec<Ev
             .borrow_mut()
             .update(&input, target.clone()),
     );
+    let navigation = interaction.control_focus.borrow_mut()
+        .update(&attached.model, &input, target.as_ref(), &mut events);
+    crate::jayess_scene_control_events::collect(&attached, &input, &mut events);
+    events.retain(|event| {
+        let fields = event.borrow();
+        fields.0.as_ref() != "click" || attached.model.accepts_activation(&fields.1)
+    });
     crate::jayess_scene_text_edit::dispatch(
         &surface,
         &attached,
         &input,
         &positions,
-        target.as_ref(),
+        navigation.as_ref().or(target.as_ref()),
         &mut events,
     );
-    interaction.emit(&surface, &events);
+    interaction.emit(&surface, &events, &attached.model.bindings);
     Rc::new(events)
 }

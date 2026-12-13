@@ -1,5 +1,7 @@
+import { join } from "node:path";
 import { cargoCrate, cargoProject, packageCargoProject } from "./cargo-project.js";
-import { readProjectCrates } from "./project-crates.js";
+import { readProjectCrates, resolveCratePaths } from "./project-crates.js";
+import { readProjectPackage } from "./project-package.js";
 
 export function rustImportDeclarations(entryPath, { cargoManifest, rustCrates, registrySources }) {
   const packageProjects = new Map();
@@ -15,11 +17,23 @@ export function rustImportDeclarations(entryPath, { cargoManifest, rustCrates, r
     };
   }
 
+  function packageDeclarations(root) {
+    const pkg = readProjectPackage(entryPath, join(root, "package.json"));
+    const explicit = pkg?.settings.rustCrates === undefined
+      ? {} : resolveCratePaths(pkg.settings.rustCrates, pkg.filename);
+    let cargo;
+    return (name) => {
+      if (Object.hasOwn(explicit, name)) return explicit[name];
+      cargo ??= cachedProject(() => packageCargoProject(root));
+      return cargo(name);
+    };
+  }
+
   return (name, packageRoot) => {
     if (Object.hasOwn(rustCrates, name)) return rustCrates[name];
     if (packageRoot) {
       if (!packageProjects.has(packageRoot)) {
-        packageProjects.set(packageRoot, cachedProject(() => packageCargoProject(packageRoot)));
+        packageProjects.set(packageRoot, packageDeclarations(packageRoot));
       }
       const definition = packageProjects.get(packageRoot)(name);
       if (definition) return definition;

@@ -4,15 +4,25 @@ use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::rc::Rc;
 
-#[derive(Clone)]
 pub enum V {
     Null,
     Bool(bool),
     Number(f64),
     Text(Rc<str>),
+    Bytes(Rc<RefCell<Vec<u8>>>),
     Json(JsonValue),
     Array(Rc<RefCell<Vec<V>>>, bool),
-    Record(Rc<RefCell<BTreeMap<String, V>>>),
+    Sequence(Rc<Vec<V>>),
+    Record(Rc<Record>),
+    Dictionary(Rc<RefCell<BTreeMap<String, V>>>),
+    Class(&'static Class),
+    Instance(Rc<Instance>),
+    Callable(Callable),
+    Task(Task),
+    Cursor(Cursor),
+    Thread(ThreadHandle),
+    Channel(Channel),
+    Cancellation(JayessControlToken),
 }
 
 impl V {
@@ -21,26 +31,17 @@ impl V {
     }
 
     pub fn array(items: Vec<Self>) -> Self {
-        Self::Array(Rc::new(RefCell::new(items)), false)
+        Self::Array(Rc::new(RefCell::new(items)), false).observed()
     }
 
     pub fn resizable(items: Vec<Self>) -> Self {
-        Self::Array(Rc::new(RefCell::new(items)), true)
+        Self::Array(Rc::new(RefCell::new(items)), true).observed()
     }
 
-    pub fn record(entries: Vec<(&str, Self)>) -> Self {
-        Self::Record(Rc::new(RefCell::new(
-            entries.into_iter().map(|(key, value)| (key.to_owned(), value)).collect()
-        )))
+    pub fn sequence(items: Vec<Self>) -> Self {
+        Self::Sequence(Rc::new(items)).observed()
     }
-}
 
-pub fn fault(message: &str) -> ! {
-    std::panic::resume_unwind(Box::new(message.to_owned()))
-}
-
-pub fn raise(value: V) -> ! {
-    fault(&scalar(&value))
 }
 
 pub fn scalar(value: &V) -> String {
@@ -61,27 +62,65 @@ pub fn number(value: &V) -> f64 {
     match value { V::Number(value) => *value, _ => fault("Expected a number") }
 }
 
+fn value_kind(value: &V) -> &'static str {
+    match value {
+        V::Null => "null",
+        V::Bool(_) => "boolean",
+        V::Number(_) => "number",
+        V::Text(_) => "string",
+        V::Bytes(_) => "bytes",
+        V::Json(_) => "json",
+        V::Array(..) => "array",
+        V::Sequence(_) => "sequence",
+        V::Record(_) | V::Instance(_) => "record",
+        V::Dictionary(_) => "dictionary",
+        V::Class(_) => "class",
+        V::Callable(_) => "function",
+        V::Task(_) => "task",
+        V::Cursor(cursor) => if cursor.0.asynchronous { "asyncIterator" } else { "iterator" },
+        V::Thread(_) => "threadHandle",
+        V::Channel(_) => "channel",
+        V::Cancellation(_) => "cancellationToken",
+    }
+}
+
 pub fn truthy(value: &V) -> bool {
     match value {
         V::Null => false,
         V::Bool(value) => *value,
         V::Number(value) => *value != 0.0 && !value.is_nan(),
         V::Text(value) => !value.is_empty(),
+        V::Bytes(_) => !borrow_bytes(value).is_empty(),
         V::Json(_) => true,
         V::Array(values, _) => !values.borrow().is_empty(),
-        V::Record(values) => !values.borrow().is_empty(),
+        V::Sequence(values) => !values.is_empty(),
+        V::Record(record) => !record.keys.is_empty(),
+        V::Dictionary(values) => !values.borrow().is_empty(),
+        V::Instance(value) => value.fields.has_fields(),
+        V::Class(_) | V::Callable(_) | V::Task(_) | V::Cursor(_) | V::Thread(_) | V::Channel(_) | V::Cancellation(_) => true,
     }
 }
 
-fn equals(left: &V, right: &V) -> bool {
+pub fn equals(left: &V, right: &V) -> bool {
     match (left, right) {
         (V::Null, V::Null) => true,
         (V::Bool(a), V::Bool(b)) => a == b,
         (V::Number(a), V::Number(b)) => a == b,
         (V::Text(a), V::Text(b)) => a == b,
+        (V::Bytes(a), V::Bytes(b)) => Rc::ptr_eq(a, b),
         (V::Json(a), V::Json(b)) => a == b,
         (V::Array(a, _), V::Array(b, _)) => Rc::ptr_eq(a, b),
+        (V::Sequence(a), V::Sequence(b)) => Rc::ptr_eq(a, b),
         (V::Record(a), V::Record(b)) => Rc::ptr_eq(a, b),
+        (V::Dictionary(a), V::Dictionary(b)) => Rc::ptr_eq(a, b),
+        (V::Instance(a), V::Instance(b)) => Rc::ptr_eq(a, b),
+        (V::Class(a), V::Class(b)) => std::ptr::eq(*a, *b),
+        (V::Callable(a), V::Callable(b)) => a.equal(b),
+        (V::Task(a), V::Task(b)) => a.equal(b),
+        (V::Cursor(a), V::Cursor(b)) => a.equal(b),
+        (V::Thread(a), V::Thread(b)) => a.equal(b),
+        (V::Channel(a), V::Channel(b)) => a.equal(b),
+        (V::Cancellation(a), V::Cancellation(b)) => Arc::ptr_eq(a, b),
         _ => false,
     }
 }
@@ -115,12 +154,5 @@ fn index(value: &V) -> Option<usize> {
         .then_some(value as usize)
 }
 
-fn as_array(value: &V) -> &Rc<RefCell<Vec<V>>> {
-    match value { V::Array(values, _) => values, _ => fault("Expected an array") }
-}
-
-fn mutable_array(value: &V) -> &Rc<RefCell<Vec<V>>> {
-    match value { V::Array(values, true) => values, _ => fault("Expected a resizable array") }
-}
 `;
 }

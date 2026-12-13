@@ -3,6 +3,7 @@ import { basename, dirname, join } from "node:path";
 import { promisify } from "node:util";
 import { generateProject } from "./transpile-file.js";
 import { copyVersionedArtifact } from "./versioned-artifact.js";
+import { writeDesktopArtifact } from "./desktop-artifact.js";
 import { cargoErrorMessage } from "./cargo-error.js";
 import { fetchCargoSource } from "./fetch-cargo-source.js";
 import { MissingRegistrySource, registrySourceKey, registrySourcesOption } from "../modules/registry-source.js";
@@ -23,11 +24,13 @@ export async function compileFile(entryFilename, targetDirname, options) {
       registrySources.set(key, await fetchCargoSource(targetDirname, missing));
     }
   }
-  const { project, version } = generated;
+  const { project, version, appName } = generated;
   const root = dirname(project.manifestPath);
-  const built = await buildProject(project, join(root, "target"), project.headerPath !== undefined);
+  const { buildScriptOutput, ...built } = await buildProject(project, join(root, "target"), project.headerPath !== undefined);
   const artifact = built.libraryPath ? "libraryPath" : "executablePath";
-  return { ...built, [artifact]: copyVersionedArtifact(built[artifact], root, version) };
+  const path = copyVersionedArtifact(built[artifact], root, version);
+  const desktop = appName === undefined ? {} : writeDesktopArtifact(root, path, buildScriptOutput, appName);
+  return { ...built, [artifact]: path, ...desktop };
 }
 
 export async function buildProject(project, targetDirname, sharedLibrary = false) {
@@ -47,12 +50,14 @@ export async function buildProject(project, targetDirname, sharedLibrary = false
     throw new Error(cargoErrorMessage(error), { cause: error });
   }
 
+  const buildScripts = new Map();
   for (const line of output.stdout.trim().split(/\r?\n/u)) {
     if (!line.startsWith("{")) continue;
     const message = JSON.parse(line);
+    if (message.reason === "build-script-executed") buildScripts.set(message.package_id, message.out_dir);
     if (message.reason !== "compiler-artifact" || message.target.src_path !== project.entryPath) continue;
     if (message.executable) {
-      return { ...project, executablePath: message.executable };
+      return { ...project, executablePath: message.executable, buildScriptOutput: buildScripts.get(message.package_id) };
     }
     if (sharedLibrary && message.target.crate_types.includes("cdylib")) {
       const libraryPath = message.filenames.find((filename) => /\.(?:dll|dylib|so)$/u.test(filename));

@@ -1,0 +1,2 @@
+[dependencies]
+buffers = { package = "jayess-probe-byte-rows", path = "native" }

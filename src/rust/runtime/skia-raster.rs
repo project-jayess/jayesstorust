@@ -1,4 +1,5 @@
 use crate::jayess_canvas_state::CanvasState;
+use crate::jayess_raster_frames::RasterFrames;
 use skia_safe::{BlendMode, Canvas, Color, EncodedImageFormat, Image, Paint, Rect, Surface};
 use std::{
     any::Any,
@@ -24,6 +25,7 @@ pub(crate) struct Raster {
     pub(crate) state: CanvasState,
     attachment: Option<Rc<dyn Any>>,
     attachment_changed: bool,
+    pub(crate) frames: RasterFrames,
 }
 
 impl Raster {
@@ -54,6 +56,7 @@ impl Raster {
 
     pub(crate) fn canvas(&mut self) -> &Canvas {
         self.attachment_changed = true;
+        self.frames.dirty();
         self.surface.canvas()
     }
 
@@ -110,6 +113,7 @@ pub(crate) fn from_surface(
         state: CanvasState::default(),
         attachment: None,
         attachment_changed: false,
+        frames: RasterFrames::default(),
     }))
 }
 

@@ -1,0 +1,2 @@
+[dependencies]
+views = { package = "jayess-probe-views", path = "native" }

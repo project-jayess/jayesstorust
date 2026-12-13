@@ -18,7 +18,14 @@ pub(crate) fn attrs(element: &Element, allowed: &[&str]) -> Result<(), String> {
         return Err(format!("text content in <{}> is unsupported", element.name));
     }
     for name in element.attributes.keys() {
-        if !allowed.contains(&name.as_str()) {
+        if matches!(name.as_str(), "disabled" | "focusable") {
+            flag(element, name, false)?;
+        } else if name == "pointer-events" {
+            let value = element.attributes[name].as_str();
+            if !matches!(value, "auto" | "none" | "bounding-box") {
+                return Err("'pointer-events' requires auto, none, or bounding-box".into());
+            }
+        } else if name != "focus-owner" && !allowed.contains(&name.as_str()) {
             return Err(format!(
                 "unsupported '{}' attribute on <{}>",
                 name, element.name

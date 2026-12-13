@@ -1,16 +1,21 @@
 use crate::jayess_scene_geometry::{color, number};
+use crate::jayess_scene_gradient::{self, Gradient};
 use crate::jayess_xml_tree::Element;
 use skia_safe::{Color, Vector};
 
-#[derive(PartialEq, Clone, Copy)]
+#[derive(PartialEq, Clone)]
 pub(crate) struct Style {
     pub(crate) fill: Color,
     pub(crate) outline: Color,
     pub(crate) thickness: f32,
+    pub(crate) gradient: Option<Gradient>,
 }
 
 pub(crate) fn style(element: &Element) -> Result<Style, String> {
-    let default_fill = if element.name == "pixel" {
+    let gradient = jayess_scene_gradient::parse(element)?;
+    let default_fill = if gradient.is_some() {
+        Color::WHITE
+    } else if element.name == "pixel" {
         Color::BLACK
     } else {
         Color::TRANSPARENT
@@ -27,6 +32,7 @@ pub(crate) fn style(element: &Element) -> Result<Style, String> {
         fill: faded(fill, opacity),
         outline: faded(outline, opacity * outline_opacity),
         thickness,
+        gradient,
     })
 }
 

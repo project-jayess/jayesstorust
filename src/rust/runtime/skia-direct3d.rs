@@ -1,7 +1,7 @@
 #![cfg(windows)]
 
 use crate::jayess_skia_raster::{from_surface, RasterSurface, SurfaceDevice};
-use jayess_windows_d3d::Win32::Graphics::{
+use jayess_windows::Win32::Graphics::{
     Direct3D::D3D_FEATURE_LEVEL_11_0,
     Direct3D12::{D3D12CreateDevice, ID3D12Device},
     Dxgi::{CreateDXGIFactory1, IDXGIAdapter1, IDXGIFactory1, DXGI_ADAPTER_FLAG_SOFTWARE},

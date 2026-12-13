@@ -2,6 +2,8 @@
 
 Set `autoplay="true"` on a file-backed image to decode its frames and play them using the scene's explicit clock. Without autoplay, an image shows its first frame. Raster handles supplied in the `images` map remain static.
 
+Animated WebP files use the same frame decoder as `image.loadAnimatedWebp`. Scene playback uses its explicit clock and playback attributes for those frames.
+
 ```xml
 <image src="./spinner.gif" autoplay="true" loopcount="2" w="32" h="32"/>
 ```

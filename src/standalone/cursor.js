@@ -7,7 +7,11 @@ export function cursor(tokens, filename, index) {
 }
 
 export function peek(state) {
-  return get(state.tokens, state.index) ?? { kind: "end", text: "", line: 1, column: 1 };
+  return ahead(state, 0);
+}
+
+export function ahead(state, distance) {
+  return get(state.tokens, state.index + distance) ?? { kind: "end", text: "", line: 1, column: 1 };
 }
 
 export function take(state) {

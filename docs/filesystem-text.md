@@ -10,6 +10,9 @@ Import `jayess:fs` to read, write, append, or check text files from a native Jay
 | `writeNewTextSync(path, text)` | Creates a new file exclusively and returns `null`. Throws if the path already exists. |
 | `appendTextSync(path, text)` | Creates a file if needed and appends text. Returns `null`. |
 
+Pass `true` as the third argument to `writeNewTextSync` to request Unix
+mode `0755` at creation, subject to the process umask.
+
 Paths and contents are strings. Relative paths resolve from the native program's working directory. Parent directories must already exist for writes and appends. An I/O failure or invalid UTF-8 throws a string with the operation name and the OS or Rust error. Handle it with `try/catch`.
 
 ```js

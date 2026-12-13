@@ -7,6 +7,7 @@ import { nativeRelease } from "./native-export-release.js";
 import { isNativeExportUnion } from "./native-export-union.js";
 import { nativeIntegerParameter, nativeIntegerResult } from "./emit-native-integer.js";
 import { canAssign } from "../semantic/value-types.js";
+import { convertValue } from "./emit-union.js";
 
 export function emitNativeExports(module, initialize, catchExportErrors = false) {
   if (!module.exportsByName.size) module.fail({ offset: 0 }, "A shared library requires at least one function export");
@@ -18,7 +19,7 @@ export function emitNativeExports(module, initialize, catchExportErrors = false)
     for (const type of nested ?? (declaration ? [declaration] : [])) declarations.set(type.name, type);
   };
   for (const [name, signature] of module.nativeExports) {
-    const { fn, parameters: integers, result } = signature;
+    const { fn, parameters: integers, result, expectedReturn } = signature;
     const parameters = fn.argumentTypes.map((type, index) => integers[index]
       ? nativeIntegerParameter(integers[index], `arg_${index}`) : nativeExportShape(type, `arg_${index}`, name, index));
     parameters.forEach(declare);
@@ -31,7 +32,12 @@ export function emitNativeExports(module, initialize, catchExportErrors = false)
     if (!catchExportErrors && (result || integers.some((integer) => integer?.wide))) {
       module.fail(fn.name, `Export '${name}' requires catchExportErrors for checked integer conversion`);
     }
-    const value = result ? nativeIntegerResult(result, call, fn.returnType) : nativeExportShape(fn.returnType, call, name);
+    if (expectedReturn && !canAssign(fn.returnType, expectedReturn)) {
+      module.fail(fn.name, `Export '${name}' does not return the declared ABI type`);
+    }
+    const returned = expectedReturn ? convertValue(call, fn.returnType, expectedReturn) : call;
+    const value = result ? nativeIntegerResult(result, call, fn.returnType)
+      : nativeExportShape(expectedReturn ?? fn.returnType, returned, name);
     if (!nativeExportName(name) || !value || fn.dependency) {
       module.fail(fn.name ?? { offset: 0 }, `Export '${name}' requires a C identifier and a supported scalar, nullable scalar return, or fixed aggregate of ABI scalars`);
     }

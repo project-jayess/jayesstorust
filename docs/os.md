@@ -14,3 +14,4 @@ Import these functions from `jayess:os`. They use Rust's standard library and ar
 Platform and architecture describe the compiled target. Directory and hostname values are read at runtime. An environment value or directory path that cannot be represented as UTF-8 raises a catchable Jayess exception.
 
 Run `node custom-test/os/run.js` to transpile, compile, and run a probe that prints the platform, architecture, and `42`. The executable is saved in `custom-test/os/dist/`.
+Use `node custom-test/os/run-standalone.js` to run the standalone version.

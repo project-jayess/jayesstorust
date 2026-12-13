@@ -1,13 +1,14 @@
 import { emitThrow } from "./emit-exceptions.js";
 import { emitAggregate } from "./emit-object.js";
 import { emitExitStatus } from "./emit-exit-status.js";
+import { invalidEnvironmentKey } from "./host-process-values.js";
 
 export function emitProcess(operation, [arg]) {
   const invalidText = emitThrow(`"${operation}: value is not UTF-8"`);
   const string = (value) => `std::rc::Rc::<str>::from(${value}.into_string().unwrap_or_else(|_| { ${invalidText} }))`;
   const lookup = (result) => `{
     let key = ${arg};
-    if key.is_empty() || key.contains(['=', '\\0']) {
+    if ${invalidEnvironmentKey("key")} {
       ${emitThrow(`"${operation}: invalid environment key"`)}
     }
     let value = std::env::var_os(&*key);

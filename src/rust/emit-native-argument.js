@@ -8,6 +8,11 @@ export function emitNativeArgument(arg, projection, emitExpression) {
 
 function emitProjection(code, type, projection, emitExpression) {
   if (!projection) return code;
+  if (projection.kind === "sceneMarkup") {
+    const wrap = (value, member) => member === "interactiveMarkup" ? value
+      : `crate::jayess_scene_bindings::Markup::plain(${value})`;
+    return type.kind === "union" ? matchUnion(code, type, "markup", wrap) : wrap(code, type);
+  }
   if (projection.kind === "convert") return convertValue(code, type, projection.target);
   if (projection.kind === "defaults") {
     const fields = projection.fields.map((field) => `${emitFallback(field, emitExpression)},`);

@@ -40,5 +40,6 @@ export function generateProject(entryFilename, targetDirname, overrides = {}) {
   const icon = main ? projectIcon(pkg) : undefined;
   const project = emitProject(graph, main, reachable, sharedLibrary, catchExportErrors, icon);
   const paths = writeProject(targetDirname, { ...project, assets: [...assets, ...project.assets] });
-  return { project: paths, version };
+  const appName = icon ? (typeof pkg.manifest.name === "string" ? pkg.manifest.name : "") : undefined;
+  return { project: paths, version, appName };
 }
