@@ -1,20 +1,28 @@
 import { readFileSync } from "node:fs";
 import { quotedString } from "./value-types.js";
-import { iconBuildSources } from "./application-icon-build.js";
+import { cefIconBuildSource, iconBuildSources } from "./application-icon-build.js";
 import { iconImageDependency } from "./application-icon-format.js";
+import { cefBundleSources, cefLinkerSetup } from "./cef-build.js";
 
-export function nativeBuild(dependencies, icon) {
+export function nativeBuild(dependencies, icon, cef, consoleEnabled) {
   const libraries = [...dependencies].flatMap(({ nativeLibrary }) => nativeLibrary ?? []);
-  if (!libraries.length && !icon) return { assets: [] };
+  if (!libraries.length && !icon && !cef) return { assets: [] };
   const assets = new Map();
   const statements = [];
+  const iconFile = icon ? `jayess_app_icon${icon.extension}` : "";
+  if (cef) {
+    statements.push(cefLinkerSetup(consoleEnabled, iconFile).trimEnd());
+    for (const filename of cefBundleSources) {
+      assets.set(filename, readFileSync(new URL(`./build/${filename}`, import.meta.url), "utf8"));
+    }
+  }
   if (icon) {
     const ico = icon.extension === ".ico";
-    const filename = `jayess_app_icon${icon.extension}`;
     dependencies.add(iconImageDependency());
-    assets.set(filename, icon.bytes);
-    for (const source of iconBuildSources(ico)) assets.set(source.filename, source.source);
-    statements.push(`    jayess_icon_build::embed(${quotedString(`src/${filename}`)});`);
+    assets.set(iconFile, icon.bytes);
+    for (const source of iconBuildSources(ico, cef)) assets.set(source.filename, source.source);
+    if (cef) assets.set(cefIconBuildSource.filename, cefIconBuildSource.source);
+    statements.push(`    jayess_icon_build::embed(${quotedString(`src/${iconFile}`)});`);
   }
   for (const { name, files } of libraries) {
     const compiler = ["cc::Build::new()"];

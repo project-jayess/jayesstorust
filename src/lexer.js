@@ -7,10 +7,10 @@ const keywords = new Set(
     "this throw true try typeof var void while with yield").split(" "),
 );
 
-export function* tokenize(source, filename, offset = 0, templateContext = []) {
+export function* tokenize(source, filename, offset = 0, templateContext = [],
+  fail = (at, message) => { throw syntaxError(source, filename, at, message); }) {
   // Each suspended text segment records its interpolation's nested brace depth.
   const braces = [...templateContext];
-  const fail = (at, message) => { throw syntaxError(source, filename, at, message); };
   const trivia = /(?:\s+|\/\/[^\r\n\u2028\u2029]*|\/\*[\s\S]*?\*\/)+/y;
   const token = /(?<number>(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?)|(?<word>[A-Za-z_$][\w$]*)|(?<privateName>#[A-Za-z_$][\w$]*)|(?<string>"(?:[^"\\\r\n]|\\[^\r\n])*"|'(?:[^'\\\r\n]|\\[^\r\n])*')|\.\.\.|===|!==|==|!=|<=|>=|=>|&&|\|\||\?\?|\?\.(?!\d)|\+\+|--|\*\*|[\[\]().,{}=?:;<>!+*/%-]/y;
 
@@ -21,7 +21,7 @@ export function* tokenize(source, filename, offset = 0, templateContext = []) {
       continue;
     }
     if (source.startsWith("/*", offset)) {
-      throw syntaxError(source, filename, offset, "Unterminated block comment");
+      fail(offset, "Unterminated block comment");
     }
     const continuation = source[offset] === "}" && braces.at(-1) === 0;
     if (source[offset] === "`" || continuation) {
@@ -35,7 +35,7 @@ export function* tokenize(source, filename, offset = 0, templateContext = []) {
     token.lastIndex = offset;
     const match = token.exec(source);
     if (!match) {
-      throw syntaxError(source, filename, offset, `Unexpected character ${JSON.stringify(source[offset])}`);
+      fail(offset, `Unexpected character ${JSON.stringify(source[offset])}`);
     }
     const [value] = match;
     let kind = "token";

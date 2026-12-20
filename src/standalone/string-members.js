@@ -16,7 +16,7 @@ export function stringMembers() {
     add(members, name, "boolean", 2, "string", "string");
   }
   for (const name of ["replaceFirst", "replaceAll"]) {
-    add(members, name, "string", 3, "string", "string", "string");
+    add(members, name, "string", 3, "string", "string|regexHandle", "string");
   }
   for (const name of ["padStart", "padEnd"]) {
     add(members, name, "string", 2, "string", "number", "string");

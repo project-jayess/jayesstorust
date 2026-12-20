@@ -7,7 +7,7 @@ const members = [
   "null", "boolean", "number", "string", "bytes", ...closedDataValues,
   "cancellationToken", "timerToken", "watchHandle", "fileReadStream", "fileWriteStream",
   "tcpSocket", "tcpListener", "processHandle", "subprocessStream",
-  "hashHandle", "kvHandle", "skiaAnimation", "skiaScene",
+  "hashHandle", "kvHandle",
   ...dataElementTypes.map((element) => ({ kind: "dictionary", element })),
   { kind: "vector", element: "number" },
   ...dataElementTypes.map(sequenceType),
@@ -15,7 +15,7 @@ const members = [
 export const collectionMemberDescription =
   "scalars, markup, byte buffers, parsed JSON values, validation schemas, dates, cancellation tokens, timer tokens, filesystem watchers, file streams, " +
   "TCP sockets, polling TCP listeners, subprocess handles, subprocess readers, regular expressions, incremental hashes, " +
-  "key-value stores, Skia animations, Skia scenes, resizable numeric arrays, or dictionaries and immutable sequences " +
+  "key-value stores, resizable numeric arrays, or dictionaries and immutable sequences " +
   "of strings, numbers, booleans, byte buffers, markup, parsed JSON values, validation schemas, dates, or regular expressions with optional null entries";
 export const collectionMember = joinTypes(members);
 export const isCollectionMember = (type) =>

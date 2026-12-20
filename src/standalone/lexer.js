@@ -1,8 +1,10 @@
-import { join, mutable, pop, push } from "jayess:array";
+import { get, join, length, mutable, pop, push } from "jayess:array";
 import { includes } from "jayess:string";
 import { input, current, ahead, advance, lexError } from "./lex-input.js";
 import { readString } from "./lex-string.js";
 import { balanceTemplate, beginTemplate } from "./lex-template.js";
+import { beginMarkup, markupStarts, stepMarkup } from "./lex-markup.js";
+import { lexFrame } from "./lex-frame.js";
 
 function contains(text, char) {
   return char !== "" && includes(text, char);
@@ -97,25 +99,44 @@ function token(state) {
     kind = "string";
     text = readString(state, char);
   } else { text = symbol(state); }
-  return { kind, text, line, column };
+  return { kind, text, line, column, filename: state.filename };
+}
+
+function stepCode(state, tokens, frames, frame) {
+  trivia(state);
+  if (current(state) === "`") { beginTemplate(state, tokens, frame.templates); return; }
+  if (markupStarts(state, get(tokens, length(tokens) - 1))) { beginMarkup(state, tokens, frames); return; }
+  const item = token(state);
+  push(tokens, item);
+  if (frame.embedded && length(frame.templates) === 0 && item.kind === "symbol") {
+    if (item.text === "{") { frame.braces = frame.braces + 1; }
+    if (item.text === "}") {
+      if (frame.braces === 0) { pop(frames); return; }
+      frame.braces = frame.braces - 1;
+    }
+  }
+  balanceTemplate(state, tokens, frame.templates, item);
+  if (item.kind === "end") {
+    if (frame.embedded) { lexError(state, "Unterminated markup expression"); }
+    pop(frames);
+  }
+}
+
+export function tokenList(filename = "") {
+  const tokens = mutable([{ kind: "", text: "", line: 0, column: 0, filename }]);
+  pop(tokens);
+  return tokens;
 }
 
 export function lex(source, filename) {
+  const tokens = tokenList(filename);
   const state = input(source, filename);
-  const frames = mutable([{ depth: 1 }]);
-  const tokens = mutable([{ kind: "", text: "", line: 0, column: 0 }]);
-  pop(frames);
-  pop(tokens);
-  var kind = "";
-  while (kind !== "end") {
-    trivia(state);
-    if (current(state) === "`") {
-      beginTemplate(state, tokens, frames);
-    } else {
-      const item = token(state);
-      push(tokens, item);
-      balanceTemplate(state, tokens, frames, item);
-      kind = item.kind;
+  const frames = mutable([lexFrame("code")]);
+  while (length(frames) > 0) {
+    const frame = get(frames, length(frames) - 1);
+    if (frame !== null) {
+      if (frame.mode === "code") { stepCode(state, tokens, frames, frame); }
+      else { stepMarkup(state, tokens, frames, frame); }
     }
   }
   return tokens;

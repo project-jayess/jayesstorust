@@ -1,7 +1,7 @@
 import { join, length, mutable, pop, push } from "jayess:array";
 import { includes } from "jayess:string";
 import { ahead, peek } from "./cursor.js";
-import { nodeFor, rememberBodyStep } from "./shape-plan.js";
+import { rememberBodyStep } from "./shape-plan.js";
 
 function shapeBodySteps() {
   const steps = mutable([{ kind: "", id: -1, yes: -1, no: -1 }]);
@@ -22,12 +22,8 @@ export function supportedBodyStep(syntax) {
   return !includes(" for while do switch try break continue ", join([" ", head.text, " "], ""));
 }
 
-export function rememberBodyCall(state, expression) {
-  if (!state.bodyChecks) { return; }
-  const node = nodeFor(state.shapes, expression.shape);
-  if (node.tag === "call" || node.tag === "invoke" || node.tag === "await" || node.tag === "choice") {
-    rememberBodyStep(state, "call", expression.shape);
-  }
+export function rememberBodyExpression(state, expression) {
+  if (expression.shape >= 0) { rememberBodyStep(state, "eval", expression.shape); }
 }
 
 export function nextBodyBlock(plan) {

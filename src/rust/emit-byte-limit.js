@@ -1,9 +1,8 @@
 import { emitThrow } from "./emit-exceptions.js";
+import { byteLimitRuntime } from "./stream-limits-runtime.js";
 
 export function emitByteLimit(maximum, operation) {
-  return `let limit = ${maximum};
-    if !(0.0..=9_007_199_254_740_991.0).contains(&limit) || limit >= usize::MAX as f64 || limit.fract() != 0.0 {
+  return `${byteLimitRuntime} let limit = checked_byte_limit(${maximum}).unwrap_or_else(|| {
       ${emitThrow(`"${operation}: expected a nonnegative whole byte limit in range"`)}
-    }
-    let limit = limit as usize;`;
+    });`;
 }

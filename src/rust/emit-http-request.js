@@ -17,18 +17,7 @@ export function emitHttpRequest(operation, args, type) {
   const timed = operation.includes("WithTimeout");
   const cancelled = operation.endsWith("Cancellation");
   const controlled = cancelled || timed;
-  const perform = `{
-    let agent = jayess_ureq::Agent::new_with_config(config);
-    let mut response = ${checked("agent.run(request)")};
-    let status = f64::from(response.status().as_u16());
-    let mut headers = std::collections::BTreeMap::new();
-    for (name, value) in response.headers() {
-      let value = ${checked("value.to_str()")};
-      headers.insert(name.as_str().to_string(), value.to_string());
-    }
-    let body = ${checked("response.body_mut().read_to_vec()")};
-    (status, headers, body)
-  }`;
+  const perform = checked("crate::jayess_http_request(config, request)");
   const execute = emitLocalWorker(perform, {
     token: cancelled ? "token" : undefined,
     limit: controlled ? "timeout" : undefined,
@@ -53,8 +42,7 @@ export function emitHttpRequest(operation, args, type) {
       if limit == 0.0 { ${fail('"request timed out"')} }
       let timeout = if timeout == 0.0 { limit } else { timeout.min(limit) };` : ""}
     ${emitHttpTls(read("tls"), types.get("tls"), checked, fail)}
-    let config = jayess_ureq::Agent::config_builder().tls_config(tls).http_status_as_error(false).max_redirects(0)
-      .proxy(None).timeout_global((timeout > 0.0).then(|| std::time::Duration::from_millis(timeout as u64))).build();
+    let config = crate::jayess_http_agent_config(tls, (timeout > 0.0).then(|| std::time::Duration::from_millis(timeout as u64)));
     let request = jayess_ureq::http::Request::builder().method(method.as_ref()).uri(url.as_ref());
     ${types.has("headers") ? `let request = { let input = ${read("headers")};
       ${emitStringPairs(types.get("headers"))}
@@ -66,6 +54,6 @@ export function emitHttpRequest(operation, args, type) {
     let (status, headers, body) = ${execute};
     let headers = headers.into_iter().map(|(name, value)|
       (std::rc::Rc::<str>::from(name), std::rc::Rc::<str>::from(value))).collect::<std::collections::BTreeMap<_, _>>();
-    ${emitAggregate(["status", "std::rc::Rc::new(std::cell::RefCell::new(headers))", emitBytesValue("body")])}
+    ${emitAggregate(["f64::from(status)", "std::rc::Rc::new(std::cell::RefCell::new(headers))", emitBytesValue("body")])}
   }`);
 }

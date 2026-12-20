@@ -2,7 +2,7 @@ import { canAssign, nullable } from "../semantic/value-types.js";
 import { requireType } from "../semantic/check-expression.js";
 import { stringDictionary } from "./string-dictionary.js";
 import { typedIntrinsic } from "./typed-intrinsic.js";
-import { httpReply, httpRequest } from "./http-server.js";
+import { httpReply, httpRequestArgument } from "./http-server.js";
 
 export const cookieOptions = new Map([
   ["path", "string"], ["domain", "string"], ["maxAge", "number"], ["expires", "string"],
@@ -37,6 +37,6 @@ export const cookieBuiltins = new Map([
     return stringDictionary;
   })],
   ["serialize", serialize("serialize", false)],
-  ["get", { intrinsic: "cookie.get", parameterTypes: [httpRequest, "string"], returnType: nullable("string") }],
+  ["get", { intrinsic: "cookie.get", parameterTypes: [httpRequestArgument, "string"], returnType: nullable("string") }],
   ["set", serialize("set", true)],
 ]);

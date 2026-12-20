@@ -36,10 +36,19 @@ to `await` or `waitSync`, including a stored `waitSync` function. It checks
 the deferred body at the consumption site. Creating an unconsumed task
 leaves its body deferred.
 
+This also follows the guaranteed work inside composed tasks. With a fresh
+fixed task list or an immutable `array.snapshot` of one, `allSettled` and
+`allSettledConcurrent` check known pending inputs. `all` follows the first
+input and continues past known scheduled successes. `race` and `any` can
+follow a single known input. `finallyDo` checks its source and a known
+cleanup callback at consumption. A consumed task stays consumed across
+its aliases.
+
 When a fixed object's field names are known, the compiler tracks them
 through aliases and calls. A definitely missing field in an unconditional
-write gets a source diagnostic. The contents of shared fields can change
-through aliases and keep their existing runtime behavior.
+write gets a source diagnostic. Known writes update the shared field
+facts used by later reads. [Mutable field analysis](standalone-field-flow.md)
 
 Run `node custom-test/standalone-caller-shapes/run.js` to compare the
 generated projects and build a probe that prints `42`.
+Use `node custom-test/standalone-task-shapes/run.js` for the composition probe.

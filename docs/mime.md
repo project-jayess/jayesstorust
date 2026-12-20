@@ -8,3 +8,6 @@ Import `lookup`, `extension`, `isText`, and `charset` from `jayess:mime`.
 - `charset(type)` extracts a case-insensitive `charset` parameter as lowercase text, or returns an empty string when absent. Semicolons within double-quoted parameters stay inside those parameters.
 
 Run `node custom-test/mime/run.js` to verify transpile-only output and build the native probe. It prints `42` and saves the executable in `custom-test/mime/dist/`.
+
+Run `node custom-test/mime/run-standalone.js` to verify the shared MIME
+table and parameter parser through the standalone compiler.

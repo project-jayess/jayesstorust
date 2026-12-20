@@ -4,8 +4,9 @@ import { iconDirectorySource } from "./application-icon-directory.js";
 import { iconResourceSource } from "./application-icon-resource.js";
 import { iconImageSource } from "./application-icon-image.js";
 import { desktopIconSource } from "./application-icon-desktop.js";
+import { iconBootstrapSource } from "./application-icon-bootstrap.js";
 
-function linkSource() {
+function linkSource(cef) {
   return `
 #[path = "jayess_icon_codec.rs"]
 mod codec;
@@ -19,6 +20,14 @@ mod coff;
 mod image;
 #[path = "jayess_icon_desktop.rs"]
 mod desktop;
+${cef ? `#[path = "jayess_icon_bootstrap.rs"]
+mod bootstrap;
+
+pub fn embed_bootstrap(path: &str, launcher: &std::path::Path) {
+    let icon = codec::load(path).unwrap_or_else(|error| panic!("Cannot load application icon {path}: {error}"));
+    let icon = resource::parse(&icon).unwrap_or_else(|error| panic!("Cannot parse application icon {path}: {error}"));
+    bootstrap::update(launcher, &icon).unwrap_or_else(|error| panic!("Cannot update CEF launcher icon: {error}"));
+}` : ""}
 
 pub fn embed(path: &str) {
     println!("cargo:rerun-if-changed={path}");
@@ -53,9 +62,9 @@ fn link_windows(path: &str, directory: &std::path::Path) {
 `;
 }
 
-export function iconBuildSources(ico) {
+export function iconBuildSources(ico, cef = false) {
   return [
-    { filename: "jayess_icon_build.rs", source: linkSource() },
+    { filename: "jayess_icon_build.rs", source: linkSource(cef) },
     { filename: "jayess_icon_codec.rs", source: iconCodecSource(ico) },
     { filename: "jayess_icon_resource.rs", source: iconResourceSource() },
     { filename: "jayess_icon_directory.rs", source: iconDirectorySource() },
@@ -64,3 +73,5 @@ export function iconBuildSources(ico) {
     { filename: "jayess_icon_desktop.rs", source: desktopIconSource() },
   ];
 }
+
+export const cefIconBuildSource = { filename: "jayess_icon_bootstrap.rs", source: iconBootstrapSource };

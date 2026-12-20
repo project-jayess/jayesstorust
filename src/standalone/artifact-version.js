@@ -12,8 +12,7 @@ function validVersion(version) {
   return true;
 }
 
-export function artifactVersion(manifest, settings, filename) {
-  const option = settings === null ? null : get(settings, "versionedArtifacts");
+export function artifactVersion(manifest, option, filename) {
   if (option !== null) {
     const enabled = asBoolean(option);
     if (enabled === null) { throw join([filename, ": versionedArtifacts must be a boolean"], ""); }

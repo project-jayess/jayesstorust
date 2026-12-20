@@ -8,3 +8,6 @@
 - `stringifyUrlEncoded(values)` accepts a string-valued object, sorts keys, and percent-encodes the result.
 
 Run `node custom-test/form/run.js` to build and run the probe. It prints `42` and saves the executable in `custom-test/form/dist/`.
+
+Run `node custom-test/form/run-standalone.js` to build the same probe through
+the standalone compiler.

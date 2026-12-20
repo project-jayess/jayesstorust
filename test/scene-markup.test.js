@@ -8,14 +8,14 @@ test("compiles scene markup and escapes dynamic attribute and child values", { s
   const { entry, output } = fixture(t, `import { print } from "jayess:console";
     function main() {
       const value = 'A & < "';
-      print((<scene w={1}><text font-family={value}>{value}</text><pixel/></scene>));
+      print((<scene w={1}><text fontFamily={value}>{value}</text><pixel/></scene>));
       return 42;
     }`);
   const { executablePath } = await compileFile(entry, output);
   const program = spawnSync(executablePath, [], { encoding: "utf8" });
   assert.ifError(program.error);
   assert.equal(program.status, 42);
-  assert.equal(program.stdout.trim(), '<scene w="1"><text font-family="A &amp; &lt; &quot;">A &amp; &lt; &quot;</text><pixel/></scene>');
+  assert.equal(program.stdout.trim(), '<scene w="1"><text fontFamily="A &amp; &lt; &quot;">A &amp; &lt; &quot;</text><pixel/></scene>');
 });
 
 test("composes typed markup while escaping plain strings", { skip: !cargoAvailable }, async (t) => {

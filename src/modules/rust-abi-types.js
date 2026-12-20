@@ -20,13 +20,14 @@ import { rustBorrowedOption, rustOptionInner, rustOptionLayout } from "./rust-op
 import { rustSequenceLayout } from "./rust-sequence-type.js";
 import { rustBorrowedRow } from "./rust-borrowed-row.js";
 import { rustSizedBoxInner } from "./rust-sized-box.js";
+import { isRustWindow } from "./rust-window-type.js";
 
 export { rustAggregateFields } from "./rust-aggregate-abi.js";
 export { rustReferencedScalar } from "./rust-abi-scalars.js";
 export { jayessRustReturnType } from "./rust-return-type.js";
 
 export function jayessRustType(type) {
-  return inputType(type, true);
+  return isRustWindow(type) ? "nativeWindow" : inputType(type, true);
 }
 
 function inputType(type, allowBorrowedItems) {

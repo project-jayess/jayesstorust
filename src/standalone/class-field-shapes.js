@@ -17,7 +17,7 @@ export function rememberFieldShape(plan, module, member, layout, value) {
   const index = length(plan.fields);
   const token = get(module.tokens, member.offset);
   if (token === null) { throw "Missing class field declaration"; }
-  push(plan.fields, { target: layout.target, filename: module.filename, line: token.line, column: token.column,
+  push(plan.fields, { target: layout.target, filename: token.filename, line: token.line, column: token.column,
     offset: member.offset, shape: expressionShape(plan, value), declared: value.valueKind, resolved: "" });
   return join(["JAYESS_CLASS_FIELD_KINDS[", index, "]"], "");
 }

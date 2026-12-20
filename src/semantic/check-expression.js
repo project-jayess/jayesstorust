@@ -3,7 +3,6 @@ import { checkMemberRead } from "./member-read-layout.js";
 import { checkRecord } from "./check-record.js";
 import { checkOptional } from "./check-optional.js";
 import { checkSceneMarkup } from "./check-scene-markup.js";
-import { checkSceneListener } from "./check-scene-listener.js";
 import { spreadLiteralLayout } from "./spread-literal-layout.js";
 import { prepareCallArguments } from "./call-argument-spread.js";
 import { orderingOperators } from "./numeric-operators.js";
@@ -113,10 +112,7 @@ export function checkExpression(expression, context, expected) {
       expression.type = checkGeneratorBoundary(expression, recurse, context.fail);
       break;
     case "sceneMarkup":
-      expression.type = checkSceneMarkup(expression.parts, recurse, context.fail, context.useRuntime);
-      break;
-    case "sceneListener":
-      expression.type = checkSceneListener(expression.callback, (node, type) => checkExpression(node, context, type), context.fail);
+      expression.type = checkSceneMarkup(expression.parts, recurse, context.fail);
       break;
     case "template":
       for (const part of expression.parts) {

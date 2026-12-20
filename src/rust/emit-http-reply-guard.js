@@ -9,6 +9,7 @@ impl Drop for DispatchReply<'_> {
       let mut response = self.0.borrow_mut();
       response.3 = true;
       response.1.clear();
+      response.5.clear();
       (std::mem::take(&mut response.2), response.4.take())
     };
     drop((body, stream));

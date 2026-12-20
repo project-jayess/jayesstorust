@@ -10,6 +10,10 @@ function main() {
   const entry = get(args, 2) ?? "";
   const sourceOutput = get(args, 3) ?? "";
   const buildOutput = get(args, 4) ?? "";
+  if (entry === "--transpile-source") {
+    print(transpile(sourceOutput));
+    return 0;
+  }
   const options = { packageJson: get(args, 5) ?? "", cargoManifest: get(args, 6) ?? "" };
   if (entry === "" || (sourceOutput === "" && buildOutput === "")) { return 2; }
   const source = 'import * as numbers from "jayess:number"; import { waitSync } from "jayess:async"; async function read() { return numbers.parseFloat("42") ?? 0; } function main() { return waitSync(read()); }';

@@ -6,7 +6,7 @@ enum Schema {
   Nullable(ValidationSchema),
   Optional(ValidationSchema),
   Array(ValidationSchema),
-  Object(Vec<(&'static str, ValidationSchema)>, bool),
+  Object(Vec<(String, ValidationSchema)>, bool),
   OneOf(Vec<JsonValue>),
 }
 `;

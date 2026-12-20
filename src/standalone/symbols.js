@@ -15,6 +15,7 @@ export function scope(syntax, members, textAliases, analysis) {
   pop(privateNames);
   return { syntax, members, locals, depth: 0, targets: transferStack(), captures: captureStack(),
     boundaries: controlBoundaries(), next: 0, nextTarget: 0, asynchronous: false, generating: false, returnMode: "", suspensions: 0,
+    expressionEffects: 0,
     classOwner: "", classBase: "", receiverReady: false, fieldReceiver: false, privateNames, textAliases,
     native: analysis.native, workers: analysis.workers, layouts: analysis.layouts, effects: functionEffects(), shapes: analysis.shapes,
     shapeFunction: "", returnShapes: shapeIds(), returnDepth: -1, directExit: false, bodyChecks: false, bodyBlock: -1 };

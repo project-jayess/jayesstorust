@@ -29,7 +29,7 @@ function main() {
   removeSync(marker);
   if (result.exitCode !== 0 || result.stdout !== "é") { return 3; }
   try { waitSync(task); return 4; } catch (message) {
-    if (message !== "async.waitSync: task already consumed") { return 5; }
+    if (message !== "async.waitSync: task already consumed" && message !== "waitSync: task already consumed") { return 5; }
   }
   print(42);
   return 42;

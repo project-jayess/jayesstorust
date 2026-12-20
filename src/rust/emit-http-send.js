@@ -17,8 +17,8 @@ const contentTypes = {
   sendBytesStream: "application/octet-stream",
 };
 
-export function emitHttpSend(operation, args, types) {
-  if (operation.endsWith("Stream")) {
+export function emitHttpSend(operation, args, types, defer = true) {
+  if (defer && operation.endsWith("Stream")) {
     return emitDeferredTask(args, (values) => emitBufferedSend(operation, values, types));
   }
   return emitBufferedSend(operation, args, types);

@@ -6,12 +6,15 @@ import { usesTypedThrowRuntime } from "./typed-throw-runtime.js";
 import { usesLocalTaskRuntime } from "./local-task-runtime.js";
 import { usesAsyncIteratorRuntime } from "./async-iterator-runtime.js";
 import { nativeBuild } from "./native-build.js";
+import { executableAttributes } from "./executable-attributes.js";
 
-export function emitProject(graph, main, reachable, sharedLibrary, catchExportErrors, icon) {
+export function emitProject(graph, main, reachable, { sharedLibrary, catchExportErrors, icon, consoleEnabled }) {
   const dependencies = new Set([...reachable].flatMap((fn) => fn.dependencies ?? (fn.dependency ? [fn.dependency] : [])));
   const additional = [...reachable].flatMap((fn) => fn.runtimeSupport ?? []);
   const runtime = readRuntime(dependencies, additional);
   const modules = [...runtime.keys()];
+  const cef = runtime.has("jayess_cef");
+  if (cef && !main) throw new Error("jayess:cef requires an executable entry point");
   const initializers = [];
   const sources = new Map([...runtime].map(([name, code]) => [`${name}.rs`, code]));
   for (const module of graph.ordered) {
@@ -33,7 +36,7 @@ export function emitProject(graph, main, reachable, sharedLibrary, catchExportEr
   const moduleLocalThrows = [...sources.values()].some((source) => source.includes("crate::JayessLocalThrow"));
   const moduleTypedThrows = [...sources.values()].some(usesTypedThrowRuntime);
   const support = entrySupport(graph.ordered, reachable, runtime);
-  let entrySource = emitEntry(graph.entry, main, {
+  let entrySource = executableAttributes(Boolean(main), consoleEnabled) + emitEntry(graph.entry, main, {
     modules, initializers, support, moduleIterators, moduleAsyncIterators, moduleTasks, moduleLocalTasks, moduleLocalThrows, moduleTypedThrows,
   });
   let header;
@@ -43,5 +46,5 @@ export function emitProject(graph, main, reachable, sharedLibrary, catchExportEr
     header = native.header;
   }
   sources.set(entryFile, entrySource);
-  return { entryFile, sources, dependencies, sharedLibrary, header, ...nativeBuild(dependencies, icon) };
+  return { entryFile, sources, dependencies, sharedLibrary, cef, header, ...nativeBuild(dependencies, icon, cef, consoleEnabled) };
 }

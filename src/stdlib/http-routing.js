@@ -3,7 +3,7 @@ import { requireType } from "../semantic/check-expression.js";
 import { nullable, recordType, sameType, sequenceType } from "../semantic/value-types.js";
 import { typedIntrinsic } from "./typed-intrinsic.js";
 import { requireStringTaskRejections } from "../semantic/task-rejections.js";
-import { httpReply, httpRequest } from "./http-server.js";
+import { httpReply, httpRequestArgument } from "./http-server.js";
 import { httpHandlerContext, isHttpHandler, storedHttpHandler } from "./http-handler.js";
 
 export const routeType = recordType([
@@ -33,6 +33,6 @@ export const httpRoutingBuiltins = [
     }
     return router;
   })],
-  ["match", { intrinsic: "http.routing.match", parameterTypes: [router, httpRequest], returnType: nullable(routeType) }],
-  ["handle", { intrinsic: "http.routing.handle", parameterTypes: [router, httpRequest, httpReply], returnType: "null" }],
+  ["match", { intrinsic: "http.routing.match", parameterTypes: [router, httpRequestArgument], returnType: nullable(routeType) }],
+  ["handle", { intrinsic: "http.routing.handle", parameterTypes: [router, httpRequestArgument, httpReply], returnType: "null" }],
 ];

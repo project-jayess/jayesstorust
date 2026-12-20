@@ -2,8 +2,8 @@ import { get, join } from "jayess:array";
 import { includes } from "jayess:string";
 import { failAt } from "./diagnostic.js";
 
-export function cursor(tokens, filename, index) {
-  return { tokens, filename, index };
+export function cursor(tokens, filename, index, path = filename) {
+  return { tokens, filename, index, path };
 }
 
 export function peek(state) {
@@ -11,7 +11,7 @@ export function peek(state) {
 }
 
 export function ahead(state, distance) {
-  return get(state.tokens, state.index + distance) ?? { kind: "end", text: "", line: 1, column: 1 };
+  return get(state.tokens, state.index + distance) ?? { kind: "end", text: "", line: 1, column: 1, filename: state.filename };
 }
 
 export function take(state) {
@@ -33,7 +33,7 @@ export function accept(state, text) {
 
 export function fail(state, message) {
   const item = peek(state);
-  failAt(state.filename, item.line, item.column, message);
+  failAt(item.filename, item.line, item.column, message);
 }
 
 export function expect(state, text) {

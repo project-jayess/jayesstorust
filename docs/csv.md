@@ -5,3 +5,6 @@
 `stringify(rows)` accepts rows of strings, including rows of different lengths. It separates rows with line feeds and quotes fields containing commas, quotes, carriage returns, or line feeds. Empty cells are quoted to distinguish a document containing one empty field from an empty document. A zero-cell row is serialized as one empty field.
 
 Run `node custom-test/csv/run.js` to verify transpile-only output and build the native probe. It prints `42` and saves the executable in `custom-test/csv/dist/`.
+
+Run `node custom-test/csv/run-standalone.js` to exercise the same parser and
+formatter through the standalone compiler.

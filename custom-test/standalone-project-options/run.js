@@ -1,0 +1,23 @@
+import assert from "node:assert/strict";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync } from "node:fs";
+import { basename, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { prepareOptionsProbe, run } from "./probe.js";
+
+const temporary = fileURLToPath(new URL("../../temp/", import.meta.url));
+mkdirSync(temporary, { recursive: true });
+const work = mkdtempSync(join(temporary, "standalone-options-"));
+const { driver, entry, options } = await prepareOptionsProbe(work);
+const source = join(work, "rust-only");
+const native = join(work, "native");
+const [rust, program] = run(driver, [entry, source, native, JSON.stringify(options)]).split(/\r?\n/u);
+assert.equal(existsSync(join(source, "target")), false);
+assert.deepEqual(readFileSync(rust), readFileSync(join(native, "src", "main.rs")));
+assert.deepEqual(readFileSync(join(source, "Cargo.toml")), readFileSync(join(native, "Cargo.toml")));
+const dist = fileURLToPath(new URL("dist/", import.meta.url));
+mkdirSync(dist, { recursive: true });
+const executable = join(dist, basename(program));
+copyFileSync(program, executable);
+assert.equal(run(executable, [], 42), "42");
+console.log("Generated Rust at " + rust);
+console.log("Executable at " + executable);

@@ -7,20 +7,9 @@ export const findHttpRoute = `{
   routes.iter().find_map(|route| {
     let route_fields = route.borrow();
     if route_fields.0 != method { return None; }
-    let mut pattern = route_fields.1.split('/');
-    let mut path = pathname.split('/');
-    let mut params = std::collections::BTreeMap::new();
-    loop {
-      match (pattern.next(), path.next()) {
-        (None, None) => return Some((route.clone(), params)),
-        (Some(expected), Some(actual)) => {
-          if let Some(key) = expected.strip_prefix(':') {
-            if actual.is_empty() { return None; }
-            params.insert(std::rc::Rc::<str>::from(key), std::rc::Rc::<str>::from(actual));
-          } else if expected != actual { return None; }
-        }
-        _ => return None,
-      }
-    }
+    let params = crate::match_http_path(&route_fields.1, pathname)?.into_iter()
+      .map(|(key, value)| (std::rc::Rc::<str>::from(key), std::rc::Rc::<str>::from(value)))
+      .collect::<std::collections::BTreeMap<_, _>>();
+    Some((route.clone(), params))
   })
 }`;

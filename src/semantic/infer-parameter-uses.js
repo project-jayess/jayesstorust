@@ -54,7 +54,7 @@ export function inferParameterUses(parameters, body, outer, symbols, fail) {
     if (node.kind === "call") {
       const { callee, args } = node;
       if (hasCallSpread(args)) return;
-      if (!shadowed.has(callee.name) && !parameterNames.has(callee.name) && !outer?.shadows(callee.name)) {
+      if (!node.receiver && !shadowed.has(callee.name) && !parameterNames.has(callee.name) && !outer?.shadows(callee.name)) {
         const target = callSymbol(symbols, callee);
         const signature = target?.overloads?.get(args.length) ?? target;
         if (signature?.parameterTypes?.length === args.length && !signature.checkArguments) {

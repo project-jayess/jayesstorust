@@ -1,5 +1,5 @@
 import { join, mutable } from "jayess:array";
-import { accept, at, expect, fail, name, peek, take } from "./cursor.js";
+import { accept, at, expect, fail, peek, take } from "./cursor.js";
 import { member, textValue, value } from "./rust-expression.js";
 import { classMemberKind } from "./class-layout.js";
 import { addShape, expressionShape } from "./shape-plan.js";
@@ -47,6 +47,7 @@ export function readMember(state, receiver, optional, read) {
     const key = take(syntax).text;
     return knownMember(state, receiver, memberKey(key), optional, privateOwner(state, key));
   }
-  const key = name(syntax);
+  if (peek(syntax).kind !== "word") { fail(syntax, "Expected a property name"); }
+  const key = take(syntax).text;
   return knownMember(state, receiver, memberKey(key), optional, "");
 }

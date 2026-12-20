@@ -1,14 +1,26 @@
 import { nullable, recordType } from "../semantic/value-types.js";
+import { calendarDateRuntime } from "../rust/calendar-date-runtime.js";
+import { calendarMathRuntime } from "../rust/calendar-math-runtime.js";
+import { calendarPeriodRuntime } from "../rust/calendar-period-runtime.js";
+import { zonedDateRuntime } from "../rust/zoned-date-runtime.js";
+import { jiffDependency } from "./date-dependencies.js";
+
+const calendarSources = {
+  "calendar-date": calendarDateRuntime,
+  "calendar-math": calendarMathRuntime('std::panic::resume_unwind(Box::new(("jayess:throw", format!("{operation}: {error}"))))'),
+  "calendar-period": calendarPeriodRuntime,
+  "zoned-date": zonedDateRuntime,
+};
 
 export function calendarRuntime(name) {
   return {
     module: `jayess_${name.replaceAll("-", "_")}`,
-    source: new URL(`../rust/runtime/${name}.rs`, import.meta.url),
+    text: calendarSources[name],
   };
 }
 
 export const calendarDependency = {
-  name: "jiff", alias: "jayess_jiff", location: { version: "=0.2.23" },
+  ...jiffDependency,
   support: [calendarRuntime("calendar-math")],
 };
 

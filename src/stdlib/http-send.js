@@ -15,10 +15,10 @@ function checkProducer(value, bodyType, node, fail) {
   requireStringTaskRejections(value.result, node, "HTTP stream producers", fail);
 }
 
-function send(name, arity) {
+export function sendHttp(name, arity, receiver = httpReply, operation = `http.send.${name}`) {
   const stream = name.endsWith("Stream");
-  return typedIntrinsic(`http.send.${name}`, arity, ([reply, value, options, chunk], args, fail) => {
-    requireType(reply, httpReply, args[0], "HTTP response operations", fail);
+  return typedIntrinsic(operation, arity, ([reply, value, options, chunk], args, fail) => {
+    requireType(reply, receiver, args[0], "HTTP response operations", fail);
     if (name === "sendJson") {
       if (!isJsonValue(value)) fail(args[1], "http.sendJson requires a JSON-compatible value");
     } else {
@@ -46,7 +46,7 @@ function send(name, arity) {
 }
 
 const buffered = ["sendText", "sendBytes", "sendJson", "sendFile"].map((name) => [
-  name, { ...send(name, 2), overloads: new Map([[3, send(name, 3)]]) },
+  name, { ...sendHttp(name, 2), overloads: new Map([[3, sendHttp(name, 3)]]) },
 ]);
 
 function shortcut(name, ...parameters) {
@@ -56,7 +56,7 @@ function shortcut(name, ...parameters) {
 export const httpSendBuiltins = [
   ...buffered,
   ...["sendTextStream", "sendBytesStream"].map((name) =>
-    [name, { ...send(name, 2), overloads: new Map([[3, send(name, 3)], [4, send(name, 4)]]) }]),
+    [name, { ...sendHttp(name, 2), overloads: new Map([[3, sendHttp(name, 3)], [4, sendHttp(name, 4)]]) }]),
   ["notFound", { ...shortcut("notFound"), overloads: new Map([[2, shortcut("notFound", "string")]]) }],
   ["redirect", { ...shortcut("redirect", "string"), overloads: new Map([[3, shortcut("redirect", "string", "number")]]) }],
 ];

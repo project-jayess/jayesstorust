@@ -3,7 +3,7 @@
 use crate::jayess_media::{Command, Status};
 use crate::jayess_media_windows_frame::Frames;
 use crate::jayess_media_windows_platform::{engine, Platform};
-use crate::jayess_skia_raster::RasterSurface;
+use crate::jayess_media_frame::VideoFrame;
 use jayess_windows::{
     core::{BSTR, HSTRING, Interface, PCWSTR, Result},
     Win32::Media::MediaFoundation::{
@@ -64,7 +64,8 @@ impl Playback {
             Status { open: true, ready, ended, has_audio, has_video, error,
                 position: clock_time(engine.GetCurrentTime()), duration: clock_time(engine.GetDuration()),
                 playing: ready && !engine.IsPaused().as_bool() && !ended,
-                muted: engine.GetMuted().as_bool(), volume: engine.GetVolume(), looping: engine.GetLoop().as_bool() }
+                muted: engine.GetMuted().as_bool(), volume: engine.GetVolume(), looping: engine.GetLoop().as_bool(),
+                playback_rate: engine.GetPlaybackRate() }
         }
     }
 
@@ -85,12 +86,13 @@ impl Playback {
                 Command::Volume(value) if value.is_finite() => engine.SetVolume(value.clamp(0.0, 1.0)),
                 Command::Mute(value) => engine.SetMuted(value),
                 Command::Loop(value) => engine.SetLoop(value),
+                Command::PlaybackRate(value) => change_rate(engine, value),
                 _ => return false,
             }.is_ok()
         }
     }
 
-    pub(crate) fn frame(&mut self) -> Result<Option<RasterSurface>> {
+    pub(crate) fn frame(&mut self) -> Result<Option<VideoFrame>> {
         let Some(frames) = &mut self.frames else { return Ok(None); };
         let force = self.redraw.swap(false, Ordering::AcqRel);
         frames.next(&self.engine, force)
@@ -105,4 +107,17 @@ impl Drop for Playback {
 
 fn clock_time(value: f64) -> f64 {
     if value.is_finite() { value.max(0.0) } else { 0.0 }
+}
+
+fn change_rate(engine: &IMFMediaEngine, rate: f64) -> Result<()> {
+    unsafe {
+        let previous = engine.GetDefaultPlaybackRate();
+        // Play and seek restart Media Foundation at the default rate.
+        engine.SetDefaultPlaybackRate(rate)?;
+        let result = engine.SetPlaybackRate(rate);
+        if result.is_err() {
+            let _ = engine.SetDefaultPlaybackRate(previous);
+        }
+        result
+    }
 }

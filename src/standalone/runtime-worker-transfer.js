@@ -26,7 +26,7 @@ impl WorkerValue {
             V::Record(record) => {
                 let fields = record.borrow();
                 Self::Record(record.keys.iter().map(|key| {
-                    Ok((key.clone(), Self::copy(&fields[key], handles)?))
+                    Self::copy(&fields[key], handles).map(|value| (key.clone(), value))
                 }).collect::<Result<_, _>>()?)
             }
             V::Cancellation(token) if handles => Self::Cancellation(token.clone()),

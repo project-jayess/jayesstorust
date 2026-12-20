@@ -9,4 +9,25 @@ On Linux, file and directory pickers use XDG Desktop Portal through the desktop 
 - `saveFile` accepts `defaultName` and returns the selected path. The caller writes the file.
 - `message` accepts `title`, `message`, `detail`, `kind`, and `buttons`. Supported button sets are `ok`, `okCancel`, `yesNo`, and `yesNoCancel`. The result is `ok`, `cancel`, `yes`, or `no`. The `question` kind uses the informational style.
 
+## Confirm an action
+
+Use `waitSync` to show the confirmation on the calling thread and read
+the selected button.
+
+```js
+import { waitSync } from "jayess:async";
+import { print } from "jayess:console";
+import { message } from "jayess:dialog";
+
+function main() {
+  const answer = waitSync(message({
+    title: "Confirm",
+    message: "Continue with this action?",
+    buttons: "okCancel",
+  }));
+  print(answer === "ok" ? "Confirmed" : "Cancelled");
+  return 0;
+}
+```
+
 Run `node custom-test/dialog/run.js` to compare compiler modes and build the native probe. By default it tests validation and prints `42`. Pass `--open`, `--save`, `--directory`, or `--message` to the executable to exercise that dialog interactively.

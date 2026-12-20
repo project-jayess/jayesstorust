@@ -1,5 +1,5 @@
 import { emitBytesValue } from "./emit-byte-ranges.js";
-import { digestAlgorithms } from "./emit-digests.js";
+import { ringDigestRuntime } from "./ring-digest-runtime.js";
 import { emitThrow } from "./emit-exceptions.js";
 import { borrowHandle, eraseHandle } from "./opaque-handle.js";
 
@@ -8,14 +8,12 @@ const hashContext = borrowHandle("handle", "std::cell::RefCell<jayess_ring::dige
 export function emitHashHandle(operation, [input, bytes]) {
   switch (operation) {
     case "crypto.createHash": {
-      const algorithms = Object.entries(digestAlgorithms).map(([name, symbol]) =>
-        `"${name}" => &jayess_ring::digest::${symbol},`).join("\n");
       return `{
+        ${ringDigestRuntime}
         let name = ${input};
-        let algorithm = match name.as_ref() {
-          ${algorithms}
-          _ => { ${emitThrow('format!("crypto.createHash: unsupported algorithm {}", name)')} }
-        };
+        let algorithm = ring_digest_algorithm(&name).unwrap_or_else(|| {
+          ${emitThrow('format!("crypto.createHash: unsupported algorithm {}", name)')}
+        });
         ${eraseHandle("std::cell::RefCell::new(jayess_ring::digest::Context::new(algorithm))")}
       }`;
     }

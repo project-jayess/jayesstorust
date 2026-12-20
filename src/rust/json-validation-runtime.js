@@ -93,7 +93,7 @@ export function jsonReader() {
   return `
 }
 
-fn _jayess_read_json(text: &str, build: bool) -> JsonCheck<JayessJson> {
+pub(crate) fn _jayess_read_json(text: &str, build: bool) -> JsonCheck<JayessJson> {
   let mut parser = JayessJsonValidator { text, at: 0, build };
   let value = parser.value(0)?;
   parser.whitespace();

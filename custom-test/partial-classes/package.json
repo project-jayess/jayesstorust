@@ -1,0 +1,7 @@
+{
+  "name": "jayess-partial-classes-probe",
+  "type": "module",
+  "jayess": {
+    "dirs": ["src", "lib"]
+  }
+}

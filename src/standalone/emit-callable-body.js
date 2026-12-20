@@ -5,8 +5,9 @@ import { controlBoundaries } from "./control-boundary.js";
 import { bindParameters } from "./emit-parameters.js";
 import { openCapture, closeCapture } from "./capture-scope.js";
 import { captureValues } from "./emit-captures.js";
-import { addShape, expressionShape, shapeBinding, shapeIds, unionShape } from "./shape-plan.js";
-import { nextBodyBlock, rememberBodyCall } from "./body-shape-steps.js";
+import { addShape, expressionShape, rememberBodyStep, shapeBinding, shapeIds, unionShape } from "./shape-plan.js";
+import { nextBodyBlock } from "./body-shape-steps.js";
+import { retainedExpression } from "./expression-ownership.js";
 
 export function emitCallableBody(state, parameters, asynchronous, read, readBlock, expressionBody, generating, target = "") {
   const outerAsync = state.asynchronous;
@@ -20,6 +21,7 @@ export function emitCallableBody(state, parameters, asynchronous, read, readBloc
   const outerExit = state.directExit;
   const outerChecks = state.bodyChecks;
   const outerBlock = state.bodyBlock;
+  const outerEffects = state.expressionEffects;
   state.asynchronous = false;
   state.generating = false;
   state.returnMode = "";
@@ -29,8 +31,10 @@ export function emitCallableBody(state, parameters, asynchronous, read, readBloc
   state.returnShapes = shapeIds();
   state.directExit = false;
   state.bodyChecks = false;
+  state.expressionEffects = 0;
   state.bodyBlock = target !== "" && !generating ? nextBodyBlock(state.shapes) : -1;
   const setup = bindParameters(state, parameters, read);
+  const setupEffects = state.expressionEffects !== 0;
 
   state.asynchronous = asynchronous;
   state.generating = generating;
@@ -38,19 +42,21 @@ export function emitCallableBody(state, parameters, asynchronous, read, readBloc
   state.returnDepth = state.depth + 1;
   var body = "";
   if (expressionBody && !at(state.syntax, "{")) {
+    const mark = state.suspensions;
     const result = read();
     state.bodyChecks = !generating && target !== "";
-    rememberBodyCall(state, result);
-    push(state.returnShapes, expressionShape(state.shapes, result));
+    const shape = expressionShape(state.shapes, result);
+    rememberBodyStep(state, "return", shape);
+    push(state.returnShapes, shape);
     state.directExit = true;
-    body = result.code;
+    body = retainedExpression(state, mark, result.code);
   } else {
     body = join([readBlock(), "V::Null"], "");
   }
   if (target !== "") {
     if (!state.directExit) { push(state.returnShapes, addShape(state.shapes, "value", "null")); }
     const kind = generating ? (asynchronous ? "asyncIterator" : "iterator") : asynchronous ? "task" : "";
-    shapeBinding(state.shapes, target, unionShape(state.shapes, state.returnShapes), kind, state.bodyBlock);
+    shapeBinding(state.shapes, target, unionShape(state.shapes, state.returnShapes), kind, state.bodyBlock, setupEffects);
   }
   if (asynchronous || generating) {
     const captures = captureValues(closeCapture(state));
@@ -70,5 +76,6 @@ export function emitCallableBody(state, parameters, asynchronous, read, readBloc
   state.directExit = outerExit;
   state.bodyChecks = outerChecks;
   state.bodyBlock = outerBlock;
+  state.expressionEffects = outerEffects;
   return join(["runtime::scoped_call(|| {\n", setup, body, "\n})"], "");
 }

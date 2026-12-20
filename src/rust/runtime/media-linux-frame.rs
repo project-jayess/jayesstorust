@@ -1,7 +1,7 @@
 #![cfg(target_os = "linux")]
 
 use crate::jayess_media_frame::bgra_frame;
-use crate::jayess_skia_raster::RasterSurface;
+use crate::jayess_media_frame::VideoFrame;
 use gst::prelude::*;
 use gst_app::AppSink;
 use gst_video::{VideoFrameExt, VideoFrameRef, VideoInfo};
@@ -20,7 +20,7 @@ pub(crate) fn sink() -> Result<AppSink, String> {
         .map_err(|_| "GStreamer appsink has the wrong type".into())
 }
 
-pub(crate) fn next(sink: &AppSink, playing: bool) -> Result<Option<RasterSurface>, String> {
+pub(crate) fn next(sink: &AppSink, playing: bool) -> Result<Option<VideoFrame>, String> {
     let sample = if playing {
         sink.try_pull_sample(gst::ClockTime::ZERO)
     } else {

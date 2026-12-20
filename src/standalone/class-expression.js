@@ -1,11 +1,12 @@
-import { join, length, mutable } from "jayess:array";
+import { join, length, mutable, push } from "jayess:array";
 import { accept, ahead, at, expect, fail, name } from "./cursor.js";
 import { isNamespace, local, moduleBinding } from "./symbols.js";
 import { binding, value } from "./rust-expression.js";
 import { readArguments } from "./call-expression.js";
 import { memberKey, readSubscript } from "./member-expression.js";
 import { observeWorkerEffect } from "./worker-effects.js";
-import { addShape, expressionShape } from "./shape-plan.js";
+import { addShape, expressionShape, shapeIds } from "./shape-plan.js";
+import { observeExpressionEffect } from "./expression-effects.js";
 
 export function classValue(state, target) {
   if (!at(state, ".") && !at(state, "[")) {
@@ -47,6 +48,7 @@ export function superExpression(state, read) {
 
 export function constructExpression(state, read) {
   const syntax = state.syntax;
+  observeExpressionEffect(state);
   const first = name(syntax);
   var qualified = first;
   const namespace = isNamespace(state, first);
@@ -60,8 +62,11 @@ export function constructExpression(state, read) {
   }
   observeWorkerEffect(state.effects, target);
   expect(syntax, "(");
-  const args = readArguments(syntax, target, read, true);
+  const args = readArguments(syntax, target, read, true, true);
   const instance = value(join(["runtime::new_instance(&", target.target, ", ", args.code, ")"], ""), "record");
   instance.classId = target.target;
+  const inputs = shapeIds();
+  for (const item of args.items) { push(inputs, expressionShape(state.shapes, item)); }
+  instance.shape = addShape(state.shapes, "construct", "record", target.target, inputs);
   return instance;
 }

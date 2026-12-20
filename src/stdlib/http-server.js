@@ -4,16 +4,16 @@ import { stringDictionary } from "./string-dictionary.js";
 import { typedIntrinsic } from "./typed-intrinsic.js";
 import { checkServerOptions } from "./http-server-options.js";
 import { requireStringTaskRejections } from "../semantic/task-rejections.js";
+import { httpServerDependency as dependency, httpPemDependency } from "./http-dependencies.js";
 
 export const httpRequest = recordType([
   ["method", "string"], ["url", "string"], ["headers", stringDictionary], ["body", "bytes"], ["params", stringDictionary],
 ]);
+export const httpRequestArgument = {
+  recordView: httpRequest, projectedFields: httpRequest.fields.map(([name, type]) => ({ name, type })),
+};
 export const httpReply = "httpReply";
 const server = "httpServer";
-const dependency = {
-  name: "tiny_http", alias: "jayess_tiny_http", location: { version: "=0.12.0", features: ["ssl-rustls"] },
-};
-const pemDependency = { name: "rustls-pemfile", alias: "jayess_rustls_pemfile", location: { version: "=1.0.4" } };
 
 function createServer(arity) {
   const base = typedIntrinsic("http.createServer", arity, ([handler, options], [node, settings], fail) => {
@@ -34,7 +34,7 @@ function createServer(arity) {
     resolveIntrinsic(types, args, fail) {
       const target = base.resolveIntrinsic(types, args, fail);
       return { ...target, dependencies: types[1]?.fields.some(([name]) => name === "tls")
-        ? [dependency, pemDependency] : [dependency] };
+        ? [dependency, httpPemDependency] : [dependency] };
     },
   };
 }

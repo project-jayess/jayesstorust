@@ -2,13 +2,14 @@ import { get, mutable, push } from "jayess:array";
 import { startsWith } from "jayess:string";
 import { addShape, expressionShape, shapeIds, unionShape } from "./shape-plan.js";
 import { unknownTextChoices } from "./text-choices.js";
+import { taskOperation } from "./task-shapes.js";
 
 export const waitSyncTarget = "runtime::async_waitSync";
 
-export function joinExpressionShapes(state, result, left, right, coalescing = false) {
+export function joinExpressionShapes(state, result, left, right, operator = "") {
   const plan = state.shapes;
   const children = mutable([expressionShape(plan, left), expressionShape(plan, right)]);
-  result.shape = coalescing ? addShape(plan, "coalesce", "", "", children) : unionShape(plan, children);
+  result.shape = operator === "" ? unionShape(plan, children) : addShape(plan, "logical", "", operator, children);
   return result;
 }
 
@@ -39,7 +40,7 @@ export function isSourceFunction(target) {
 }
 
 export function tracksCallShape(target) {
-  return isSourceFunction(target) || target === waitSyncTarget;
+  return isSourceFunction(target) || target === waitSyncTarget || taskOperation(target) !== "";
 }
 
 export function callExpressionShape(state, result, target, input) {
@@ -47,7 +48,7 @@ export function callExpressionShape(state, result, target, input) {
     const task = get(input.items, 0);
     if (task !== null) { return projectExpressionShape(state, result, task, "await"); }
   }
-  if (isSourceFunction(target) && !input.hasSpread) {
+  if (tracksCallShape(target) && !input.hasSpread) {
     const children = shapeIds();
     for (const item of input.items) { push(children, expressionShape(state.shapes, item)); }
     result.shape = addShape(state.shapes, "call", "", target, children);

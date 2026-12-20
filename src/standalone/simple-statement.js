@@ -6,23 +6,24 @@ import { bindingHead, isBindingPattern } from "./binding-head.js";
 import { patternDeclaration } from "./binding-pattern.js";
 import { initializeLocal } from "./emit-local.js";
 import { requireKnownKind } from "./value-kind.js";
-import { expressionShape, invalidateBindingShape, recordShapeAssignment, storedExpressionShape } from "./shape-plan.js";
-import { rememberBodyCall } from "./body-shape-steps.js";
-import { discardedExpression, retainedExpression } from "./expression-ownership.js";
+import { expressionShape, invalidateBindingShape, recordShapeAssignment, rememberBodyStep, storedExpressionShape } from "./shape-plan.js";
+import { rememberBodyExpression } from "./body-shape-steps.js";
+import { discardedExpression, inProducerCode, retainedExpression, scopedStatement } from "./expression-ownership.js";
 
 export function initializedBinding(state, identifier, writable, readBlock) {
   expect(state.syntax, "=");
   const mark = state.suspensions;
   const source = expression(state, 0, readBlock);
   expect(state.syntax, ";");
-  rememberBodyCall(state, source);
-  const target = declare(state, identifier, writable, source.valueKind, source.fixedCount, source.classId,
-    storedExpressionShape(state.shapes, expressionShape(state.shapes, source), writable));
-  return initializeLocal(target, retainedExpression(state, mark, source.code), writable);
+  const shape = storedExpressionShape(state.shapes, expressionShape(state.shapes, source), writable, state.shapeFunction);
+  rememberBodyStep(state, "bind", shape);
+  const target = declare(state, identifier, writable, source.valueKind, source.fixedCount, source.classId, shape);
+  return initializeLocal(target, retainedExpression(state, mark, source.code, false), writable, inProducerCode(state));
 }
 
 export function declaration(state, writable, readBlock) {
   if (isBindingPattern(state.syntax)) {
+    rememberBodyStep(state, "forget");
     return patternDeclaration(state, bindingHead(state.syntax), writable, expressionReader(state, readBlock));
   }
   return initializedBinding(state, name(state.syntax), writable, readBlock);
@@ -53,14 +54,17 @@ export function simpleStatement(state, end, readBlock) {
   const mark = state.suspensions;
   const left = expression(state, 0, readBlock);
   if (accept(syntax, "=")) {
+    const rightMark = state.suspensions;
     const right = expression(state, 0, readBlock);
-    rememberBodyCall(state, right);
     if (left.receiver !== "") {
       requireKnownKind(syntax, right.valueKind, left.valueKind, "Class field assignment");
       recordShapeAssignment(state, left, right);
-    }
+    } else { rememberBodyExpression(state, right); }
     expect(syntax, end);
-    return assignment(state, left, right.code);
+    if (left.slot !== "") {
+      return assignment(state, left, retainedExpression(state, rightMark, right.code, false));
+    }
+    return scopedStatement(state, mark, assignment(state, left, right.code));
   }
   if (at(syntax, "++") || at(syntax, "--")) {
     const sign = take(syntax).text === "++" ? "+" : "-";
@@ -68,6 +72,6 @@ export function simpleStatement(state, end, readBlock) {
     return update(state, left, sign);
   }
   expect(syntax, end);
-  rememberBodyCall(state, left);
+  rememberBodyExpression(state, left);
   return discardedExpression(state, mark, left.code);
 }

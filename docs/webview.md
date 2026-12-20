@@ -1,16 +1,16 @@
-# JSX WebView
+# Native WebView
 
-Create a browser with `jayess:webview` and place it in a scene with
-`WebView` from `@jayess/gui/webview`. Browser support adds a Cargo
-dependency only when the project uses it. Windows uses WebView2, macOS
-uses WKWebView, and Linux uses WebKitGTK in an X11 window.
+Use `jayess:webgui` to open a window with a browser in a single call.
+[WebGUI](webgui.md)
+
+`jayess:webview` embeds a browser in a `jayess:window` window. It uses
+WebView2 on Windows, WKWebView on macOS, and WebKitGTK on Linux X11. The Cargo
+project includes the browser adapter when the program uses it.
 [Wry platform requirements](https://docs.rs/wry/0.58.2/wry/#platform-considerations)
 
-```jsx
-import * as canvas from "jayess:canvas";
+```js
 import * as webview from "jayess:webview";
 import * as window from "jayess:window";
-import { WebView } from "@jayess/gui/webview";
 
 function main() {
   const host = window.create({ title: "Documentation", width: 640, height: 440 });
@@ -18,11 +18,7 @@ function main() {
     "index.html": webview.packAsset("./pages/index.html"),
     "assets/site.css": webview.packAsset("./pages/site.css")
   });
-  const surface = canvas.renderScene(<scene w="640" h="440">
-    <WebView view={page} x={12} y={12} w={616} h={416}/>
-  </scene>);
   webview.loadPage(page, "index.html");
-  window.requestRender(host, surface);
   window.run(host);
   return 0;
 }
@@ -30,32 +26,33 @@ function main() {
 
 ## Load content
 
-- `loadHtml(page, html)` opens a string. Relative URLs can refer to assets supplied to `create`.
-- `loadPage(page, path)` opens a packaged HTML file. Map each virtual URL path to `packAsset` with a source-relative file literal. Use relative links from the HTML to load bundled scripts, CSS, images, and fonts.
-- `loadUrl(page, url)` opens an HTTP or HTTPS URL. Forms and links on network pages use the browser's native navigation.
+- `loadHtml(page, html)` opens an HTML string.
+- `loadPage(page, path)` opens packaged HTML. Map each virtual URL path to a
+  `packAsset` call with a source-relative file literal. Use relative links
+  in the page to load bundled scripts, CSS, images, and fonts.
+- `loadUrl(page, url)` opens an HTTP or HTTPS URL.
+- `evaluateScript(page, script)` runs application-supplied JavaScript in the
+  loaded page.
 
-The browser supports page scripts, CSS, forms, links, and scrolling.
 Packaged files use a separate origin for each browser and respond to GET
-and HEAD. New window requests are denied. Use `evaluateScript` to run an
-application-supplied script in the current page.
+and HEAD. New window requests are denied.
 
 ## Placement and events
 
-Use a distinct browser ID per window. The JSX component reserves a
-rectangle and the native child follows its layout and visibility. Native
-browser content renders above the Skia surface. `bounds(page)` reports
-its last placement in physical pixels. `focus(page)` moves focus into
-the browser and `focusParent(page)` gives it back to the window.
+Use a unique browser ID within each native window. The browser fills its
+parent by default and follows its visibility. Call
+`setBounds(page, x, y, width, height)` to use a fixed rectangle in physical
+pixels. The window event pump applies the request. `bounds(page)` reports
+the applied rectangle. `focus(page)` moves focus into the browser and
+`focusParent(page)` returns it to the window.
 
-Call `pollEvents(page)` after pumping the window to drain `{ type, url,
-detail }` records. Event types include `navigation`, `loadStart`, `load`,
-`blocked`, and `error`. Use `close(page)` to remove the child while leaving
-the window open. Closing the window releases all of its browser children.
+Call `pollEvents(page)` after pumping the window to read `{ type, url, detail }`
+records. Types include `navigation`, `loadStart`, `load`, `blocked`, and
+`error`. Use `close(page)` to release a browser while keeping its parent open.
+Closing the window releases its browser children.
 
-## Run the probe
-
-Run `node custom-test/webview/run.js` to generate Rust, build, and run
-the native browser probe. It checks a scaled layout, an inline link, a
-packaged form with CSS and JavaScript, a localhost page, and cleanup.
-Launch the executable in `custom-test/webview/dist/` without arguments
-to interact with the packaged page. [Probe source](../custom-test/webview/src/main.js)
+Run `node custom-test/webview/run.js` to build and run the native browser probe.
+It checks parent-sized and fixed bounds, focus, packaged CSS and JavaScript,
+form submission, localhost navigation, and cleanup. Run the executable in
+`custom-test/webview/dist/` to interact with the packaged page.
+[Probe source](../custom-test/webview/src/main.js)

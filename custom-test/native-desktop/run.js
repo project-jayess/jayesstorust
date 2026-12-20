@@ -2,7 +2,8 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 const probes = [
-  ["gui-gallery/run.js"],
+  ["window-render-queue/run.js"],
+  ["dialog/run.js"],
   ["webview/run.js"],
   ["application-icon/launch.js"],
   ["standalone-compiler/run.js", "--packed", "--self-host"],

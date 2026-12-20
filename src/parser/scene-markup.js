@@ -1,5 +1,4 @@
 import { saveMarkupFrames } from "./generator-markup-operands.js";
-import { appendSceneAttribute, finishSceneAttributes, isSceneHandler } from "./scene-attributes.js";
 
 export function parseSceneMarkup(cursor, parseExpression, generator) {
   const { source, failAt } = cursor;
@@ -37,17 +36,13 @@ export function parseSceneMarkup(cursor, parseExpression, generator) {
     const attributes = new Set();
     const fields = [];
     const call = component ? componentCall(tag, fields, tagOffset) : undefined;
-    const element = { offset: tagOffset, handlers: [] };
     while (true) {
       const before = at;
       skip();
       if (starts("/>")) {
         at += 2;
         if (call) append(frame, call, "component");
-        else {
-          finishSceneAttributes(element, fail);
-          frame.literal += "/>";
-        }
+        else frame.literal += "/>";
         return;
       }
       if (starts(">")) break;
@@ -63,7 +58,6 @@ export function parseSceneMarkup(cursor, parseExpression, generator) {
       const quote = source[at];
       let value;
       if (starts("{")) value = interpolation(frame, call);
-      else if (!component && isSceneHandler(key)) fail("Scene handler props require an expression");
       else if (quote === '"' || quote === "'") {
         const end = source.indexOf(quote, at + 1);
         if (end < 0) fail("Unterminated markup attribute");
@@ -74,7 +68,11 @@ export function parseSceneMarkup(cursor, parseExpression, generator) {
         fields.push({ key: { name: key, offset: keyOffset }, value: typeof value === "string"
           ? { kind: "string", value, offset: keyOffset } : value });
       } else {
-        appendSceneAttribute(frame, element, key, keyOffset, value, append, escapeXml);
+        frame.literal += ` ${key}="`;
+        if (typeof value === "string") {
+          frame.literal += escapeXml(value).replaceAll("\r", "&#13;").replaceAll("\n", "&#10;").replaceAll("\t", "&#9;");
+        } else append(frame, value, "attribute");
+        frame.literal += '"';
       }
     }
     at++;
@@ -86,7 +84,6 @@ export function parseSceneMarkup(cursor, parseExpression, generator) {
       fields.push({ key: { name: "children", offset: childrenOffset }, value: markup(children, childrenOffset) });
       append(frame, call, "component");
     } else {
-      finishSceneAttributes(element, fail);
       frame.literal += ">";
       content(tag, frame);
       frame.literal += `</${tag}>`;

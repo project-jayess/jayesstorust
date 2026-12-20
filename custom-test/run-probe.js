@@ -1,12 +1,12 @@
 import { deepStrictEqual, strictEqual } from "node:assert";
 import { spawnSync } from "node:child_process";
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync } from "node:fs";
-import { basename, dirname, join } from "node:path";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync } from "node:fs";
+import { basename, dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { compileFile, transpile, transpileFile } from "jayesstorust";
 
 export async function runProbe(moduleUrl, expectedExitCode, {
-  project = false, options, args = [], cwd, env, entryName = "main.js", executableName, scratch = false,
+  project = false, options, args = [], cwd, env, entryName = "main.js", executableName, scratch = false, stage, verify, keepBundle = false,
   entry = fileURLToPath(new URL(`./src/${entryName}`, moduleUrl)),
 } = {}) {
   const outputRoot = fileURLToPath(scratch
@@ -31,13 +31,26 @@ export async function runProbe(moduleUrl, expectedExitCode, {
   } else {
     strictEqual(readFileSync(result.entryPath, "utf8"), transpile(readFileSync(entry, "utf8")));
   }
-  const run = spawnSync(result.executablePath, args, { cwd, env, stdio: "inherit" });
-  if (run.error) throw run.error;
-  strictEqual(run.status, expectedExitCode);
+  if (verify) await verify(result.executablePath);
+  else {
+    const run = spawnSync(result.executablePath, args, { cwd, env, stdio: "inherit" });
+    if (run.error) throw run.error;
+    strictEqual(run.status, expectedExitCode);
+  }
   const dist = fileURLToPath(new URL("./dist/", moduleUrl));
   mkdirSync(dist, { recursive: true });
+  if (keepBundle && result.bundlePath) {
+    const bundle = join(mkdtempSync(join(dist, "macos-")), basename(result.bundlePath));
+    const binary = join(bundle, relative(result.bundlePath, result.executablePath));
+    renameSync(result.bundlePath, bundle);
+    console.log(`Generated Rust at ${result.entryPath}`);
+    console.log(`macOS app bundle at ${bundle}`);
+    console.log(`Executable at ${binary} (verified exit code ${expectedExitCode}).`);
+    return;
+  }
   const executable = join(dist, executableName ?? basename(result.executablePath));
   copyFileSync(result.executablePath, executable);
+  stage?.(dirname(result.executablePath), dist, result.executablePath, executable);
   console.log(`Generated Rust at ${result.entryPath}`);
   console.log(`Executable at ${executable} (verified exit code ${expectedExitCode}).`);
   if (result.bundlePath) console.log(`macOS app bundle at ${result.bundlePath}`);

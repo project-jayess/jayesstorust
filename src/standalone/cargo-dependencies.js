@@ -13,16 +13,19 @@ export function addFeature(features, name) {
   push(features, name);
 }
 
-export function cargoDependency(plan, crate) {
+export function cargoDependency(plan, crate, preferredAlias = "", target = "") {
+  var alias = preferredAlias;
   for (const existing of plan.crates) {
     if (existing.packageName !== crate.packageName) { continue; }
     if (existing.path !== crate.path || existing.version !== crate.version) { return ""; }
+    alias = existing.alias;
+    if (existing.target !== target) { continue; }
     existing.defaultFeatures = existing.defaultFeatures || crate.defaultFeatures;
     for (const name of crate.features) { addFeature(existing.features, name); }
     return existing.alias;
   }
-  const alias = join(["jayess_dep_", length(plan.crates)], "");
-  push(plan.crates, { alias, packageName: crate.packageName, path: crate.path, version: crate.version,
+  if (alias === "") { alias = join(["jayess_dep_", length(plan.crates)], ""); }
+  push(plan.crates, { alias, target, packageName: crate.packageName, path: crate.path, version: crate.version,
     defaultFeatures: crate.defaultFeatures, features: crate.features });
   return alias;
 }

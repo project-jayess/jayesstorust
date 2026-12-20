@@ -17,3 +17,6 @@
 `assertValid(schema, value)` returns the original value on success. On failure it throws a Jayess string exception containing the first validation error.
 
 Run `node custom-test/schema-validation/run.js` to build the native probe. It checks a valid configuration, prints four errors for an invalid configuration, and copies the executable into `custom-test/schema-validation/dist`.
+
+Run `node custom-test/schema-validation/run-standalone.js` for the same
+checks through the standalone compiler.

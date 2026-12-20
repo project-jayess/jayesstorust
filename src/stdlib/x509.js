@@ -1,9 +1,10 @@
 import { requireType } from "../semantic/check-expression.js";
 import { nullable, recordType, sequenceType } from "../semantic/value-types.js";
-import { chronoDependency } from "./date.js";
+import { chronoDependency } from "./date-dependencies.js";
 import { isCertificateArray, pemContainer } from "./pem.js";
 import { ringDependency } from "./ring-dependency.js";
 import { typedIntrinsic } from "./typed-intrinsic.js";
+import { x509Dependency } from "../rust/x509-dependency.js";
 
 export const certificateFields = [
   ["Subject", "subject"], ["Issuer", "issuer"], ["SerialNumber", "serialNumber"],
@@ -23,8 +24,7 @@ const validity = recordType([
   ["valid", "boolean"], ["reason", "string"], ["checkedAt", "string"],
   ["validityStart", text], ["validityEnd", text],
 ]);
-const x509 = { name: "x509-parser", alias: "jayess_x509", location: { version: "=0.18.1" } };
-const metadataDependencies = [x509, chronoDependency];
+const metadataDependencies = [x509Dependency, chronoDependency];
 const verificationDependencies = [...metadataDependencies, ringDependency];
 const operation = (name, returnType, extra = [], dependencies = metadataDependencies) => [name, {
   intrinsic: `crypto.x509.${name}`, parameterTypes: [pemContainer, ...extra],

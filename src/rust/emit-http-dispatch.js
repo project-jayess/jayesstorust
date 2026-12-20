@@ -13,17 +13,18 @@ export function emitHttpDispatch(open, checked, fail) {
       std::rc::Rc::<str>::from(header.value.as_str())
     )).collect::<std::collections::BTreeMap<_, _>>();
     let transport = ${checked("crate::JayessHttpTransport::start(request, max_body)")};
-    if let Some(body) = ${checked("transport.body().await")} {
+    if let crate::JayessHttpContent::Ready(body) = ${checked("transport.body().await")} {
       let input = ${emitAggregate(["method", "url", "std::rc::Rc::new(std::cell::RefCell::new(headers))", emitBytesValue("body"),
         "std::rc::Rc::new(std::cell::RefCell::new(std::collections::BTreeMap::new()))"])};
-      let output = std::rc::Rc::new(std::cell::RefCell::new((200, std::collections::BTreeMap::new(), Vec::new(), false, None)));
+      let output = std::rc::Rc::new(std::cell::RefCell::new((200, std::collections::BTreeMap::new(), Vec::new(), false, None, Vec::new())));
       ${httpReplyGuard}
       let reply = DispatchReply(&output);
       let completed = crate::jayess_catch_future(async { callback(input, output.clone()).await }).await;
       let (status, headers, body, stream) = {
         let mut response = output.borrow_mut();
         response.3 = true;
-        (response.0, std::mem::take(&mut response.1), std::mem::take(&mut response.2), response.4.take())
+        let headers = std::mem::take(&mut response.1).into_iter().chain(std::mem::take(&mut response.5));
+        (response.0, headers, std::mem::take(&mut response.2), response.4.take())
       };
       drop(reply);
       if let Err(error) = completed {

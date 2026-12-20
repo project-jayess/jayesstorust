@@ -18,6 +18,7 @@ import { callSymbol } from "./namespace-bindings.js";
 import { inferSuperDispatch } from "./class-super-dispatch.js";
 
 export function inferScalarCall(node, context, symbols, active = new Set(), recursiveEvidence = false) {
+  if (node.receiver) return undefined;
   const { callee } = node;
   if (callee.runtimeSuper) {
     return inferSuperDispatch(node, symbols, (direct) => inferScalarCall(direct, context, symbols, active, recursiveEvidence));

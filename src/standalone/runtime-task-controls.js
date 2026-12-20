@@ -12,11 +12,16 @@ async fn control_work(work: TaskWork, deadline: Option<Instant>, token: Option<&
     match work {
         TaskWork::Worker(worker) => await_worker(worker, deadline, token).await,
         TaskWork::Scheduled(when, outcome) => {
-            std::future::poll_fn(|_| {
-                if let Some(outcome) = jayess_task_outcome(Instant::now(), Some(when), deadline, token) {
+            std::future::poll_fn(|context| {
+                let completed = if let Some(outcome) = jayess_task_outcome(Instant::now(), Some(when), deadline, token) {
                     check_cutoff(outcome);
-                    return Poll::Ready(());
+                    true
+                } else { false };
+                if dispatch_scheduler_source(context, Some(deadline.map_or(when, |deadline| deadline.min(when))), true) {
+                    context.waker().wake_by_ref();
+                    return Poll::Pending;
                 }
+                if completed { return Poll::Ready(()); }
                 suspend_task(Some(when), token);
                 suspend_task(deadline, None);
                 Poll::Pending

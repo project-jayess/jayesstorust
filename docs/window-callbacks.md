@@ -6,9 +6,9 @@ Register a persistent listener with `addEventListener(view, name, (event, active
 
 `requestFrame(view, (activeView) => { ... })` schedules a one-shot callback and returns its numeric handle. A closed window returns zero. Use `cancelFrame(view, handle)` to cancel pending work on its owning window. Cancellation succeeds until the callback begins, including when an earlier callback in the same pass cancels it.
 
-`runFrame(view)` pumps events and executes one pass of registered listeners and pending frame callbacks. `dispatchEvents(view)` also runs one explicit pass. Callbacks added during a pass run on a later pass. Use `requestRender(activeView, canvas)` to queue a new snapshot for the native compositor.
+`runFrame(view)` pumps events and executes one pass of registered listeners and pending frame callbacks. `dispatchEvents(view)` also runs one explicit pass. Callbacks added during a pass run on a later pass. Use `requestRender(activeView, pixels, width, height)` to queue an RGBA frame. [Frame buffers](window.md#frame-buffers)
 
-`run(view)` drives pending frame callbacks at the target configured by `setFps(view, fps)`. The default is 60, and `currentFps(view)` reads the current target. `measuredFps(view)` estimates actual canvas presentations per second from the last second of successful native presents. It returns zero until the sample has enough timestamps. The event pump can dispatch input between scheduled frame passes.
+`run(view)` drives pending frame callbacks at the target configured by `setFps(view, fps)`. The default is 60, and `currentFps(view)` reads the current target. `measuredFps(view)` estimates frame presentations per second from the last second of successful native presents. It returns zero until the sample has enough timestamps. The event pump can dispatch input between scheduled frame passes.
 
 `run(view)` also dispatches due [timer callbacks](timer-callbacks.md) on the window thread when the program uses `jayess:timers`.
 

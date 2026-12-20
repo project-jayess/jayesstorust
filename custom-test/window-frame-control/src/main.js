@@ -1,5 +1,5 @@
 import * as window from "jayess:window";
-import * as canvas from "jayess:canvas";
+import { fromArray } from "jayess:bytes";
 import { print } from "jayess:console";
 
 function main() {
@@ -16,7 +16,7 @@ function main() {
     if (!window.cancelFrame(active, target)) { throw "could not cancel a later callback"; }
     window.requestFrame(active, (next) => {
       order = `${order}/next`;
-      window.requestRender(next, canvas.create(80, 60));
+      window.requestRender(next, fromArray([20, 30, 50, 255]), 1, 1);
     });
     if (window.runFrame(active)) { throw "frame dispatch reentered"; }
   });

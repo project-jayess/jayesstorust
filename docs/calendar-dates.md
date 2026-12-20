@@ -28,9 +28,8 @@ Use `tryShiftCalendarDate(iso, offset)` to receive `null` for invalid or
 out-of-range shifts. `calendarPeriod(iso, mode, weekStart)` returns an
 inclusive `{ start, end }` pair for `"date"`, `"week"`, `"month"`, or `"year"`.
 Pass the first weekday from `1` through `7` for week mode. Invalid inputs
-and periods outside the supported years return `null`. [Date pickers](gui-calendar.md)
+and periods outside the supported years return `null`.
 
 These operations share calendar arithmetic with `formatClock`.
 Run `node custom-test/calendar-date/run.js` to test leap days, month ends,
 week boundaries, and the effect of selecting a different time zone.
-[Live clocks](gui-clock.md)

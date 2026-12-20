@@ -19,10 +19,13 @@ function main() {
   const port = net.localPort(listener);
   const client = waitSync(net.connect("127.0.0.1", port, { timeoutMillis: 1000 }));
   const accepted = waitSync(net.accept(listener));
+  if (!net.isPollingListener(listener) || !net.isSocket(accepted) || net.isSocket(listener)) { return 9; }
   if (net.localAddress(listener) !== "127.0.0.1" || net.remotePort(client) !== port) { return 3; }
   if (net.remoteAddress(accepted) !== "127.0.0.1" || net.remotePort(accepted) !== net.localPort(client)) { return 4; }
   if (waitSync(exchange(client, accepted)) !== 42) { return 5; }
   net.close(client);
+  const alias = listener;
+  net.close(alias);
   net.close(listener);
   try { net.localPort(listener); return 6; } catch (message) {}
   try { waitSync(net.read(client)); return 7; } catch (message) {}

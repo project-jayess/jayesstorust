@@ -1,13 +1,13 @@
 import { mutable, pop, push } from "jayess:array";
-import { lex } from "./lexer.js";
 import { cursor, peek, at, accept, expect } from "./cursor.js";
 import { expose, moduleEdges, readExports, readImport } from "./module-edges.js";
 import { functionList, globalList, readFunction, readGlobal } from "./module-declarations.js";
 import { readAsyncModifier } from "./async-head.js";
 import { classList, readClass } from "./class-declaration.js";
+import { emptyPartialCatalog, partialSourceTokens } from "./partial-source-catalog.js";
 
-export function readModule(source = "", filename = "<source>") {
-  const tokens = lex(source, filename);
+export function readModule(source = "", path = "<source>", filename = path, catalog = emptyPartialCatalog()) {
+  const tokens = partialSourceTokens(source, path, filename, catalog);
   const state = cursor(tokens, filename, 0);
   const edges = moduleEdges();
   const functions = functionList();
@@ -51,5 +51,5 @@ export function readModule(source = "", filename = "<source>") {
       expose(edges, declaration.identifier, defaultExport ? "default" : declaration.identifier, declaration.offset);
     }
   }
-  return { filename, packageRoot: "", tokens, edges, functions, globals, classes, initializers };
+  return { path, filename, packageRoot: "", tokens, edges, functions, globals, classes, initializers };
 }

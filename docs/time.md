@@ -9,3 +9,6 @@
 `sleep(milliseconds)` from `jayess:timers` returns a task that resolves with `null`. Its delay starts at the call site. Consuming the task with `await` or `waitSync` blocks the consuming thread for the remaining delay. The duration must be finite, nonnegative, and representable by the native timer. Callback timeouts and intervals are tracked separately in the checklist.
 
 Run `node custom-test/time/run.js` to generate Rust, compile the probe, and verify that it prints `42`. The executable is saved in `custom-test/time/dist/`.
+
+Run `node custom-test/time/run-standalone.js` to verify the shared clock,
+duration helpers, and `sleep` through the standalone compiler.

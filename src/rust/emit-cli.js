@@ -1,6 +1,7 @@
 import { emitAggregate } from "./emit-object.js";
 import { emitNativeContainerArgument } from "./emit-native-container-argument.js";
 import { emitProcess } from "./emit-process.js";
+import { cliRuntime } from "./cli-runtime.js";
 
 export function emitCli(operation, [input, key, fallback], [type]) {
   switch (operation) {
@@ -36,34 +37,10 @@ function parseArguments(input, skip, type) {
     ? `let input = ${emitNativeContainerArgument("input", { source: type, kind: "sequence", element: "string" })};`
     : "";
   return `{
+    ${cliRuntime}
     let input = ${input};
     ${snapshot}
-    let mut args = input.iter().skip(${skip}).peekable();
-    let mut flags = Vec::<std::rc::Rc<str>>::new();
-    let mut options = std::collections::BTreeMap::new();
-    let mut positionals = Vec::new();
-    while let Some(arg) = args.next() {
-      if arg.as_ref() == "--" {
-        positionals.extend(args.cloned());
-        break;
-      }
-      if let Some(name) = arg.strip_prefix("--").filter(|name| !name.is_empty()) {
-        if let Some((key, value)) = name.split_once('=') {
-          if key.is_empty() { positionals.push(arg.clone()); }
-          else { options.insert(std::rc::Rc::<str>::from(key), std::rc::Rc::<str>::from(value)); }
-        } else if args.peek().is_some_and(|next| !next.starts_with('-') || next.as_ref() == "-") {
-          options.insert(std::rc::Rc::<str>::from(name), args.next().unwrap().clone());
-        } else if !flags.iter().any(|flag| flag.as_ref() == name) {
-          flags.push(std::rc::Rc::<str>::from(name));
-        }
-      } else if let Some(name) = arg.strip_prefix('-').filter(|name| name.chars().count() == 1) {
-        if !flags.iter().any(|flag| flag.as_ref() == name) {
-          flags.push(std::rc::Rc::<str>::from(name));
-        }
-      } else {
-        positionals.push(arg.clone());
-      }
-    }
+    let CliArguments { flags, options, positionals } = parse_cli_args(input.iter().skip(${skip}).cloned());
     ${emitAggregate(["std::rc::Rc::new(flags)", "std::rc::Rc::new(std::cell::RefCell::new(options))", "std::rc::Rc::new(positionals)"])}
   }`;
 }

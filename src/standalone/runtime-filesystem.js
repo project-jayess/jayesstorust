@@ -27,9 +27,9 @@ pub fn stream_copySync(args: Vec<V>) -> V {
     let preserve_permissions = match args.get(2) {
         None => false,
         Some(V::Bool(value)) => *value,
-        _ => fault("copySync: expected a boolean permission option"),
+        _ => fault("stream.copySync: expected a boolean permission option"),
     };
-    io_result(copy_stream_file(text(&source), text(&destination), preserve_permissions), "copySync");
+    io_result(copy_stream_file(text(&source), text(&destination), preserve_permissions), "stream.copySync");
     V::Null
 }
 

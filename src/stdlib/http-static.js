@@ -5,8 +5,8 @@ import { typedIntrinsic } from "./typed-intrinsic.js";
 
 import { capStdDependency as dependency } from "./cap-std-dependency.js";
 
-function serveStatic(arity) {
-  const base = typedIntrinsic("http.serveStatic", arity, ([root, options], args, fail) => {
+export function staticHandler(arity, operation, handlerType, dependencies = [dependency]) {
+  const base = typedIntrinsic(operation, arity, ([root, options], args, fail) => {
     requireType(root, "string", args[0], "Static roots", fail);
     if (arity === 2) {
       if (options?.kind !== "record" || options.sparse) fail(args[1], "Static options require a fixed object");
@@ -16,12 +16,13 @@ function serveStatic(arity) {
         fail(args[1], `Invalid static option '${name}'`);
       }
     }
-    return storedHttpHandler;
+    return handlerType;
   });
   return { ...base, resolveIntrinsic(types, args, fail) {
-    return { ...base.resolveIntrinsic(types, args, fail), dependency };
+    return { ...base.resolveIntrinsic(types, args, fail), dependencies };
   } };
 }
 
+const serveStatic = (arity) => staticHandler(arity, "http.serveStatic", storedHttpHandler);
 const serve = { ...serveStatic(1), overloads: new Map([[2, serveStatic(2)]]) };
 export const httpStaticBuiltins = [["serveStatic", serve], ["serveFiles", serve]];

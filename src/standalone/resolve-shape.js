@@ -8,15 +8,13 @@ import { callShapeSummary, extendCallShape, noShapeResult, recursiveShapes, reso
 import { resolvedMemberKeys } from "./shape-member-keys.js";
 import { projectPredicate, shapePredicate } from "./shape-predicates.js";
 import { waitSyncTarget } from "./shape-expression.js";
+import { residentInputs, taskOperation, taskOperationShape } from "./task-shapes.js";
 
-function resolveChildren(context, children, frame, skip = 0, stored = false) {
+function resolveChildren(context, children, frame, skip = 0) {
   const resolved = shapeIds();
   var index = 0;
   for (const child of children) {
-    if (index >= skip) {
-      const id = resolve(context, child, frame);
-      push(resolved, stored ? residentShape(context.plan, id) : id);
-    }
+    if (index >= skip) { push(resolved, resolve(context, child, frame)); }
     index = index + 1;
   }
   return resolved;
@@ -51,9 +49,6 @@ function wrapCallShape(plan, binding, result, frame) {
 
 function resolveCall(context, target, inputs, receiver, lexical) {
   const plan = context.plan;
-  for (const input of inputs) {
-    if (input === noShapeResult) { return noShapeResult; }
-  }
   const binding = findShapeBinding(plan, target);
   if (binding.target === "") { return -1; }
   const signature = lexical < 0 ? callShapeSignature(plan, target, inputs, receiver) : "";
@@ -71,6 +66,17 @@ function resolveCall(context, target, inputs, receiver, lexical) {
   return wrapCallShape(plan, binding, summary.result, frame);
 }
 
+function resolveCallableTarget(context, target, inputs, receiver, lexical) {
+  const plan = context.plan;
+  for (const input of inputs) {
+    if (input === noShapeResult) { return noShapeResult; }
+  }
+  if (target === waitSyncTarget) { return awaitedShape(plan, get(inputs, 0) ?? -1); }
+  const operation = taskOperation(target);
+  if (operation !== "") { return taskOperationShape(plan, operation, inputs); }
+  return resolveCall(context, target, residentInputs(plan, inputs), receiver, lexical);
+}
+
 function invokeShape(context, id, inputs, optional) {
   if (id === noShapeResult) { return id; }
   const plan = context.plan;
@@ -82,8 +88,7 @@ function invokeShape(context, id, inputs, optional) {
   }
   if (callable.kind === "null" && optional) { return id; }
   if (callable.tag !== "callable") { return -1; }
-  if (callable.target === waitSyncTarget) { return awaitedShape(plan, get(inputs, 0) ?? -1); }
-  return resolveCall(context, callable.target, inputs, get(callable.children, 0) ?? -1, callable.index);
+  return resolveCallableTarget(context, callable.target, inputs, get(callable.children, 0) ?? -1, callable.index);
 }
 
 function resolveNode(context, node, frame) {
@@ -94,11 +99,11 @@ function resolveNode(context, node, frame) {
     return addShape(plan, "callable", "function", node.target, node.children, unknownTextChoices, "", frame);
   }
   if (node.tag === "call") {
-    return resolveCall(context, node.target, resolveChildren(context, node.children, frame, 0, true), -1, -1);
+    return resolveCallableTarget(context, node.target, resolveChildren(context, node.children, frame), -1, -1);
   }
   if (node.tag === "invoke") {
     const callable = resolve(context, get(node.children, 0) ?? -1, frame);
-    return invokeShape(context, callable, resolveChildren(context, node.children, frame, 1, true), node.optional);
+    return invokeShape(context, callable, resolveChildren(context, node.children, frame, 1), node.optional);
   }
   if (node.tag === "global") {
     return resolve(context, findShapeBinding(plan, node.target).result, -1);
@@ -118,12 +123,15 @@ function resolveNode(context, node, frame) {
     }
     return addShape(plan, "literal", node.kind, "", children, node.keys);
   }
-  if (node.tag === "coalesce") {
+  if (node.tag === "logical" && node.target === "??") {
     const primary = resolve(context, get(node.children, 0) ?? -1, frame);
     return defaultShape(context, primary, get(node.children, 1) ?? -1, frame);
   }
+  if (node.tag === "logical") { return resolvedUnion(plan, resolveChildren(context, node.children, frame)); }
+  if (node.tag === "construct") { return addShape(plan, "value", node.kind, node.target); }
   if (node.invalidated) { return -1; }
   const base = resolve(context, get(node.children, 0) ?? -1, frame);
+  if (node.tag === "opaque-effect") { return base; }
   if (node.tag === "stored" || node.tag === "mutable") { return residentShape(plan, base); }
   if (node.tag === "await") { return awaitedShape(plan, base); }
   if (node.tag === "not" || node.tag === "is-null" || node.tag === "non-null") {
@@ -139,8 +147,9 @@ function resolve(context, id, frame) {
   if (id === noShapeResult) { return id; }
   const node = nodeFor(context.plan, id);
   if (node.tag === "") { return -1; }
-  if (node.tag === "value" || node.tag === "callable") { return id; }
-  if (context.remaining <= 0 || context.depth >= 48) { return -1; }
+  if (node.tag === "value" || node.tag === "callable" || node.tag === "reference" || node.tag === "record-layout" ||
+      node.tag === "snapshot" || node.tag === "task" || node.tag === "cursor") { return id; }
+  if (context.remaining <= 0 || context.depth >= context.maxDepth) { return -1; }
   context.remaining = context.remaining - 1;
   context.depth = context.depth + 1;
   const result = resolveNode(context, node, frame);
@@ -152,8 +161,8 @@ export function resolveShape(plan, layouts, id) {
   return resolveShapeFrom(plan, layouts, id, shapeFrames(), -1);
 }
 
-export function resolveShapeFrom(plan, layouts, id, frames, frame, followGuards = false) {
-  const context = { plan, layouts, frames, followGuards, calls: recursiveShapes(), depth: 0, remaining: 512, changed: false };
+export function resolveShapeFrom(plan, layouts, id, frames, frame, followGuards = false, maxDepth = 48) {
+  const context = { plan, layouts, frames, followGuards, maxDepth, calls: recursiveShapes(), depth: 0, remaining: 512, changed: false };
   const mark = length(frames);
   for (var pass = 0; pass < 8; pass = pass + 1) {
     while (length(frames) > mark) { pop(frames); }

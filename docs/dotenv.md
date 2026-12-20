@@ -7,3 +7,6 @@ Import `parse(text)` and `stringify(values)` from `jayess:dotenv`. The module tr
 `stringify` accepts parsed objects and fixed objects with string values. It emits sorted `KEY=value` lines with no trailing newline. Malformed assignments and values that cannot round-trip, such as multiline values, raise catchable Jayess exceptions.
 
 Run `node custom-test/dotenv/run.js` to verify transpile-only output and build the native probe. It prints `42` and saves the executable in `custom-test/dotenv/dist/`.
+
+Run `node custom-test/dotenv/run-standalone.js` to build the same probe
+with the standalone compiler. It uses the shared Rust parser and formatter.

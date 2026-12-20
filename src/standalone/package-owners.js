@@ -11,7 +11,7 @@ export function assignPackageOwners(modules, roots) {
   for (const module of modules) {
     var owner = "";
     for (const root of roots) {
-      if (inside(root, module.filename) && (owner === "" || inside(owner, root))) { owner = root; }
+      if (inside(root, module.path) && (owner === "" || inside(owner, root))) { owner = root; }
     }
     module.packageRoot = owner;
   }

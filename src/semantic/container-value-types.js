@@ -51,5 +51,6 @@ export function isAcyclicContainerValue(type) {
 }
 
 function isStorageLeaf(type) {
-  return type === "bytes" || type === "nativeMedia" || closedDataValues.includes(type) || isScalarStorage(type);
+  return type === "bytes" || type === "nativeMedia" || type === "webAsset"
+    || closedDataValues.includes(type) || isScalarStorage(type);
 }

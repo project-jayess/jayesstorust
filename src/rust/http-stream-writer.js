@@ -1,4 +1,4 @@
-export const httpStreamWriter = String.raw`
+export const httpStreamWriter = `
 struct JayessHttpStreamReply {
     status: u16,
     headers: Vec<jayess_tiny_http::Header>,
@@ -64,15 +64,15 @@ fn jayess_write_chunked(
         match body.read(&mut buffer) {
             Ok(0) => break Ok(()),
             Ok(count) => {
-                write!(writer, "{count:x}\r\n")?;
+                write!(writer, "{count:x}\\r\\n")?;
                 writer.write_all(&buffer[..count])?;
-                writer.write_all(b"\r\n")?;
+                writer.write_all(b"\\r\\n")?;
                 writer.flush()?;
             }
             Err(error) if error.kind() == std::io::ErrorKind::Interrupted => continue,
             Err(error) => break Err(error),
         }
     };
-    read.and(writer.write_all(b"0\r\n\r\n").and_then(|()| writer.flush()))
+    read.and(writer.write_all(b"0\\r\\n\\r\\n").and_then(|()| writer.flush()))
 }
 `;

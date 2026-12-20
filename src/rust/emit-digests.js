@@ -4,8 +4,8 @@ import { emitEncoding } from "./emit-encoding.js";
 import { emitFilesystem } from "./emit-filesystem.js";
 import { emitStream } from "./emit-stream.js";
 import { emitReadChunkSize } from "./emit-stream-size.js";
+import { digestAlgorithms } from "./ring-digest-runtime.js";
 
-export const digestAlgorithms = { sha1: "SHA1_FOR_LEGACY_USE_ONLY", sha256: "SHA256", sha512: "SHA512" };
 
 export function emitDigest(operation, args, [type]) {
   const name = operation.split(".").at(-1);

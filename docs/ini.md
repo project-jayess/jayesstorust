@@ -9,3 +9,6 @@ Import `parse`, `stringify`, `getValue`, and `getSection` from `jayess:ini`. The
 `stringify(data)` accepts parsed data or a fixed object containing strings and string-valued sections. An empty-string section key supplies root entries. The formatter writes root keys first, then sorts section names and keys. It rejects values and names that cannot round-trip through the parser, such as multiline values.
 
 Run `node custom-test/ini/run.js` to verify transpile-only output and build the native probe. It prints `42` and saves the executable in `custom-test/ini/dist/`.
+
+Run `node custom-test/ini/run-standalone.js` to build the same probe
+with the standalone compiler. It uses the shared Rust parser and formatter.

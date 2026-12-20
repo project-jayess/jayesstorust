@@ -1,7 +1,8 @@
 import { subprocessControlType, subprocessCursorType } from "./subprocess-stream-types.js";
 
 function emitSubprocessRead(cancellable) {
-  const result = (value) => cancellable ? `Some(${value})` : value;
+  const empty = cancellable ? "Some(consume(&[]))" : "consume(&[])";
+  const consumed = cancellable ? "Some(result)" : "result";
   const cancel = cancellable ? "if cancelled() { return Ok(None); }" : "";
   const wait = cancellable ? "wait_timeout(state, std::time::Duration::from_millis(5))" : "wait(state)";
   return `
@@ -9,7 +10,7 @@ function emitSubprocessRead(cancellable) {
     cursor: &${subprocessCursorType}, limit: usize, consume: impl FnOnce(&[u8]) -> T,
     ${cancellable ? "cancelled: impl Fn() -> bool," : ""}
   ) -> std::io::Result<${cancellable ? "Option<T>" : "T"}> {
-    if limit == 0 { return Ok(${result("consume(&[])")}); }
+    if limit == 0 { return Ok(${empty}); }
     let buffer = cursor.lock().unwrap().0.clone();
     loop {
       let mut position = cursor.lock().unwrap();
@@ -28,7 +29,7 @@ function emitSubprocessRead(cancellable) {
       }
       let result = consume(&state.0[*offset..end]);
       *offset = end;
-      return Ok(${result("result")});
+      return Ok(${consumed});
     }
   }
 `;
@@ -37,7 +38,7 @@ function emitSubprocessRead(cancellable) {
 export const subprocessRead = emitSubprocessRead(false);
 export const cancellableSubprocessRead = emitSubprocessRead(true);
 
-export function emitCopySubprocessBytes(cursor, buffer, cancelled) {
+export function emitCopySubprocessBytes(cursor, buffer, cancelled = "") {
   return `read_subprocess(${cursor}, ${buffer}.len(), |bytes| {
     ${buffer}[..bytes.len()].copy_from_slice(bytes);
     bytes.len()

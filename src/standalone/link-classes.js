@@ -20,8 +20,11 @@ export function declareClasses(module, id, members) {
     const base = classBase(module, members, declaration);
     var arity = { minimum: base.minimum, maximum: base.maximum };
     var types = base.types;
+    var hasConstructor = false;
     for (const item of declaration.items) {
       if (item.kind === "constructor") {
+        if (hasConstructor) { edgeError(module, item.offset, "Duplicate class member 'constructor'"); }
+        hasConstructor = true;
         arity = parameterArity(item.args);
         types = callTypes(parameterKinds(item.args), "record");
       }

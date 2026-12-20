@@ -1,6 +1,7 @@
 import { collectionMember } from "../semantic/collection-member.js";
 import { emitMapBulk, mapInsert } from "./emit-map-bulk.js";
 import { emitAggregate } from "./emit-object.js";
+import { orderedCollectionRuntime } from "./ordered-collection-runtime.js";
 import { convertValue } from "./emit-union.js";
 import { rustType } from "./value-types.js";
 
@@ -11,7 +12,7 @@ function emptyMap() {
 
 export function emitMap(operation, [input, second, third], types) {
   const name = operation.slice("map.".length);
-  const compare = "use crate::jayess_same_member as same_member;";
+  const compare = `use crate::jayess_same_member as same_member; ${orderedCollectionRuntime}`;
   if (name === "create") return emptyMap();
   if (name === "fromEntries") return `{
     ${compare} let map = ${emptyMap()};

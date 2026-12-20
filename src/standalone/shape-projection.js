@@ -66,7 +66,7 @@ export function projectShape(plan, layouts, id, projection, keys) {
   if (projection.tag !== "member" && projection.tag !== "field-write" && projection.tag !== "super-member") { return -1; }
   if (node.kind === "null") { return projection.optional ? id : noShapeResult; }
   if (length(keys) === 0) { return -1; }
-  if ((node.tag === "literal" || node.tag === "record-layout") && node.kind === "record" &&
+  if ((node.tag === "literal" || node.tag === "record-layout" || (node.tag === "reference" && node.target === "")) && node.kind === "record" &&
     projection.tag === "field-write") { return projectRecordWrite(plan, node.keys, keys); }
   if (node.tag === "literal" && projection.tag === "member" && node.kind === "record") {
     return projectLiteral(plan, node, keys);

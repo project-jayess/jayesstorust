@@ -1,8 +1,8 @@
 export function runtime_patterns() {
   return `
-pub fn bind_array(value: V) -> Rc<RefCell<Vec<V>>> {
-    let V::Array(items, false) = value else { fault("Array binding requires a fixed array"); };
-    items
+pub fn bind_array(value: V) -> V {
+    if !matches!(&value, V::Array(_, false)) { fault("Array binding requires a fixed array"); }
+    value
 }
 
 pub fn bind_record(value: V) -> V {
@@ -10,8 +10,8 @@ pub fn bind_record(value: V) -> V {
     value
 }
 
-pub fn array_slot(items: &RefCell<Vec<V>>, index: usize) -> V {
-    items.borrow().get(index).cloned().unwrap_or(V::Null)
+pub fn array_slot(value: &V, index: usize) -> V {
+    with_items(value, |items| items.get(index).cloned()).unwrap_or(V::Null)
 }
 
 pub fn record_slot(value: &V, key: &str) -> V {
@@ -22,8 +22,8 @@ pub fn record_slot(value: &V, key: &str) -> V {
     }
 }
 
-pub fn array_rest(items: &RefCell<Vec<V>>, start: usize) -> V {
-    V::array(items.borrow().iter().skip(start).cloned().collect())
+pub fn array_rest(value: &V, start: usize) -> V {
+    V::array(with_items(value, |items| items.iter().skip(start).cloned().collect()))
 }
 
 pub fn record_rest(value: &V, used: &[&str]) -> V {

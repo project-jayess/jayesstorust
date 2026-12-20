@@ -20,9 +20,7 @@ An example can also be a scalar or a value with several possible types. The comp
 
 The shape example can also be a cancellation token, validation schema, date, regular expression, incremental hash, filesystem watcher, key-value store, file stream, TCP socket, or polling TCP listener. These handles also work inside supported containers. Completion preserves the handle and its state, so changes made through another alias during yielding cleanup remain visible.
 
-Use a Skia raster surface or a parsed scene as the shape example to retrieve those handles, including inside a supported container. The returned surface shares pixel storage with its original aliases.
-
-Inline scene markup can also serve as a shape example. [Markup completion](collections-markup.md)
+JSX markup can also serve as a shape example. [Markup completion](collections-markup.md)
 
 Native channels and thread handles can also be completion values. The example must have the same channel message type or worker result type as the returned handle. A channel retrieved from completion shares its queue and closed state with the original, and joining a retrieved thread handle consumes the same worker for every alias.
 
@@ -32,12 +30,6 @@ Typed event emitters from `events.create` retain their identity and listeners
 through generator completion. The example must have the same payload types.
 Run `node custom-test/generator-event-completion/run.js` to verify listener
 registration during yielding cleanup and dispatch through the returned handle.
-
-Bitmap and vector font handles from `jayess:font` can also be returned,
-including as fields in a completion record. The handle keeps its identity
-and can be passed to font measurement and drawing helpers after exhaustion.
-Run `node custom-test/generator-font-completion/run.js` to verify this with
-a bitmap font and yielding cleanup.
 
 HTTP servers returned by `http.createServer` can also be completion values, including inside a fixed record. The retrieved server shares the original listener and request handler. Dispatching or closing it acts on the same server.
 
@@ -56,8 +48,6 @@ Run `node custom-test/generator-container-completion/run.js` to verify shared mu
 Run `node custom-test/generator-handle-completion/run.js` to verify map, set, and parsed JSON identity and mismatched handle types.
 
 Run `node custom-test/generator-native-completion/run.js` to verify cancellation state and nested schema handles across yielding cleanup.
-
-Run `node custom-test/generator-skia-completion/run.js` to verify surface and scene identity through yielding cleanup. The executable prints `42` and is saved under `custom-test/generator-skia-completion/dist/`.
 
 Run `node custom-test/generator-worker-completion/run.js` to verify channel identity, worker joins, and message type matching in both compiler modes. The executable prints `42` and is saved under `custom-test/generator-worker-completion/dist/`.
 

@@ -5,6 +5,7 @@ import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { compileFile, transpile, transpileFile } from "jayesstorust";
 import { cargoAvailable, fixture } from "./helpers/fixture.js";
+import { schemaErrors } from "../custom-test/schema-validation/expected-errors.js";
 
 const source = readFileSync(new URL("../custom-test/schema-validation/src/main.js", import.meta.url), "utf8");
 
@@ -23,12 +24,7 @@ test("schema validation emits the same dependency-free Rust in both compiler mod
     const run = spawnSync(compiled.executablePath, [], { encoding: "utf8", timeout: 10000 });
     assert.ifError(run.error);
     assert.equal(run.status, 0, run.stderr);
-    assert.deepEqual(run.stdout.trim().split(/\r?\n/), [
-      "$.profiles[0].name must be string, got number",
-      "$.profiles[0].mode must match one of the allowed values",
-      "$.limit is required",
-      "$.extra is not allowed",
-    ]);
+    assert.deepEqual(run.stdout.trim().split(/\r?\n/), schemaErrors);
   });
 });
 

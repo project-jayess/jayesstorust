@@ -10,10 +10,9 @@ import { httpRoutingBuiltins } from "./http-routing.js";
 import { httpComposeBuiltin } from "./http-compose.js";
 import { httpStaticBuiltins } from "./http-static.js";
 import { httpSignedCookieBuiltins } from "./http-signed-cookies.js";
+import { httpClientDependency } from "./http-dependencies.js";
 
 export const httpResponse = recordType([["statusCode", "number"], ["headers", stringDictionary], ["body", "bytes"]]);
-const dependency = { name: "ureq", alias: "jayess_ureq",
-  location: { version: "=3.6.0", "default-features": false, features: ["native-tls"] } };
 const requestResult = { kind: "asyncTask", result: httpResponse };
 
 function checkRequest([options], [arg], fail) {
@@ -43,7 +42,7 @@ function requestOperation(name, parameters) {
     return result;
   });
   return [name, { ...request, resolveIntrinsic(types, args, fail) {
-    return { ...request.resolveIntrinsic(types, args, fail), dependency };
+    return { ...request.resolveIntrinsic(types, args, fail), dependency: httpClientDependency };
   } }];
 }
 const operation = (name, type, returnType) =>

@@ -2,57 +2,38 @@ import { iterationPlan } from "../semantic/check-iteration.js";
 import { emitThrow } from "./emit-exceptions.js";
 import { emitStringPairs } from "./emit-string-pairs.js";
 import { emitValueIterator } from "./emit-value-iterator.js";
-import { emitHtmlSanitize } from "./emit-html-sanitize.js";
+import { htmlTextRuntime } from "./html-text-runtime.js";
+import { htmlSanitizeRuntime } from "./html-sanitize-runtime.js";
+import { htmlTagRuntime } from "./html-tag-runtime.js";
 
-export const htmlEscape = `|text: &str, attribute: bool, output: &mut String| {
-  for ch in text.chars() {
-    match ch {
-      '&' => output.push_str("&amp;"),
-      '<' => output.push_str("&lt;"),
-      '>' => output.push_str("&gt;"),
-      '"' if attribute => output.push_str("&quot;"),
-      '\\'' if attribute => output.push_str("&#39;"),
-      ch => output.push(ch),
-    }
-  }
-}`;
-
-function appendChildren(type) {
+function children(type) {
   const plan = iterationPlan("of", type);
-  if (plan.iteration.types?.length === 0) return "let _ = children;";
-  return `for child in ${emitValueIterator("children", plan.iteration, plan.element)} { output.push_str(&child); }`;
+  return plan.iteration.types?.length === 0
+    ? "std::iter::empty::<std::rc::Rc<str>>()"
+    : emitValueIterator("children", plan.iteration, plan.element);
 }
 
 export function emitHtml(operation, [first, second, third], types) {
-  if (operation === "html.sanitizeSubset") return emitHtmlSanitize(first, htmlEscape);
+  if (operation === "html.sanitizeSubset") {
+    return `{ ${htmlTextRuntime} ${htmlSanitizeRuntime}
+      std::rc::Rc::<str>::from(html_sanitize(&(${first}))) }`;
+  }
   if (operation === "html.escapeText" || operation === "html.escapeAttribute") {
-    return `{ let text = ${first}; let escape = ${htmlEscape}; let mut output = String::new();
-      escape(&text, ${operation === "html.escapeAttribute"}, &mut output);
-      std::rc::Rc::<str>::from(output) }`;
+    return `{ ${htmlTextRuntime}
+      std::rc::Rc::<str>::from(html_escaped(&(${first}), ${operation === "html.escapeAttribute"})) }`;
   }
   if (operation === "html.fragment") {
-    return `{ let children = ${first}; let mut output = String::new(); ${appendChildren(types[0])}
+    return `{ let children = ${first}; let mut output = String::new();
+      for child in ${children(types[0])} { output.push_str(&child); }
       std::rc::Rc::<str>::from(output) }`;
   }
-  const invalid = emitThrow('"html.tag: invalid tag or attribute name"');
   return `{
+    ${htmlTextRuntime} ${htmlTagRuntime}
     let name = ${first}; let input = ${second}; let children = ${third};
-    let valid_name = |name: &str| !name.is_empty() &&
-      name.bytes().all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b':' | b'_' | b'-'));
-    if !valid_name(&name) { ${invalid} }
-    let escape = ${htmlEscape};
-    let mut output = String::new();
-    output.push('<'); output.push_str(&name);
     ${emitStringPairs(types[1])}
-    for (key, value) in pairs.iter() {
-      if !valid_name(key) { ${invalid} }
-      output.push(' '); output.push_str(key); output.push_str("=\\"");
-      escape(value, true, &mut output);
-      output.push('"');
-    }
-    output.push('>');
-    ${appendChildren(types[2])}
-    output.push_str("</"); output.push_str(&name); output.push('>');
+    let children: Vec<_> = (${children(types[2])}).collect();
+    let output = html_tag_data(&name, pairs.iter().map(|(key, value)| (key.as_ref(), value.as_ref())),
+      children.iter().map(|child| child.as_ref())).unwrap_or_else(|message| { ${emitThrow("message")} });
     std::rc::Rc::<str>::from(output)
   }`;
 }

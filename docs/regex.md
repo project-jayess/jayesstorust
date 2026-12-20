@@ -12,3 +12,6 @@ Import `create(pattern, flags?)` from `jayess:regex` to compile a pattern. The o
 Use `transpileFile()` to generate a Cargo project without building, or `compileFile()` to build it. Projects that use regex operations include the pinned Rust `regex` crate. Literal string replacement remains available through `transpile()` without Cargo.
 
 Run `node custom-test/regex/run.js` to verify both project modes and build the native probe. It prints `42` and saves the executable in `custom-test/regex/dist/`.
+
+Run `node custom-test/regex/run-standalone.js` to verify the standalone
+compiler's regex handles and Cargo dependency selection.

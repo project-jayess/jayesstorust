@@ -15,13 +15,15 @@ import { resolveSuperDispatch } from "./class-super-dispatch.js";
 import { classKeySelection } from "./class-computed-names.js";
 import { runtimeClassLookup } from "./runtime-class-lookup.js";
 import { resolveRuntimeClassCall } from "./runtime-class-calls.js";
+import { expressMethod } from "../stdlib/express.js";
 
 export function resolveCall(expression, checkArgument, {
   symbols, findBinding, fail, calls, tailOwner, deferTail, accessModuleState, registerAsset, inference, throwEffect, awaited,
 }) {
   const { callee, args } = expression;
-  const binding = findBinding(callee);
-  if (!expression.construct) {
+  const evaluatedReceiver = expression.receiver;
+  const binding = evaluatedReceiver ? { type: checkArgument(evaluatedReceiver) } : findBinding(callee);
+  if (!expression.construct && !evaluatedReceiver) {
     const plan = runtimeClassLookup(symbols, callee, binding?.type, callee.member, "call");
     if (plan) return resolveRuntimeClassCall(expression, plan, checkArgument, binding?.type, { symbols, calls, inference, fail, accessModuleState });
   }
@@ -32,16 +34,18 @@ export function resolveCall(expression, checkArgument, {
     fail(callee.member, "Indexed calls require a string literal key or a class receiver");
   }
   const receiver = callee.sourceName ?? callee.name;
-  const memberName = callee.member && knownMemberName(callee.member);
-  const name = callee.member ? `${receiver}.${memberName}` : receiver;
+  const member = evaluatedReceiver ? callee : callee.member;
+  const memberName = member && knownMemberName(member);
+  const name = evaluatedReceiver ? memberName : member ? `${receiver}.${memberName}` : receiver;
   if (binding && expression.construct) fail(callee, `'${name}' must name a class declaration`);
-  const method = binding && classMethod(symbols, binding.type, callee.member, fail);
-  if (binding && !method) {
-    const type = callee.member ? checkMember(binding.type, callee.member, fail, checkArgument) : binding.type;
+  const method = binding && !evaluatedReceiver && classMethod(symbols, binding.type, member, fail);
+  const nativeMethod = binding && memberName !== undefined && expressMethod(binding.type, memberName);
+  if (binding && !method && !nativeMethod) {
+    const type = member ? checkMember(binding.type, member, fail, checkArgument) : binding.type;
     return checkCallable(type);
   }
 
-  let target = method ?? callSymbol(symbols, callee, fail);
+  let target = method || nativeMethod || callSymbol(symbols, callee, fail);
   const constructor = target?.classRole === "constructor";
   if (expression.construct && !constructor) fail(callee, `'${name}' must name a class declaration`);
   if (constructor && !expression.construct) fail(callee, `Use 'new' to construct class '${name}'`);
@@ -63,7 +67,10 @@ export function resolveCall(expression, checkArgument, {
   if (expression.baseInitialization && target.parameters.slice(args.length).some(({ fallback, rest }) => !fallback && !rest)) {
     fail(expression, "The base constructor requires additional arguments");
   }
-  if (target.checkArguments || target.specializeNative) checkArity(target.parameterTypes.length);
+  if ((target.checkArguments || target.specializeNative) && !target.restType) checkArity(target.parameterTypes.length);
+  if (target.restType && args.length < target.parameterTypes.length) {
+    fail(callee, `Function '${name}' expects at least ${target.parameterTypes.length} arguments, got ${args.length}`);
+  }
   const argumentTypes = target.checkArguments
     ? target.checkArguments(args, checkArgument, fail)
     : args.map((arg, index) => checkArgument(arg, target.parameterTypes?.[index]));
@@ -74,9 +81,6 @@ export function resolveCall(expression, checkArgument, {
   if (target.specializeNative) target = target.specializeNative(argumentTypes, args, fail, callee);
   if (target.parameterTypes) {
     const { parameterTypes, restType } = target;
-    if (restType && args.length < parameterTypes.length) {
-      fail(callee, `Function '${name}' expects at least ${parameterTypes.length} arguments, got ${args.length}`);
-    }
     if (!restType) checkArity(parameterTypes.length);
     const parameters = args.map((_, index) => parameterTypes[index] ?? restType);
     checkNativeArguments(expression, name, argumentTypes, parameters, fail, Boolean(target.rustSignature));
@@ -85,6 +89,7 @@ export function resolveCall(expression, checkArgument, {
     ? target.resolveIntrinsic(argumentTypes, args, fail)
     : target.specialize ? target.specialize(argumentTypes, inference, undefined, cursorArgumentShapes(args, method)) : target;
   expression.target = specialized;
+  if (nativeMethod) expression.nativeMethod = binding.type;
   expression.throws = specialized.throws;
   if (!target.acceptsThrowingCallbacks && !specialized.worker && !specialized.workerBatch &&
       (specialized.intrinsic || specialized.dependency || specialized.rustSignature) &&
@@ -111,7 +116,7 @@ export function resolveCall(expression, checkArgument, {
     const arity = callableArityError(type, args);
     if (arity) fail(callee, `Function '${name}' ${arity}`);
     expression.callableType = type;
-    expression.calledCursorShapes = callee.member ? undefined : binding?.callCursorShapes;
+    expression.calledCursorShapes = member ? undefined : binding?.callCursorShapes;
     expression.throws = type.throws;
     for (const [index, arg] of args.entries()) {
       const expected = callableArgumentType(type, index);

@@ -7,22 +7,30 @@ import { readComputedClassMember } from "./computed-class-member.js";
 import { readClassBase } from "./class-base.js";
 import { classMemberNames } from "../ast/class-member-name.js";
 
-export function parseClassDeclaration(cursor, readExpression, moduleId, classKeys) {
+export function parseClassDeclaration(cursor, readExpression, moduleId, classKeys, fragment) {
   const name = cursor.identifier();
+  const header = cursor.current.offset;
   const base = readClassBase(cursor);
-  const staticSuper = base && `#base-class-${name.offset}`;
+  const staticSuper = (base || fragment) && `#base-class-${name.offset}`;
+  if (fragment) {
+    fragment.name = name.name;
+    fragment.header = header;
+    fragment.base = base ? [base.name, base.member?.name].filter(Boolean).join(".") : "";
+    fragment.bodyStart = cursor.current.offset + 1;
+  }
   const previous = cursor.privateMemberScope;
   const classIdentity = { id: `${moduleId}:${name.offset}`, name: name.name };
   const privateScope = { ownerId: classIdentity.id, uses: [], declarations: new Map() };
   cursor.privateMemberScope = privateScope;
   try {
-    return { ...parseClassBody(cursor, name, readExpression, privateScope, staticSuper, classKeys), classIdentity, base, staticSuper };
+    const body = parseClassBody(cursor, name, readExpression, privateScope, staticSuper, fragment ? undefined : classKeys, fragment);
+    return { ...body, classIdentity, base, staticSuper };
   } finally {
     cursor.privateMemberScope = previous;
   }
 }
 
-function parseClassBody(cursor, name, readExpression, privateScope, staticSuper, classKeys) {
+function parseClassBody(cursor, name, readExpression, privateScope, staticSuper, classKeys, fragment) {
   cursor.expect("{");
   const fields = [];
   const methods = [];
@@ -34,7 +42,7 @@ function parseClassBody(cursor, name, readExpression, privateScope, staticSuper,
   const staticReceiver = `#class-${name.offset}`;
   const staticContext = staticSuper ? { staticReceiver: staticSuper } : undefined;
   let constructor;
-  while (!cursor.consume("}")) {
+  while (cursor.current.text !== "}") {
     if (cursor.consume(";")) continue;
     const next = cursor.peek(1);
     const classSide = cursor.current.text === "static" &&
@@ -92,7 +100,9 @@ function parseClassBody(cursor, name, readExpression, privateScope, staticSuper,
     else fields.push({ key: member, value });
     cursor.expect(";");
   }
-  validatePrivateUses(privateScope, cursor.failAt);
+  const closing = cursor.advance();
+  if (fragment) fragment.bodyEnd = closing.offset;
+  else validatePrivateUses(privateScope, cursor.failAt);
   return { name, fields, methods, constructor, staticReceiver, staticMethods, staticInitializers, memberKeys };
 }
 

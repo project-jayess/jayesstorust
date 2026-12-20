@@ -192,7 +192,7 @@ export function emitEntry(module, main, {
   if (iterators || asyncIterators) items.push(iteratorPayloadRuntime);
   if (iterators) items.push(iteratorRuntime, iteratorResumeRuntime);
   if (asyncIterators) items.push(asyncIteratorRuntime, asyncIteratorPull);
-  const localTasks = asyncIterators || module.initializer?.awaits || moduleLocalTasks || items.some(usesLocalTaskRuntime);
+  const localTasks = asyncIterators || module.initializer?.awaits || moduleLocalTasks || support.localTasks || items.some(usesLocalTaskRuntime);
   const needsTasks = localTasks || support.selectsTasks || moduleTasks || items.some((item) => item.includes("crate::JayessTask"));
   if (needsTasks || support.hasCancellation) items.push(waitListenersRuntime);
   if (needsTasks) items.push(asyncTaskRuntime, workerReadinessTypes, taskReadinessTypes);
@@ -209,7 +209,9 @@ export function emitEntry(module, main, {
   items.push(...support.items);
   if (initializers.length) items.push(emitInitialization(initializers));
   if (main) {
-    items.push(emitMain(main, initializers.length > 0, support.exitStatus, typedThrows));
+    items.push(emitMain(main, initializers.length > 0, support.exitStatus, typedThrows, {
+      browser: modules.includes("jayess_browser_window"), cef: modules.includes("jayess_cef"),
+    }));
   }
   return [...modules.map((name) => `mod ${name};`), ...items].join("\n\n") + "\n";
 }

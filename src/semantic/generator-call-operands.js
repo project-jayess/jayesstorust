@@ -1,5 +1,6 @@
 import { isFunctionType } from "./value-types.js";
 import { knownMemberName } from "../ast/class-member-name.js";
+import { expressMethod } from "../stdlib/express.js";
 
 export function checkGeneratorBindingCapture(expression, context, check) {
   const { source, selection, callee } = expression;
@@ -11,7 +12,8 @@ export function checkGeneratorBindingCapture(expression, context, check) {
   const { member, ...object } = source;
   if (callee && local && member) {
     const receiver = check(object);
-    if (context.classMethod(receiver, member) || context.runtimeClassLookup(source, receiver, member, "call")) {
+    if (expressMethod(receiver, knownMemberName(member)) || context.classMethod(receiver, member) ||
+        context.runtimeClassLookup(source, receiver, member, "call")) {
       selection.receiverMember = member;
       expression.value = object;
       return receiver;

@@ -14,6 +14,6 @@
 | Classes | Named declarations, public and private fields and methods, constructors, computed string keys, public method values, generator and async methods, static blocks, and single inheritance. [Classes](classes.md) · [Initializer method calls](class-initializer-methods.md) · [Derived instances](class-instance-inheritance.md) · [Static inheritance](class-static-inheritance.md) |
 | Async generators | Named functions, expressions, and class methods with `await`, `yield`, delegation, typed completion, and `for await...of`. [Async generators](async-generators.md) |
 | Dynamic collection shapes and other language features | Tracked in the [implementation checklist](../checklist.md) |
-| Standard library | [Console](console.md), [Skia raster](skia-canvas.md), [GPU canvases](skia-gpu-canvas.md), [XML scenes](skia-xml-scene.md), and [native windows](window.md). See the [module inventory](standard-library-matrix.md) for available APIs. |
+| Standard library | [Console](console.md), [XML](xml.md), [native windows](window.md), and [dialogs](dialog.md). See the [module inventory](standard-library-matrix.md) for available APIs. |
 
 Arithmetic lowers to Rust `f64`. The native entry wrapper converts the return value with Rust's `as i32` cast and passes it to `std::process::exit`. The host determines how callers observe the exit code. The [language design](../Jayess.md) defines permanent language non-goals.

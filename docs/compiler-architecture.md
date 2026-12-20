@@ -4,6 +4,11 @@ The compiler tokenizes and parses each source file, resolves lexical bindings an
 
 The file API resolves a closed dependency graph before analyzing functions. Direct calls select Rust specializations by argument shape. One reachability pass follows resolved call edges to select specializations, then the emitter writes a separate Rust file for each selected module. [Module resolution](module-resolution.md) · [Function parameters](functions.md)
 
+Partial declarations are assembled in their owning module before normal class
+analysis. The merge carries each member's source location into diagnostics.
+Directory discovery supplements those declarations during file graph resolution.
+[Partial classes](partial-classes.md)
+
 ## Scope ownership
 
 Scalars use Rust locals. Strings, fixed-shape aggregates, and callable values have reference-counted owners. Returning a local transfers its owner. Aliases and aggregate slots hold their own references. Arrays, objects, and closures compare by allocation identity. [Array and object rules](aggregates.md)

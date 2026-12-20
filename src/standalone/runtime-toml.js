@@ -1,8 +1,9 @@
 import { join } from "jayess:array";
 import { fromToml, toToml } from "../rust/toml-values.js";
 
-export function runtime_toml() {
-  return join([fromToml, toToml, `
+export function runtime_toml(alias) {
+  const importAlias = alias === "jayess_toml" ? "" : join(["use ::", alias, " as jayess_toml;\n"], "");
+  return join([importAlias, fromToml, toToml, `
 fn toml_result<T, E: std::fmt::Display>(operation: &str, result: Result<T, E>) -> T {
     result.unwrap_or_else(|error| fault(&format!("toml.{operation}: {error}")))
 }

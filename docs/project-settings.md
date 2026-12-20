@@ -8,7 +8,8 @@ project's `package.json`. For an executable icon, set `jayess.icon`.
   "name": "viewer",
   "version": "1.2.3",
   "jayess": {
-    "icon": "assets/viewer.png"
+    "icon": "assets/viewer.png",
+    "dirs": ["src", "lib"]
   }
 }
 ```
@@ -17,8 +18,11 @@ project's `package.json`. For an executable icon, set `jayess.icon`.
 above the entry source. Pass `{ packageJson }` to select a specific file.
 The option path resolves from the caller's working directory. File API
 options supplied in the call override the corresponding manifest settings.
-Manifest paths for `icon`, `cargoManifest`, and local `rustCrates` entries
+Manifest paths for `icon`, `dirs`, `cargoManifest`, and local `rustCrates` entries
 resolve from the selected manifest's directory.
+
+`dirs` recursively discovers `.js` declarations used to merge partial classes.
+It accepts multiple directories and can be overridden per call. [Partial classes](partial-classes.md)
 
 If discovery finds no `package.json` or the selected file is missing,
 both APIs use compiler defaults and any options passed directly. Builds
@@ -37,6 +41,31 @@ console.log(built.executablePath);
 Use the same options object when calling either file API from Jayess.
 The Jayess library's `compileFile()` returns the build result synchronously.
 Use `transpileFile()` for Rust generation that reads project settings.
+[Standalone compiler options](standalone-project-options.md)
+
+## Windows console
+
+Set `jayess.console` to `false` to launch a Windows executable without an
+attached console window. Keep the default `true` for command-line apps
+that use a terminal.
+
+```json
+{
+  "name": "viewer",
+  "jayess": {
+    "console": false
+  }
+}
+```
+
+Windows uses the executable's linked subsystem when starting the process.
+Both compiler implementations emit the subsystem attribute in `main.rs`
+for `transpileFile()` and link it into the executable via `compileFile()`.
+The setting applies only to Windows executables.
+[Rust executable subsystem](https://doc.rust-lang.org/reference/runtime.html#the-windows_subsystem-attribute)
+
+Pass `{ console: true }` to either file API to override the manifest for
+a build. Open the generated executable from Explorer to try the setting.
 
 ## Versioned artifact names
 
@@ -81,7 +110,7 @@ native parameter types for its exported `sum` function.
 ```
 
 `transpileFile()` generates the C header. `compileFile()` also builds
-the library and reports `libraryPath`. The Node.js compiler also accepts
+the library and reports `libraryPath`. File project settings also accept
 `exportReturns`, `cargoManifest`, `rustCrates`, and `filename` under `jayess`.
 Run `node custom-test/shared-library/run.js` for a complete example.
 [Native interop](native-interop.md)

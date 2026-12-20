@@ -1,35 +1,23 @@
 import { valueAlternatives } from "./value-types.js";
-import { sceneMarkupRuntime } from "../stdlib/skia-scene.js";
 
-export function checkSceneMarkup(parts, check, fail, useRuntime) {
-  let interactive = false;
+export function checkSceneMarkup(parts, check, fail) {
   for (const part of parts) {
     if (typeof part === "string") continue;
     const { expression, context } = part;
-    const type = check(expression);
-    if (context === "listener") {
-      interactive ||= type !== "null";
-      continue;
+    const alternatives = valueAlternatives(check(expression));
+    if (context === "component" && !alternatives.every((type) => type === "markup")) {
+      fail(expression, "JSX components must return markup");
     }
-    if (part.targetId !== undefined && type !== "string") {
-      fail(expression, "An id used by scene handlers must be a string");
-    }
-    if (context === "component" && !valueAlternatives(type).every(isMarkup)) {
-      fail(expression, "Scene components must return markup");
-    }
-    for (const member of valueAlternatives(type)) {
-      if (isMarkup(member)) {
+    for (const type of alternatives) {
+      if (type === "markup") {
         if (context === "attribute") fail(expression, "Markup cannot be used as an XML attribute value");
-      } else if (!["string", "number", "boolean", "null"].includes(member)
-        && (context !== "child" || !isMarkupChildCollection(member))) {
+      } else if (!["string", "number", "boolean", "null"].includes(type)
+        && (context !== "child" || !isMarkupChildCollection(type))) {
         fail(expression, "Markup expressions require a scalar value or child markup");
       }
-      interactive ||= hasSceneListeners(member);
     }
   }
-  if (!interactive) return "markup";
-  useRuntime(sceneMarkupRuntime);
-  return "interactiveMarkup";
+  return "markup";
 }
 
 export function isMarkupChildCollection(type) {
@@ -40,18 +28,5 @@ export function isMarkupChildCollection(type) {
 
 function isMarkupChild(type) {
   return valueAlternatives(type).every((member) =>
-    isMarkup(member) || member === "null" || isMarkupChildCollection(member));
-}
-
-function isMarkup(type) {
-  return type === "markup" || type === "interactiveMarkup";
-}
-
-function hasSceneListeners(type) {
-  return valueAlternatives(type).some((member) => {
-    if (member === "interactiveMarkup") return true;
-    if (member?.kind === "array") return member.fields.some(([, item]) => hasSceneListeners(item));
-    if (member?.kind === "sequence" || member?.kind === "vector") return hasSceneListeners(member.element);
-    return false;
-  });
+    member === "markup" || member === "null" || isMarkupChildCollection(member));
 }

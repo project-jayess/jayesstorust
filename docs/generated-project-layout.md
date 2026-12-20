@@ -19,6 +19,8 @@ package's `package.json`. Options passed in the API call take precedence.
 Pass `{ packageJson: "path/to/package.json" }` to select a specific file.
 [Project settings and executable icons](project-settings.md)
 
-Reachable asset-packing calls copy input files into the generated `src/` directory under names derived from their contents. Keep those files with the Rust sources when building the project. [Packed fonts](bitmap-font-files.md#pack-a-font-into-the-project) · [Packed XML and images](skia-packed-assets.md)
+Reachable WebView asset-packing calls copy input files into the generated
+`src/` directory under names derived from their contents. Keep the files
+with the generated Rust project. [Packaged WebView pages](webview.md#load-content)
 
 Automatic project selection emits `src/main.rs` when the entry module declares a valid `main()`. Otherwise it emits `src/lib.rs` for source generation. Use the explicit shared-library project kind to generate callable native exports. [Native interop](native-interop.md)

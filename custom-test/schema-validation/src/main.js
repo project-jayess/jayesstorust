@@ -11,6 +11,7 @@ function main() {
     enabled: schema.optional(schema.boolean()),
     limit: schema.nullable(schema.number()),
   });
+  if (!schema.isSchema(config) || schema.isSchema({ kind: "object" })) { return 6; }
   const good = { profiles: [{ name: "demo", mode: "local" }], limit: null };
   if (schema.assertValid(config, good) !== good) { return 1; }
   const bad = parse('{"profiles":[{"name":1,"mode":"other"}],"extra":true}');

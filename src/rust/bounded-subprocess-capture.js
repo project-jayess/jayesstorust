@@ -1,5 +1,5 @@
 export const captureBoundedSubprocess = `
-fn capture<R: std::io::Read + Send + 'static>(
+fn capture_bounded<R: std::io::Read + Send + 'static>(
   pipe: R, limit: usize, stream: &'static str, failed: std::sync::Arc<std::sync::atomic::AtomicBool>,
 ) -> std::io::Result<std::thread::JoinHandle<std::io::Result<Vec<u8>>>> {
   std::thread::Builder::new().spawn(move || {

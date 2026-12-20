@@ -1,21 +1,15 @@
-import { kind, parse, stringify } from "jayess:json";
 import { transpile as emitSource } from "./source.js";
 import { transpileFile as emitProject, compileFile as buildProject } from "./project.js";
+import { compilerOptions } from "./compiler-options.js";
 
-export function transpile(source = "") {
-  return emitSource(source);
-}
-
-function fileOptions(options) {
-  const config = parse(stringify(options));
-  if (kind(config) !== "object") { throw "Compiler file options require a record"; }
-  return config;
+export function transpile(source = "", options = { filename: "<source>" }) {
+  return emitSource(source, compilerOptions(options));
 }
 
 export function transpileFile(entryFilename = "", targetDirectory = "", options = { packageJson: "" }) {
-  return emitProject(entryFilename, targetDirectory, fileOptions(options));
+  return emitProject(entryFilename, targetDirectory, compilerOptions(options));
 }
 
 export function compileFile(entryFilename = "", targetDirectory = "", options = { packageJson: "" }) {
-  return buildProject(entryFilename, targetDirectory, fileOptions(options));
+  return buildProject(entryFilename, targetDirectory, compilerOptions(options));
 }

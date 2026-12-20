@@ -33,6 +33,8 @@ manifest, the compiler searches upward from the entry file. Imports from
 an installed Jayess package check its own Cargo.toml first.
 `jayess.cargoManifest` is relative to package.json. Both file APIs accept
 `{ cargoManifest: "path/to/Cargo.toml" }` to select it from the working directory.
+Both also accept a direct `rustCrates` map. Paths in this map resolve from
+the caller's working directory. [Standalone compiler options](standalone-project-options.md)
 
 The compiler accepts local and crates.io dependencies. Aliases that resolve
 to the same source share a generated dependency with the combined features.

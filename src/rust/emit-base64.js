@@ -1,3 +1,5 @@
+import { base64Decoding } from "./base64-decoding.js";
+
 const alphabet = 'b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"';
 
 export function base64Encode(bytes) {
@@ -19,28 +21,7 @@ export function base64Encode(bytes) {
 
 export function base64Decode(text, fail) {
   return `{
-    let input = ${text}.as_bytes();
-    if input.len() % 4 != 0 { ${fail} }
-    let digit = |symbol| ${alphabet}.iter().position(|&byte| byte == symbol)
-      .map(|index| index as u8).unwrap_or_else(|| { ${fail} });
-    let mut bytes = Vec::new();
-    let mut groups = input.chunks_exact(4).peekable();
-    while let Some(group) = groups.next() {
-      let a = digit(group[0]);
-      let b = digit(group[1]);
-      bytes.push((a << 2) | (b >> 4));
-      if group[2] == b'=' {
-        if group[3] != b'=' || groups.peek().is_some() || b & 15 != 0 { ${fail} }
-        break;
-      }
-      let c = digit(group[2]);
-      bytes.push((b << 4) | (c >> 2));
-      if group[3] == b'=' {
-        if groups.peek().is_some() || c & 3 != 0 { ${fail} }
-        break;
-      }
-      bytes.push((c << 6) | digit(group[3]));
-    }
-    bytes
+    ${base64Decoding}
+    base64_decode_text(&(${text})).unwrap_or_else(|_| { ${fail} })
   }`;
 }

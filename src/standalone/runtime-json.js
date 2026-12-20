@@ -4,6 +4,8 @@ fn json_ref(value: &V) -> &JayessJson {
     match value { V::Json(value) => value, _ => fault("Expected a JSON value") }
 }
 
+pub fn json_isJsonValue(args: Vec<V>) -> V { V::Bool(matches!(args[0], V::Json(_))) }
+
 pub fn json_parse(args: Vec<V>) -> V {
     let input = arg(&args, 0);
     let value = _jayess_read_json(text(&input), true).unwrap_or_else(|(message, offset)| {

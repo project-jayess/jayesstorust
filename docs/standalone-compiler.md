@@ -31,7 +31,7 @@ function main() {
 
 | API | Result | Tools needed at runtime |
 | --- | --- | --- |
-| `transpile(source)` | Deterministic Rust source string for an in-memory module | None |
+| `transpile(source, options?)` | Deterministic Rust source string for an in-memory module | None |
 | `transpileFile(entry, output, options?)` | Generates a Cargo project and returns `{ manifestPath, entryPath, headerPath }` | None |
 | `compileFile(entry, output, options?)` | Builds synchronously and adds `executablePath`, `libraryPath`, `desktopPath`, `bundlePath`, and `iconPath` | Cargo and a Rust toolchain |
 
@@ -43,6 +43,9 @@ standard library imports and reports source dependencies that require
 Pass `{ packageJson: "path/to/package.json" }` to either file API to
 select the manifest explicitly. The library reads supported settings
 from its `jayess` object. [Project settings and executable icons](project-settings.md)
+
+File calls can also override the diagnostic filename, Rust crate declarations,
+and artifact versioning. [Standalone compiler options](standalone-project-options.md)
 
 Pass `{ cargoManifest: "path/to/Cargo.toml" }` to select the dependency
 manifest for Rust imports. [Standalone Cargo dependencies](standalone-cargo.md)
@@ -132,11 +135,37 @@ temporary entries share synchronous, deferred, and background execution paths.
 [Standalone filesystem](standalone-filesystem.md)
 Process and OS metadata, exit status, URL parts, and query-string helpers
 also run through the standalone library.
-[Host modules](standalone-host-modules.md) · [URLs](url.md) · [UUIDs](uuid.md)
+[Host modules](standalone-host-modules.md) · [URLs](url.md) · [Forms](form.md) · [UUIDs](uuid.md)
+Dotenv and INI use the same native parsers and formatters in both compilers.
+[Dotenv](dotenv.md) · [INI](ini.md)
+Configuration file loaders use the same formats and shallow overlay rules.
+JSON, INI, and dotenv loaders can emit projects without Cargo dependencies.
+TOML and automatic format selection register the pinned TOML crate.
+[Configuration loading](config.md)
+CSV parsing and formatting share a Rust implementation, and path globs
+share matching and filesystem traversal. Assertions use Jayess
+truthiness and identity, and the native test runner awaits cases in
+source order. [CSV](csv.md) · [Globs](glob.md) · [Assertions](assertions.md) · [Test runner](native-test-runner.md)
+YAML and XML expose data trees through the JSON API. Regexes, validation
+schemas, and TCP endpoints carry owned Rust data through the standalone
+value runtime. MIME and cookie codecs, CLI parsing, and the monotonic
+clock share their Rust implementations with the Node.js compiler.
+[Native values and build modes](standalone-native-data.md)
+HTML, Markdown, logging, terminal controls, maps, sets, event emitters,
+archives, compression, file watchers, JSON stores, dates, byte, text,
+and file digests, and PEM and X.509 helpers also run through the library.
+[Utility coverage and runnable probes](standalone-utilities.md)
+File streams, subprocesses, and scheduled callbacks use the standalone
+runtime. TCP, HTTP, and HTTPS share its local task scheduler.
+[Streams, subprocesses, and timers](standalone-host-io.md) · [TCP, HTTP, and HTTPS](standalone-network.md)
 Optional property and index reads return `null` for a null receiver
 and skip a computed key on that path. The module linker supports default
 imports, live module values through named and namespace imports, and re-exports.
 [Standalone static modules](standalone-modules.md)
+JSX produces XML-backed markup with ordered children and component props.
+Native desktop applications can use window input and RGBA frame presentation,
+clipboard, dialogs, WebView, and media.
+[Standalone JSX](standalone-jsx.md) · [Desktop applications](standalone-desktop.md)
 File-based imports support relative sources, exact npm export
 keys, and subpath patterns. Exact keys take priority, then the most specific
 pattern wins. `jayess` conditions, fallback source lists, and blocked subpaths
@@ -158,7 +187,5 @@ byte buffers, dictionaries, and tagged unions with explicit ABI descriptors.
 The object library supports mutable dictionary construction and updates
 and ordered snapshots of entries. [Standalone dictionaries](standalone-abi-dictionaries.md)
 
-Remaining library work includes HTTP, media, and JSX desktop programs.
-File API gaps include the diagnostic `filename` option and direct overrides
-for `rustCrates` and `versionedArtifacts`. The [implementation checklist](../checklist.md#pending-work)
-also tracks the remaining shape and ownership analysis.
+[Remaining standalone coverage](standalone-parity.md) tracks the standard
+modules and native application features still in development.

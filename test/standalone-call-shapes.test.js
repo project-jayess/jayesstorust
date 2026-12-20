@@ -11,8 +11,9 @@ test("standalone calls resolve method receivers, captures, and recursive return 
   const { output, write } = fixture(t, "");
   const work = dirname(output);
   const { executablePath: compiler } = await buildConsumer(work);
+  const selfHosted = runStandalone(compiler, [join(work, "compiler-app.js"), "", join(work, "self-hosted")], 0);
   const entry = fileURLToPath(new URL("../custom-test/standalone-call-shapes/src/main.js", import.meta.url));
-  const binary = buildStandaloneProbe(compiler, entry, join(work, "source-only"), output);
+  const binary = buildStandaloneProbe(selfHosted, entry, join(work, "source-only"), output);
   assert.equal(runStandalone(binary, [], 42), "42");
 
   const prefix = "class Score { points = 0; } ";

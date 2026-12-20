@@ -1,0 +1,39 @@
+:root {
+  color: #162637;
+  background: #edf3f9;
+  font: 16px/1.5 system-ui, sans-serif;
+}
+
+body { margin: 0; }
+
+main {
+  max-width: 26rem;
+  margin: 0 auto;
+  padding: 2rem 1.25rem;
+}
+
+h1 { margin: 0 0 1rem; font-size: 1.5rem; }
+
+form { display: grid; gap: 0.65rem; }
+
+input, button { font: inherit; }
+
+input {
+  padding: 0.55rem 0.7rem;
+  border: 1px solid #7d8d9e;
+  border-radius: 6px;
+}
+
+button {
+  justify-self: start;
+  color: white;
+  background: #1758a8;
+  padding: 0.55rem 1rem;
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+output { min-height: 1.5rem; overflow-wrap: anywhere; }
+
+#activity { margin: 0.75rem 0 0; }

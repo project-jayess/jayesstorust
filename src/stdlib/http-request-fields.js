@@ -1,5 +1,5 @@
 import { nullable } from "../semantic/value-types.js";
-import { httpRequest } from "./http-server.js";
+import { httpRequestArgument } from "./http-server.js";
 import { stringDictionary } from "./string-dictionary.js";
 
 const limits = { projectedFields: [
@@ -7,7 +7,7 @@ const limits = { projectedFields: [
 ] };
 
 const operation = (name, returnType, ...extra) => ({
-  intrinsic: `http.serverRequest.${name}`, parameterTypes: [httpRequest, ...extra], returnType,
+  intrinsic: `http.serverRequest.${name}`, parameterTypes: [httpRequestArgument, ...extra], returnType,
 });
 
 function collect(name, result) {

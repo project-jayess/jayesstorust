@@ -4,21 +4,14 @@ import { emitEquality } from "./emit-nullable.js";
 import { truthTest } from "./emit-truth-test.js";
 import { convertValue } from "./emit-union.js";
 import { nullable } from "../semantic/value-types.js";
-
-const defaults = new Map([
-  ["assert.ok", "Expected a truthy value"],
-  ["assert.equal", "Expected equal values"],
-  ["assert.notEqual", "Expected different values"],
-  ["assert.fail", "Assertion failed"],
-  ["assert.throws", "Expected a Jayess exception"],
-]);
+import { assertionMessages } from "./assert-messages.js";
 
 export function emitAssert(operation, args, types) {
   const binary = operation === "assert.equal" || operation === "assert.notEqual";
   const arity = binary ? 2 : Number(operation !== "assert.fail");
   const message = args[arity] === undefined ? "None::<std::rc::Rc<str>>"
     : convertValue(args[arity], types[arity], nullable("string"));
-  const failure = emitThrow(`message.as_deref().unwrap_or("${defaults.get(operation)}")`);
+  const failure = emitThrow(`message.as_deref().unwrap_or("${assertionMessages[operation.slice("assert.".length)]}")`);
   const bindings = args.slice(0, arity).map((code, index) => `let value_${index} = ${code};`).join(" ");
   let body = failure;
   if (operation === "assert.throws") {

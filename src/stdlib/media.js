@@ -1,5 +1,4 @@
 import { nullable, recordType } from "../semantic/value-types.js";
-import { skiaDependency } from "./skia.js";
 import { win32Dependency } from "./win32.js";
 
 const runtime = (name) => ({
@@ -19,14 +18,16 @@ const linux = [
   name, alias, location: { version: `=${version}` }, target: 'cfg(target_os = "linux")', rustAwareResolver: true,
 }));
 const handle = "nativeMedia";
+const frame = recordType([["width", "number"], ["height", "number"], ["pixels", "bytes"]]);
 const status = recordType([
   ["open", "boolean"], ["ready", "boolean"], ["position", "number"], ["duration", "number"],
   ["playing", "boolean"], ["ended", "boolean"], ["muted", "boolean"], ["volume", "number"],
   ["looping", "boolean"], ["hasAudio", "boolean"], ["hasVideo", "boolean"], ["error", "string"],
+  ["playbackRate", "number"],
 ]);
 const native = (symbol, parameterTypes, returnType = "boolean") => ({
   rustPath: `crate::jayess_media::${symbol}`, parameterTypes, returnType,
-  dependencies: [skiaDependency, bindings, core, ...linux],
+  dependencies: [bindings, core, ...linux],
   runtimeSupport: ["media", "media-frame", "media-linux", "media-linux-control", "media-linux-frame"].map(runtime),
 });
 
@@ -34,6 +35,9 @@ export const mediaBuiltins = new Map([
   ["supported", native("supported", [])],
   ["openVideo", native("open_video", ["string"], handle)],
   ["openAudio", native("open_audio", ["string"], handle)],
+  ["createPlayer", native("create_player", [], handle)],
+  ["replaceSource", native("replace_source", [handle, "string", "boolean"])],
+  ["resolveSource", native("resolve_source", ["string"], "string")],
   ["status", native("status", [handle], status)],
   ["play", native("play", [handle])],
   ["pause", native("pause", [handle])],
@@ -41,6 +45,8 @@ export const mediaBuiltins = new Map([
   ["setVolume", native("volume", [handle, "number"])],
   ["setMuted", native("mute", [handle, "boolean"])],
   ["setLoop", native("looping", [handle, "boolean"])],
-  ["nextFrame", native("next_frame", [handle], nullable("rasterSurface"))],
+  ["setPlaybackRate", native("playback_rate", [handle, "number"])],
+  ["nextFrame", native("next_frame", [handle], nullable(frame))],
+  ["currentFrame", native("current_frame", [handle], nullable(frame))],
   ["close", native("close", [handle], "null")],
 ]);

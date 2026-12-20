@@ -1,7 +1,7 @@
 #![cfg(windows)]
 
 use crate::jayess_media_frame::{bgra_frame, frame_size};
-use crate::jayess_skia_raster::RasterSurface;
+use crate::jayess_media_frame::VideoFrame;
 use jayess_windows::{
     core::{Interface, Result},
     Win32::{
@@ -30,7 +30,7 @@ impl Frames {
         Ok(Self { factory, bitmap: None })
     }
 
-    pub(crate) fn next(&mut self, engine: &IMFMediaEngine, force: bool) -> Result<Option<RasterSurface>> {
+    pub(crate) fn next(&mut self, engine: &IMFMediaEngine, force: bool) -> Result<Option<VideoFrame>> {
         if unsafe { !engine.HasVideo().as_bool() || engine.GetReadyState() < MF_MEDIA_ENGINE_READY_HAVE_CURRENT_DATA.0 as u16 } {
             return Ok(None);
         }
@@ -56,7 +56,7 @@ impl Frames {
 }
 
 impl Bitmap {
-    fn copy_frame(&mut self, engine: &IMFMediaEngine) -> Result<RasterSurface> {
+    fn copy_frame(&mut self, engine: &IMFMediaEngine) -> Result<VideoFrame> {
         let (w, h) = (self.width as i32, self.height as i32);
         let bounds = RECT { left: 0, top: 0, right: w, bottom: h };
         let border = MFARGB { rgbBlue: 0, rgbGreen: 0, rgbRed: 0, rgbAlpha: 255 };

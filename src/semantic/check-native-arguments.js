@@ -1,5 +1,5 @@
 import { requireType } from "./check-expression.js";
-import { canAssign, isNullableType, isRecordType, isUnionType, sameType, valueAlternatives } from "./value-types.js";
+import { canAssign, isNullableType, isRecordType, isUnionType, sameType, typeName, valueAlternatives } from "./value-types.js";
 import { nativeContainerArgument } from "./native-container-argument.js";
 
 function isScalar(type) {
@@ -11,14 +11,11 @@ function isScalar(type) {
 export function checkNativeArguments(expression, name, argumentTypes, parameters, fail, rustConversions = false) {
   function project(actual, expected, arg, subject) {
     if (actual === "markup" && expected === "string") return null;
-    if (expected.sceneMarkup) {
-      if (!valueAlternatives(actual).every((type) => ["markup", "interactiveMarkup", "string"].includes(type))) {
-        fail(arg, `'${name}' requires XML text or scene markup`);
-      }
-      return { kind: "sceneMarkup" };
-    }
     if (expected.projectedItems) {
       if (actual === "null" && expected.allowNull) return { kind: "items", fields: [] };
+      if (isUnionType(actual)) {
+        return { kind: "variants", members: actual.members.map((member) => project(member, expected, arg, subject)) };
+      }
       const item = (type) => isUnionType(type)
         ? { kind: "variants", members: type.members.map(item) }
         : project(type, expected.projectedItems, arg, subject);
@@ -32,18 +29,20 @@ export function checkNativeArguments(expression, name, argumentTypes, parameters
     }
     if (expected.recordEntries) {
       if (!isRecordType(actual) || actual.sparse) fail(arg, `'${name}' requires a fixed object argument`);
+      const constraint = expected.recordEntries;
       return { kind: "entries", fields: actual.fields.map(([key, type], position) => {
-        const constraint = expected.recordEntries;
-        const variants = constraint.variants;
-        const wrapper = variants?.get(type);
-        if (variants && !wrapper) {
-          fail(arg, `Field '${key}' in '${name}' requires ${[...variants.keys()].join(" or ")} values`);
+        const subject = `Field '${key}' in '${name}'`;
+        if (constraint.variants) {
+          const projection = projectEntryVariant(type, constraint.variants, () => {
+            fail(arg, `${subject} requires ${[...constraint.variants.keys()].join(" or ")} values`);
+          });
+          return { key, position, projection };
         }
-        const projection = variants ? null : project(type, constraint, arg, `Field '${key}' in '${name}'`);
-        return { key, position, wrapper, projection };
+        return { key, position, projection: project(type, constraint, arg, subject) };
       }) };
     }
     if (expected.projectedFields) {
+      if (expected.recordView && sameType(actual, expected.recordView)) return null;
       const fallback = (field) => ({
         fallback: field.default,
         projection: project(field.default.kind, field.type, arg, subject),
@@ -52,7 +51,7 @@ export function checkNativeArguments(expression, name, argumentTypes, parameters
         return { kind: "defaults", fields: expected.projectedFields.map(fallback) };
       }
       if (!isRecordType(actual) || actual.sparse) fail(arg, `'${name}' requires a fixed object argument`);
-      return { kind: "tuple", fields: expected.projectedFields.map((field) => {
+      return { kind: expected.recordView ? "record" : "tuple", fields: expected.projectedFields.map((field) => {
         const position = actual.fields.findIndex(([key]) => key === field.name);
         if (position === -1 && field.default !== undefined) return fallback(field);
         if (position === -1) {
@@ -77,4 +76,13 @@ export function checkNativeArguments(expression, name, argumentTypes, parameters
   }
   expression.argumentProjections = parameters.map((expected, index) =>
     project(argumentTypes[index], expected, expression.args[index], `Arguments to '${name}'`));
+}
+
+function projectEntryVariant(type, variants, invalid) {
+  if (isUnionType(type)) {
+    return { kind: "variants", members: type.members.map((member) => projectEntryVariant(member, variants, invalid)) };
+  }
+  const wrapper = variants.get(type);
+  if (!wrapper) invalid();
+  return { kind: "wrappedEntry", wrapper };
 }

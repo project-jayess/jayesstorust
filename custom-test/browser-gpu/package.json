@@ -1,0 +1,16 @@
+{
+  "name": "jayess-browser-gpu-probe",
+  "type": "module",
+  "jayess": {
+    "rustCrates": {
+      "triangle": {
+        "path": "native",
+        "packageName": "jayess-gpu-triangle",
+        "signatures": {
+          "draw": { "parameters": ["Arc<winit::window::Window>", "u32", "f64", "bool", "bool"], "result": "bool" },
+          "release": { "parameters": ["Arc<winit::window::Window>"], "result": "()" }
+        }
+      }
+    }
+  }
+}

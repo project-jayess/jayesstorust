@@ -4,16 +4,19 @@ import { binary } from "./rust-expression.js";
 import { quote } from "./rust-text.js";
 import { declare, temporary } from "./symbols.js";
 import { requireKnownKind } from "./value-kind.js";
-import { initializeLocal } from "./emit-local.js";
+import { initializeLocal, localOwnerName } from "./emit-local.js";
 import { bindingHead, isBindingPattern } from "./binding-head.js";
+import { inProducerCode, retainedExpression } from "./expression-ownership.js";
 
 function localBinding(state, identifier, code, writable, kind = "") {
   const target = declare(state, identifier, writable, kind);
-  return initializeLocal(target, code, writable);
+  return initializeLocal(target, code, writable, inProducerCode(state));
 }
 
 function withDefault(state, code, read) {
-  return accept(state.syntax, "=") ? binary("??", code, read().code) : code;
+  const mark = state.suspensions;
+  const initial = accept(state.syntax, "=") ? binary("??", code, read().code) : code;
+  return retainedExpression(state, mark, initial, false);
 }
 
 function bind(state, code, writable, read) {
@@ -33,7 +36,7 @@ function arrayBindings(state, target, parts, writable, read) {
     if (accept(state.syntax, ",")) { index = index + 1; continue; }
     if (accept(state.syntax, "...")) {
       const rest = join(["runtime::array_rest(&", target, ", ", index, ")"], "");
-      push(parts, localBinding(state, name(state.syntax), rest, writable, "array"));
+      push(parts, localBinding(state, name(state.syntax), retainedExpression(state, state.suspensions, rest, false), writable, "array"));
       expect(state.syntax, "]");
       return;
     }
@@ -50,7 +53,7 @@ function recordBindings(state, target, parts, writable, read) {
   while (!accept(state.syntax, "}")) {
     if (accept(state.syntax, "...")) {
       const rest = join(["runtime::record_rest(&", target, ", &[", join(keys, ", "), "])"], "");
-      push(parts, localBinding(state, name(state.syntax), rest, writable, "record"));
+      push(parts, localBinding(state, name(state.syntax), retainedExpression(state, state.suspensions, rest, false), writable, "record"));
       expect(state.syntax, "}");
       return;
     }
@@ -74,9 +77,12 @@ function emitBindings(state, source, writable, read) {
   const target = temporary(state);
   const array = take(state.syntax).text === "[";
   const check = array ? "bind_array" : "bind_record";
-  const parts = mutable([join(["let ", target, " = runtime::", check, "(", source, ");\n"], "")]);
+  const checkedSource = join(["runtime::", check, "(", source, ")"], "");
+  const tracked = inProducerCode(state);
+  const parts = mutable([initializeLocal(target, checkedSource, false, tracked)]);
   if (array) { arrayBindings(state, target, parts, writable, read); }
   else { recordBindings(state, target, parts, writable, read); }
+  if (tracked) { push(parts, join(["drop(", localOwnerName(target), ");\n"], "")); }
   push(parts, join(["drop(", target, ");\n"], ""));
   return join(parts, "");
 }
@@ -92,8 +98,9 @@ export function patternBindings(state, start, source, writable, read) {
 export function patternDeclaration(state, head, writable, read) {
   const syntax = state.syntax;
   expect(syntax, "=");
+  const mark = state.suspensions;
   const source = read();
   requireKnownKind(syntax, source.valueKind, head.kind, "Destructuring declaration");
   expect(syntax, ";");
-  return patternBindings(state, head.start, source.code, writable, read);
+  return patternBindings(state, head.start, retainedExpression(state, mark, source.code, false), writable, read);
 }

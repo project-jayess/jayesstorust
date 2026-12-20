@@ -1,24 +1,18 @@
-import { recordType, sequenceType } from "../semantic/value-types.js";
-import { sceneMarkupRuntime } from "./skia-scene.js";
-import { windowDependencies } from "./window.js";
+import { nullable, recordType, sequenceType } from "../semantic/value-types.js";
+import { browserDependencies, browserRuntime } from "./browser-support.js";
 
-const runtime = (name) => ({
-  module: `jayess_${name.replaceAll("-", "_")}`,
-  source: new URL(`../rust/runtime/${name}.rs`, import.meta.url),
-});
-const dependencies = [
-  ...windowDependencies, ...sceneMarkupRuntime.dependencies,
+export const webviewDependencies = [
+  ...browserDependencies,
   {
     name: "wry", alias: "jayess_wry",
     location: { version: "=0.58.2", "default-features": false, features: ["os-webview", "x11"] },
-    support: ["webview", "webview-assets", "webview-engine", "webview-layout"].map(runtime),
+    support: ["webview", "webview-engine", "webview-layout"].map(browserRuntime),
   },
   { name: "gtk", alias: "jayess_webview_gtk", location: { version: "=0.19.0" }, target: 'cfg(target_os = "linux")' },
-  { name: "percent-encoding", alias: "jayess_webview_percent", location: { version: "=2.3.2" } },
 ];
 const browser = "nativeWebView";
 const native = (symbol, parameterTypes, returnType = "boolean") => ({
-  rustPath: `crate::jayess_webview::${symbol}`, dependencies, parameterTypes, returnType,
+  rustPath: `crate::jayess_webview::${symbol}`, dependencies: webviewDependencies, parameterTypes, returnType,
 });
 const event = recordType([["type", "string"], ["url", "string"], ["detail", "string"]]);
 const bounds = recordType(["x", "y", "width", "height"].map((field) => [field, "number"]));
@@ -33,8 +27,10 @@ export const webviewBuiltins = new Map([
     rustPath: "crate::jayess_webview_assets::pack_asset",
     assetArgument: { index: 0, kind: "web" },
   }],
-  ["id", native("id", [browser], "string")],
+  ["id", native("id", [nullable(browser)], "string")],
+  ["find", native("find", ["nativeWindow", "string"], nullable(browser))],
   ["bounds", native("bounds", [browser], bounds)],
+  ["setBounds", native("set_bounds", [browser, "number", "number", "number", "number"])],
   ["loadHtml", native("load_html", [browser, "string"])],
   ["loadPage", native("load_page", [browser, "string"])],
   ["loadUrl", native("load_url", [browser, "string"])],

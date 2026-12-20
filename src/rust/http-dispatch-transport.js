@@ -1,6 +1,4 @@
 export const httpDispatchTransport = `
-type JayessHttpRequest = jayess_tiny_http::Request;
-type JayessHttpBody = std::io::Result<Option<Vec<u8>>>;
 type JayessHttpResponse = jayess_tiny_http::Response<std::io::Cursor<Vec<u8>>>;
 
 enum JayessHttpOutput {
@@ -23,12 +21,12 @@ impl JayessHttpTransport {
         let completion = JayessWorkerCompletion(ready.clone());
         let worker = JayessWorker::spawn(move || {
             let body = jayess_read_http_body(&mut request, maximum);
-            let oversized = matches!(&body, Ok(None));
+            let rejection = match &body { Ok(JayessHttpContent::Reject(code)) => Some(*code), _ => None };
             let failed = body.is_err();
             let listening = send_body.send(body).is_ok();
             drop(completion);
             if !listening || failed { return Ok(()); }
-            if oversized { return request.respond(jayess_tiny_http::Response::empty(413)); }
+            if let Some(code) = rejection { return request.respond(jayess_tiny_http::Response::empty(code)); }
             match receive_reply.recv() {
                 Ok(JayessHttpOutput::Buffered(response)) => request.respond(response),
                 Ok(JayessHttpOutput::Stream(response)) => response.send(request),
@@ -53,12 +51,4 @@ impl JayessHttpTransport {
     }
 }
 
-fn jayess_read_http_body(request: &mut JayessHttpRequest, maximum: usize) -> JayessHttpBody {
-    use std::io::Read as _;
-    if request.body_length().is_some_and(|length| length > maximum) { return Ok(None); }
-    let limit = (maximum as u64).saturating_add(1);
-    let mut body = Vec::new();
-    request.as_reader().take(limit).read_to_end(&mut body)?;
-    Ok((body.len() <= maximum).then_some(body))
-}
 `;

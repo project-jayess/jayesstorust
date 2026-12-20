@@ -2,35 +2,30 @@ import { emitBytesValue } from "./emit-byte-ranges.js";
 import { emitThrow } from "./emit-exceptions.js";
 import { emitSubprocessReader } from "./emit-subprocess-reader.js";
 import { emitByteLimit } from "./emit-byte-limit.js";
+import { streamCollectionRuntime } from "./stream-collection-runtime.js";
 
-function collectionValue(result, fail) {
+function collectionValue(result, complete) {
   if (result === "bytes") return emitBytesValue("bytes");
-  const text = `String::from_utf8(bytes).unwrap_or_else(|_| { ${fail("invalid UTF-8")} })`;
+  const text = complete("decode_stream_text(bytes)");
   if (result === "string") return `std::rc::Rc::<str>::from(${text})`;
   return `std::rc::Rc::new((${text}).lines().map(std::rc::Rc::<str>::from).collect::<Vec<_>>())`;
 }
 
 export function emitStreamCollection(operation, [stream, maximum], sourceType, { result, limit }) {
   const fail = (message) => emitThrow(`"${operation}: ${message}"`);
+  const complete = (code) => `${code}.unwrap_or_else(|error| { ${emitThrow(`format!("${operation}: {}", error)`)} })`;
   const checkLimit = limit ? emitByteLimit(maximum, operation) : "";
   const reader = sourceType === "subprocessStream"
-    ? `let ${limit ? "" : "mut "}reader = ${emitSubprocessReader("stream")};`
+    ? `let reader = ${emitSubprocessReader("stream")};`
     : `let mut slot = stream.borrow_mut();
     let Some(reader) = slot.as_mut() else { ${fail("stream is closed")} };`;
-  // Complete reads probe one extra byte. Prefix reads leave the following byte unread.
-  const complete = limit === "complete";
-  const source = limit ? `reader.take(limit as u64${complete ? " + 1" : ""})` : "reader";
-  const check = complete ? `if bytes.len() > limit { ${fail("byte limit exceeded")} }` : "";
+  const bound = limit === "complete" ? "Complete(limit)" : limit === "prefix" ? "Prefix(limit)" : "All";
   return `{
-    use std::io::Read as _;
+    ${streamCollectionRuntime}
     let stream = ${stream};
     ${checkLimit}
     ${reader}
-    let mut bytes = Vec::new();
-    ${source}.read_to_end(&mut bytes).unwrap_or_else(|error| {
-      ${emitThrow(`format!("${operation}: {}", error)`)}
-    });
-    ${check}
-    ${collectionValue(result, fail)}
+    let bytes = ${complete(`read_stream_data(reader, StreamReadLimit::${bound})`)};
+    ${collectionValue(result, complete)}
   }`;
 }

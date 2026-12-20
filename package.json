@@ -1,6 +1,6 @@
 {
   "name": "jayesstorust",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Jayess to Rust compiler and native build tooling",
   "homepage": "https://github.com/project-jayess/jayesstorust#readme",
   "bugs": {
@@ -21,13 +21,37 @@
   },
   "jayess": {
     "rustCrates": {
+      "jayess_desktop_sources": {
+        "packageName": "jayess-desktop-sources",
+        "path": "src/native/desktop-sources",
+        "signatures": {
+          "desktop_sources": {
+            "parameters": [
+              "&str"
+            ],
+            "result": "String"
+          }
+        }
+      },
       "jayess_source_signatures": {
         "packageName": "jayess-source-signatures",
         "path": "src/native/rust-source",
         "signatures": {
-          "rust_signatures": { "parameters": ["&str"], "result": "String" },
+          "rust_signatures": {
+            "parameters": [
+              "&str"
+            ],
+            "result": "String"
+          },
           "registry_signatures": {
-            "parameters": ["&str", "&str", "&str", "&str", "&str", "bool"],
+            "parameters": [
+              "&str",
+              "&str",
+              "&str",
+              "&str",
+              "&str",
+              "bool"
+            ],
             "result": "String"
           }
         }

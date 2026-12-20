@@ -1,3 +1,5 @@
+import { cefClientManifest } from "./cef-build.js";
+
 function mergeFeatures(alias, table, previous, location) {
   if (!previous) return location;
   const { features: used = [], ...source } = previous;
@@ -9,13 +11,15 @@ function mergeFeatures(alias, table, previous, location) {
   return features.length ? { ...previous, features } : previous;
 }
 
-export function cargoManifest({ dependencies, sharedLibrary, buildScript }) {
+export function cargoManifest({ dependencies, sharedLibrary, buildScript, cef }) {
   const packageFields = ['[package]', 'name = "jayess_program"', 'version = "0.0.0"', 'edition = "2021"'];
   if (buildScript) packageFields.push(`build = ${JSON.stringify(buildScript)}`);
+  if (cef) packageFields.push('default-run = "jayess_program"');
   const workspace = [...dependencies].some(({ rustAwareResolver }) => rustAwareResolver)
     ? '[workspace]\nresolver = "3"' : "[workspace]";
   const sections = [packageFields.join("\n"), workspace];
-  if (sharedLibrary) sections.push('[lib]\ncrate-type = ["cdylib"]');
+  if (cef) sections.push(cefClientManifest);
+  else if (sharedLibrary) sections.push('[lib]\ncrate-type = ["cdylib"]');
   const tables = new Map();
   for (const { name, alias, location, target, build } of dependencies) {
     const kind = build ? "build-dependencies" : "dependencies";

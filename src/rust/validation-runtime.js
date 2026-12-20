@@ -1,4 +1,4 @@
-export const validationRuntime = String.raw`
+export const validationRuntime = `
 fn validate_schema(schema: &Schema, value: &JayessJson, path: &str, errors: &mut Vec<std::rc::Rc<str>>) {
   use JayessJson::*;
   let actual = match value {
@@ -17,7 +17,7 @@ fn validate_schema(schema: &Schema, value: &JayessJson, path: &str, errors: &mut
     (Schema::Object(shape, strict), Object(fields)) => {
       for (key, field) in shape {
         let field_path = format!("{path}.{key}");
-        match fields.get(*key) {
+        match fields.get(key) {
           Some(value) => validate_schema(field, value, &field_path, errors),
           None if matches!(field.as_ref(), Schema::Optional(_)) => (),
           None => errors.push(format!("{field_path} is required").into()),
@@ -25,7 +25,7 @@ fn validate_schema(schema: &Schema, value: &JayessJson, path: &str, errors: &mut
       }
       if *strict {
         for key in fields.keys() {
-          if !shape.iter().any(|(name, _)| *name == key) {
+          if !shape.iter().any(|(name, _)| name == key) {
             errors.push(format!("{path}.{key} is not allowed").into());
           }
         }

@@ -31,7 +31,7 @@ export function emitModuleState(module, members, id, analysis) {
     const global = get(module.globals, globalIndex);
     if (global === null) { throw "Missing module initializer"; }
     const target = rustGlobal(id, globalIndex);
-    const state = scope(cursor(module.tokens, module.filename, global.initializer), members, aliases, analysis);
+    const state = scope(cursor(module.tokens, module.filename, global.initializer, module.path), members, aliases, analysis);
     const initial = expression(state, 0, blockReader(state));
     expect(state.syntax, ";");
     if (!global.writable) {

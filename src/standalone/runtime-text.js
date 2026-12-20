@@ -57,9 +57,10 @@ fn whole_index(value: &V) -> usize {
 }
 
 fn replace_text(args: Vec<V>, first: bool) -> V {
-    let (input, needle, replacement) = (text(&args[0]), text(&args[1]), text(&args[2]));
+    let (input, replacement) = (text(&args[0]), text(&args[2]));
+    let V::Text(needle) = &args[1] else { return string_replace_regex(&args[1], input, replacement, first); };
     if needle.is_empty() { return args[0].clone(); }
-    V::text(if first { input.replacen(needle, replacement, 1) } else { input.replace(needle, replacement) })
+    V::text(if first { input.replacen(needle.as_ref(), replacement, 1) } else { input.replace(needle.as_ref(), replacement) })
 }
 
 pub fn string_replaceFirst(args: Vec<V>) -> V { replace_text(args, true) }

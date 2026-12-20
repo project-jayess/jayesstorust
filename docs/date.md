@@ -11,7 +11,7 @@ Dates can be stored in maps and sets. [Date handle identity](collection-handle-i
 Projects using the date operations generate a Cargo manifest with a pinned Chrono dependency. Use `transpileFile()` to emit the project or `compileFile()` to build it. Run `node custom-test/date/run.js` to verify both modes. The probe prints `42` and saves its executable in `custom-test/date/dist/`.
 
 `formatClock(date, options)` also formats a date in an IANA time zone and
-applies signed calendar or elapsed offsets. [Time-zone formatting](gui-clock.md#fixed-dates-and-probes)
+applies signed calendar or elapsed offsets.
 
 Use `parseCalendarDate`, `calendarDate`, and `shiftCalendarDate` to work
 with local dates and date-only periods. [Date-only calendar values](calendar-dates.md)

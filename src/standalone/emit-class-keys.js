@@ -17,7 +17,7 @@ export function emitClassKeys(module, members, declaration, aliases, analysis, l
   const keys = mutable(["vec!["]);
   for (const member of declaration.items) {
     if (member.computed >= 0) {
-      const state = scope(cursor(module.tokens, module.filename, member.computed), members, aliases, analysis);
+      const state = scope(cursor(module.tokens, module.filename, member.computed, module.path), members, aliases, analysis);
       const key = expression(state, 0, blockReader(state));
       expect(state.syntax, "]");
       requireKnownKind(cursor(module.tokens, module.filename, member.computed), key.valueKind, "string", "Computed class name");

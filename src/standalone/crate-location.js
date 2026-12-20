@@ -11,10 +11,10 @@ export function selectCrateLocation(catalog, root, name, configured) {
   const settings = configured.definition;
   if (kind(settings) !== "null" && (kind(settings) !== "object" || (stringField(settings, "path") ?? "") !== "" ||
       (stringField(settings, "version") ?? "") !== "")) {
-    return { filename: configured.filename, definition: settings, fromCargo: false };
+    return { filename: configured.filename, directory: configured.directory, definition: settings, fromCargo: false };
   }
   const cargo = findCargoDependency(catalog, root, name);
-  return { filename: cargo.filename, definition: cargo.definition, fromCargo: true };
+  return { filename: cargo.filename, directory: dirname(cargo.filename), definition: cargo.definition, fromCargo: true };
 }
 
 function locationFeatures(definition, source, edge) {
@@ -48,7 +48,7 @@ export function readCrateLocation(name, settings, selected, source, edge) {
   }
   var path = "";
   if (local !== "") {
-    const requested = resolve(dirname(selected.filename), local);
+    const requested = resolve(selected.directory, local);
     if (!statSync(pathJoin(requested, "Cargo.toml")).isFile) {
       edgeError(source, edge.offset, join(["Cargo.toml is missing for Rust crate '", name, "'"], ""));
     }

@@ -7,9 +7,11 @@ import { usesNativeView } from "./emit-native-view.js";
 import { byteCollection, byteReference } from "./native-byte-types.js";
 import { stageNativeView } from "./emit-native-backing.js";
 import { emitNativeIterator } from "./emit-native-iterator.js";
+import { isRustWindow } from "../modules/rust-window-type.js";
 
 function argument(shape, value, backing) {
   const type = shape.type;
+  if (isRustWindow(type)) { return join(["runtime::desktop_arc_window(", value, ")"], ""); }
   if (byteReference(shape)) {
     return join(["V::clone(", value, ")"], "");
   }

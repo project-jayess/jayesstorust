@@ -28,7 +28,7 @@ impl Wake for TaskWake {
     fn wake_by_ref(self: &Arc<Self>) { let _ = self.0.send(()); }
 }
 
-fn drive_task(future: impl std::future::Future<Output = V>) -> V {
+fn drive_task<T>(future: impl std::future::Future<Output = T>) -> T {
     let (send, receive) = mpsc::channel();
     let send = Arc::new(send);
     let waker = Waker::from(Arc::new(TaskWake(send.clone())));
@@ -36,6 +36,7 @@ fn drive_task(future: impl std::future::Future<Output = V>) -> V {
     let mut future = std::pin::pin!(future);
     loop {
         let scope = TaskPollScope(TASK_WAIT.with(|active| active.replace(Some(TaskWaitPlan::default()))));
+        poll_scheduler_sources(&mut context);
         let result = future.as_mut().poll(&mut context);
         let plan = TASK_WAIT.with(|active| active.take().expect("Missing task wait plan"));
         drop(scope);
@@ -60,7 +61,11 @@ fn suspend_task(deadline: Option<Instant>, token: Option<&JayessControlToken>) {
 }
 
 async fn wait_until(deadline: Instant) {
-    std::future::poll_fn(|_| {
+    std::future::poll_fn(|context| {
+        if dispatch_scheduler_source(context, Some(deadline), true) {
+            context.waker().wake_by_ref();
+            return Poll::Pending;
+        }
         if deadline <= Instant::now() { return Poll::Ready(()); }
         suspend_task(Some(deadline), None);
         Poll::Pending

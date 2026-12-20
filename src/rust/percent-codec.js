@@ -1,5 +1,7 @@
-export function percentDecoding(form, invalidEscape, invalidText) {
-  return `|part: &str| -> String {
+export function percentDecoding(form, invalidEscape, invalidText, fallible = false) {
+  const finish = fallible ? "String::from_utf8(decoded).map_err(|_| ())"
+    : `String::from_utf8(decoded).unwrap_or_else(|_| { ${invalidText} })`;
+  return `|part: &str| -> ${fallible ? "Result<String, ()>" : "String"} {
     let hex = |byte: u8| (byte as char).to_digit(16);
     let mut bytes = part.bytes();
     let mut decoded = Vec::with_capacity(part.len());
@@ -13,7 +15,7 @@ export function percentDecoding(form, invalidEscape, invalidText) {
         byte => byte,
       });
     }
-    String::from_utf8(decoded).unwrap_or_else(|_| { ${invalidText} })
+    ${finish}
   }`;
 }
 

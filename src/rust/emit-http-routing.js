@@ -38,13 +38,7 @@ function emitRoute([method, path, handler], signature) {
   const invalid = emitThrow('"http.route: invalid method or path pattern"');
   return `{
     let method = ${method}; let path = ${path}; let handler = ${handler};
-    if method.is_empty() || !method.bytes().all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
-      || !path.starts_with('/') || path.contains(['?', '#']) { ${invalid} }
-    let mut parameters = std::collections::BTreeSet::new();
-    for name in path.split('/').filter_map(|segment| segment.strip_prefix(':')) {
-      if name.is_empty() || !name.bytes().all(|byte| byte.is_ascii_alphanumeric() || byte == b'_')
-        || !parameters.insert(name) { ${invalid} }
-    }
+    if !crate::check_http_route(&method, &path) { ${invalid} }
     let callback = ${normalizeHttpHandler("handler", signature, "http.handle")};
     ${emitAggregate(["method", "path", "callback"])}
   }`;

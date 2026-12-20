@@ -28,6 +28,8 @@ pub fn read(value: V, key: V) -> V {
         }
         V::Array(items, _) => index(&key).and_then(|i| items.borrow().get(i).cloned()).unwrap_or(V::Null),
         V::Sequence(items) => index(&key).and_then(|i| items.get(i).cloned()).unwrap_or(V::Null),
+        V::Native(native) => native.retained.as_ref().and_then(|owner| owner.member(&value, text(&key)))
+            .unwrap_or_else(|| fault("Unknown native member")),
         _ => fault("Expected an array or object"),
     }
 }

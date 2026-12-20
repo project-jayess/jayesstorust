@@ -1,6 +1,5 @@
 import { dirname, resolve } from "jayess:path";
 import { realPathSync } from "jayess:fs";
-import { get } from "jayess:array";
 import { parse } from "jayess:json";
 import { fileGraph } from "./file-graph.js";
 import { emit } from "./emitter.js";
@@ -8,22 +7,26 @@ import { writeProject } from "./project-output.js";
 import { buildArtifact } from "./cargo-build.js";
 import { loadProjectSettings } from "./project-settings.js";
 import { desktopArtifact } from "./desktop-artifact.js";
-import { functionIndex } from "./link.js";
 import { nativeImports } from "./native-crates.js";
+import { projectIcon } from "./project-icon.js";
+import { validateProjectAssets } from "./project-assets.js";
+import { partialSourceCatalog } from "./partial-source-catalog.js";
+import { hasCef } from "./webgui-members.js";
 
 function generateProject(entryFilename, directory, options, requireBuildTarget) {
   const entry = realPathSync(entryFilename);
-  const graph = fileGraph(entry);
-  const source = get(graph, 0);
-  if (source === null) { throw "Missing entry module"; }
-  const settings = loadProjectSettings(entry, options, functionIndex(source, "main") >= 0);
+  const settings = loadProjectSettings(entry, options);
+  const graph = fileGraph(entry, settings.filename, partialSourceCatalog(entry, settings.dirs));
   const native = nativeImports(graph, entry, settings, requireBuildTarget ? resolve(directory) : "");
-  const program = emit(graph, native, settings.library);
+  const program = emit(graph, native, settings.library, settings.consoleEnabled);
+  validateProjectAssets(native.assets);
   if (requireBuildTarget && !program.executable && !settings.library.enabled) {
     throw "A top-level function main() is required";
   }
-  const project = writeProject(program, directory, settings.icon, native);
-  return { project, version: settings.version, icon: settings.icon.filename !== "", appName: settings.appName };
+  const pkg = settings.projectPackage;
+  const icon = program.executable ? projectIcon(pkg.manifest, pkg.settings, pkg.filename) : { filename: "", extension: "" };
+  const project = writeProject(program, directory, icon, native, settings.consoleEnabled);
+  return { project, version: settings.version, icon: icon.filename !== "", appName: settings.appName, cef: hasCef(native) };
 }
 
 export function transpileFile(entryFilename = "", targetDirectory = "", options = parse("{}")) {
@@ -35,10 +38,11 @@ export function compileFile(entryFilename = "", targetDirectory = "", options = 
   const project = generated.project;
   const root = dirname(project.manifestPath);
   const library = project.headerPath !== null;
-  const built = buildArtifact(project, root, generated.version, generated.icon, library);
+  const built = buildArtifact(project, root, generated.version, generated.icon, library, generated.cef, generated.appName);
   const desktop = library ? { bundlePath: null, desktopPath: null, iconPath: null }
     : desktopArtifact(root, built.path, built.iconDirectory, generated.appName);
   return { manifestPath: project.manifestPath, entryPath: project.entryPath, headerPath: project.headerPath,
     executablePath: library ? null : built.path, libraryPath: library ? built.path : null,
-    bundlePath: desktop.bundlePath, desktopPath: desktop.desktopPath, iconPath: desktop.iconPath };
+    bundlePath: built.bundlePath === "" ? desktop.bundlePath : built.bundlePath, desktopPath: desktop.desktopPath,
+    iconPath: built.iconPath === "" ? desktop.iconPath : built.iconPath };
 }

@@ -2,6 +2,12 @@
 
 Jayess uses JavaScript-like syntax and compiles to native code through Rust. Jayess defines its own semantics across parsing, module resolution, lifetime analysis, and code generation.
 
+## Out-of-the-box design
+
+Write the operation or result the program needs in a direct form. Jayess provides useful defaults and infers types and value lifetimes where the source makes them clear. For file-based builds, the compiler resolves imports and generates the Rust project. Application code supplies the data, actions, and settings that matter to the program. [Design philosophy](docs/design-philosophy.md)
+
+Use JSX expressions to compose typed markup from tags, values, and Jayess functions. [JSX markup](docs/scene-markup.md)
+
 ## Scope and values
 
 - `var` declares a block-scoped mutable binding. `const` declares a binding that cannot be reassigned.
@@ -13,10 +19,10 @@ Jayess uses JavaScript-like syntax and compiles to native code through Rust. Jay
 ## Modules and standard library
 
 - Resolve the closed import/export graph during transpilation. Support relative Jayess modules and Jayess source packages resolved through npm package metadata.
+- Assemble `partial(class Name { ... });` declarations into one class, with optional recursive source discovery through `jayess.dirs`. [Partial classes](docs/partial-classes.md)
 - Reserve `jayess:*` for Jayess standard-library modules. Prefer higher-level libraries written in Jayess and keep Rust primitives focused.
 - Use named imports to retain reachable declarations, dependencies, and runtime support where proven safe. Preserve whole modules for default, namespace, side-effect, and mixed imports, and when side effects, cycles, or re-exports prevent safe pruning.
-- Keep native rendering layered across `jayess:color`, `jayess:image`, `jayess:canvas`, `jayess:window`, and `jayess:gpu`. Canvas uses off-screen rendering and XML shape scenes with explicit updates and presentation.
-- Use Skia through `skia-safe` as the native 2D renderer for GUI and off-screen canvas. Keep window lifecycle, input, and frame presentation in the platform adapter. [Native rendering architecture](docs/gui-skia.md)
+- Expose window lifecycle, native input, RGBA frame presentation, and OS dialogs as platform primitives. [Native windows](docs/window.md) · [Native dialogs](docs/dialog.md)
 
 ## Language non-goals
 
@@ -24,6 +30,6 @@ Jayess uses JavaScript-like syntax and compiles to native code through Rust. Jay
 - Dynamic `import()`, runtime source discovery, implicit browser globals, `eval(...)`, `Function(...)`, and `with`.
 - A separate `undefined` value or a JavaScript `Promise` runtime. Jayess owns its `async` and `await` semantics.
 - Regex literals and ambient `RegExp`. Regex functionality belongs in `jayess:regex`.
-- Browser layout and HTML/CSS rendering in canvas, a bundled GUI toolkit, and a built-in database module or SQLite adapter.
+- A built-in database module or SQLite adapter.
 
 The [implementation checklist](checklist.md#pending-work) tracks pending work.

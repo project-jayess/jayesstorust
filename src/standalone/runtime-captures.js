@@ -16,7 +16,7 @@ impl Capture {
     pub fn slot(&self) -> Slot {
         let Self::Slot(value) = self else { unreachable!("Invalid Jayess slot capture"); };
         observe_capture(self);
-        Slot { storage: RefCell::new(LocalStorage::Shared(value.clone())), producer: None }
+        Slot { storage: RefCell::new(LocalStorage::Shared(value.clone())), producer: None, owner: RefCell::new(None) }
     }
 }
 
@@ -28,11 +28,14 @@ enum LocalStorage {
 pub struct Slot {
     storage: RefCell<LocalStorage>,
     producer: Option<Weak<CursorState>>,
+    owner: RefCell<Option<OwnerLease>>,
 }
 
 impl Slot {
     pub fn new(value: V) -> Self {
-        Self { storage: RefCell::new(LocalStorage::Direct(value)), producer: producer_slot() }
+        let producer = producer_slot();
+        let owner = producer_value(&producer, &value);
+        Self { storage: RefCell::new(LocalStorage::Direct(value)), producer, owner: RefCell::new(owner) }
     }
 
     pub fn read(&self) -> V {
@@ -44,7 +47,11 @@ impl Slot {
 
     pub fn write(&self, incoming: V) {
         match &mut *self.storage.borrow_mut() {
-            LocalStorage::Direct(value) => *value = incoming,
+            LocalStorage::Direct(value) => {
+                let owner = producer_value(&self.producer, &incoming);
+                *value = incoming;
+                *self.owner.borrow_mut() = owner;
+            }
             LocalStorage::Shared(value) => {
                 check_slot_write(value, &incoming);
                 *value.borrow_mut() = incoming;
@@ -68,7 +75,7 @@ impl Slot {
         let value = Rc::new(RefCell::new(value));
         if let Some(producer) = producer {
             let owner = Owner::Slot(Rc::downgrade(&value));
-            producer.owners.borrow_mut().insert(owner.id(), owner);
+            *self.owner.borrow_mut() = Some(OwnerLease::new(&producer, owner));
         }
         *storage = LocalStorage::Shared(value.clone());
         let capture = Capture::Slot(value);

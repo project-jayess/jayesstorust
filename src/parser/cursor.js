@@ -1,8 +1,9 @@
 import { syntaxError } from "../diagnostic.js";
 import { tokenize } from "../lexer.js";
 
-export function createCursor(source, filename) {
-  let tokens = tokenize(source, filename);
+export function createCursor(source, filename,
+  failAt = (offset, message) => { throw syntaxError(source, filename, offset, message); }) {
+  let tokens = tokenize(source, filename, 0, [], failAt);
   let current = tokens.next().value;
   const future = [];
   let position = 0;
@@ -31,11 +32,11 @@ export function createCursor(source, filename) {
   }
 
   function fail(message) {
-    throw syntaxError(source, filename, current.offset, message);
+    failAt(current.offset, message);
   }
 
   function seek(offset, templateContext) {
-    tokens = tokenize(source, filename, offset, templateContext);
+    tokens = tokenize(source, filename, offset, templateContext, failAt);
     current = tokens.next().value;
     future.length = 0;
     position = 0;
@@ -57,6 +58,12 @@ export function createCursor(source, filename) {
     return { kind: "identifier", name, offset };
   }
 
+  function propertyName() {
+    if (!/^[A-Za-z_$][\w$]*$/u.test(current.text)) fail("Expected a property name");
+    const { text: name, offset } = advance();
+    return { kind: "identifier", name, offset };
+  }
+
   function list(end, readItem) {
     const items = [];
     while (!consume(end)) {
@@ -73,7 +80,6 @@ export function createCursor(source, filename) {
     return /[\r\n\u2028\u2029]/u.test(source.slice(start.offset + start.text.length, end.offset));
   }
 
-  return { get current() { return current; }, source, seek,
-    failAt: (offset, message) => { throw syntaxError(source, filename, offset, message); },
-    advance, peek, lineBreakBetween, fail, consume, expect, identifier, list };
+  return { get current() { return current; }, source, seek, failAt,
+    advance, peek, lineBreakBetween, fail, consume, expect, identifier, propertyName, list };
 }

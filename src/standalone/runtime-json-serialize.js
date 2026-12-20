@@ -22,7 +22,7 @@ fn json_data(value: &V, message: &str) -> JsonValue {
         V::Instance(instance) => Json::Object(
             instance.fields.public_values().into_iter().map(|(key, value)| (key, json_data(&value, message))).collect()
         ),
-        V::Class(..) | V::Bytes(..) | V::Callable(..) | V::Task(..) | V::Cursor(..) |
+        V::Class(..) | V::Bytes(..) | V::Native(..) | V::Callable(..) | V::Task(..) | V::Cursor(..) |
             V::Thread(..) | V::Channel(..) | V::Cancellation(..) => fault(message),
     };
     Rc::new(data)

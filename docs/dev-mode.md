@@ -1,9 +1,10 @@
 # Native development mode
 
-Run the development runner from the repository root. For an interactive Skia example, use the existing window probe.
+Run the development runner from the repository root. This example launches
+a native window with a packaged WebView page.
 
 ```powershell
-npm.cmd run dev -- custom-test/skia-window-module/src/main.js custom-test/skia-window-module
+npm.cmd run dev -- custom-test/webview/src/main.js custom-test/webview
 ```
 
 For your own app, pass its Jayess entry file and optionally its project directory. Paths are relative to the shell's working directory. The project directory defaults to the current directory and becomes the native application's working directory.

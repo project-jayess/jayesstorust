@@ -7,9 +7,9 @@ import { emitMime } from "./emit-mime.js";
 import { emitAggregate, readField } from "./emit-object.js";
 import { convertValue } from "./emit-union.js";
 import { httpHandlerType, stringLiteral } from "./value-types.js";
-import { staticPath } from "./emit-http-static-path.js";
+import { httpStaticPathRuntime } from "./http-static-path-runtime.js";
 
-export function emitHttpStatic([root, options], [, type]) {
+export function emitHttpStatic([root, options], [, type], fallthrough = false) {
   const field = (name, fallback) => {
     const index = type?.fields.findIndex(([key]) => key === name) ?? -1;
     if (index < 0 || type.fields[index][1] === "null") return fallback;
@@ -20,7 +20,7 @@ export function emitHttpStatic([root, options], [, type]) {
   const fail = (message, status) => emitHttpSend("http.send.sendText",
     ["response", stringLiteral(message), emitAggregate([`${status}.0_f64`])],
     ["httpReply", "string", recordType([["status", "number"]])]);
-  const missing = emitHttpShortcut("http.send.notFound", ["response"]);
+  const missing = fallthrough ? "" : emitHttpShortcut("http.send.notFound", ["response"]);
   const stream = emitHttpSend("http.send.sendBytesStream",
     ["response", "file", emitAggregate(["content_type"])],
     ["httpReply", "fileReadStream", recordType([["contentType", "string"]])]);
@@ -30,8 +30,8 @@ export function emitHttpStatic([root, options], [, type]) {
     ${options === undefined ? "" : `let options = ${options};`}
     let index = ${field("index", stringLiteral("index.html"))};
     let cache: Option<std::rc::Rc<str>> = ${field("cacheControl", "None")};
-    ${staticPath}
-    if !safe_component(&index) || index.contains(['/', '%']) {
+    ${httpStaticPathRuntime}
+    if !safe_static_component(&index) || index.contains(['/', '%']) {
       ${emitThrow('"http.serveStatic: expected a single index filename"')}
     }
     if cache.as_ref().is_some_and(|value| !value.bytes().all(|byte| matches!(byte, b'\\t' | b' '..=b'~'))) {
@@ -42,7 +42,7 @@ export function emitHttpStatic([root, options], [, type]) {
     let callback: ${httpHandlerType} = std::rc::Rc::new(move |request, response| {
       let (method, target) = { let request = request.borrow(); (request.0.clone(), request.1.clone()) };
       if !matches!(method.as_ref(), "GET" | "HEAD") { ${missing} return; }
-      let Some(mut path) = relative_path(&target) else { ${fail("Invalid path", 400)} return; };
+      let Some(mut path) = static_relative_path(&target) else { ${fail("Invalid path", 400)} return; };
       if root.is_dir(&path) {
         if index.is_empty() { ${missing} return; }
         path.push(index.as_ref());

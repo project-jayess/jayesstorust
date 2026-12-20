@@ -5,6 +5,8 @@ import { readStoredField } from "./emit-object.js";
 import { matchUnion, tryConvertValue } from "./emit-union.js";
 import { stringLiteral } from "./value-types.js";
 import { publicFieldSlots } from "../ast/class-field-slots.js";
+import { configPairsRuntime } from "./config-pairs-runtime.js";
+import { iniRuntime } from "./ini-runtime.js";
 
 function visitObject(source, type, visit) {
   if (type.kind === "dictionary") {
@@ -36,32 +38,16 @@ export function emitIni(operation, [input, key], type, result) {
       let value = input.borrow().get(&key).cloned();
       ${tryConvertValue("value", nullable(type.element), result.inner)} }`;
   }
-  const invalid = emitThrow('"ini.stringify: key, value, or section cannot be represented"');
+  const failed = emitThrow("error");
   return `{
+    ${configPairsRuntime}
+    ${iniRuntime}
     type Text = std::rc::Rc<str>;
     type Pairs = std::collections::BTreeMap<Text, Text>;
     let input = ${input};
     let mut root = Pairs::new();
     let mut sections = std::collections::BTreeMap::<Text, Pairs>::new();
     ${visitObject("input", type, collect)}
-    if let Some(pairs) = sections.remove("") { root.extend(pairs); }
-    let mut text = String::new();
-    if sections.keys().any(|name| root.contains_key(name)) { ${invalid} }
-    let write_pairs = |text: &mut String, pairs: Pairs| {
-      for (key, value) in pairs {
-        if key.is_empty() || key.trim() != key.as_ref() || key.starts_with(['[', '#', ';'])
-          || key.contains(['=', '\\r', '\\n']) || value.trim() != value.as_ref() || value.contains(['\\r', '\\n']) {
-          ${invalid}
-        }
-        text.push_str(&key); text.push('='); text.push_str(&value); text.push('\\n');
-      }
-    };
-    write_pairs(&mut text, root);
-    for (name, pairs) in sections {
-      if name.trim() != name.as_ref() || name.contains(['[', ']', '\\r', '\\n']) { ${invalid} }
-      text.push('['); text.push_str(&name); text.push_str("]\\n");
-      write_pairs(&mut text, pairs);
-    }
-    std::rc::Rc::<str>::from(text)
+    std::rc::Rc::<str>::from(format_ini(root, sections).unwrap_or_else(|error| { ${failed} }))
   }`;
 }

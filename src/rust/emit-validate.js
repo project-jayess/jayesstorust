@@ -24,7 +24,7 @@ export function emitValidate(operation, [first, second], [firstType, secondType]
     case "strictObjectOf":
     case "config": {
       const fields = firstType.fields.map(([key, type], index) =>
-        `(${quotedString(key)}, ${readStoredField("shape", { index, type })})`);
+        `(${quotedString(key)}.to_owned(), ${readStoredField("shape", { index, type })})`);
       return `{ let shape = ${first}; ${schema(`Object(vec![${fields.join(", ")}], ${name !== "objectOf"})`)} }`;
     }
     case "validate":

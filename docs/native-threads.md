@@ -22,7 +22,7 @@ function main() {
 
 `joinResult(handle)` also consumes the join handle and returns a record with `ok`, `value`, and `error`. On success, `ok` is true and `error` is null. On a [Jayess exception](thread-typed-throws.md), `ok` is false and `error` holds the transferred value. On a native panic, `error` is a diagnostic string. Rust's default panic hook still prints native worker panic diagnostics to stderr.
 
-Workers may call other Jayess functions. The compiler rejects worker call paths that access module state or call external native dependencies, including the GUI. `sleep(milliseconds)` blocks the calling thread for whole nonnegative milliseconds. `hardwareConcurrency()` reports the available parallelism with a fallback of one. `currentId()` returns a string identifying the calling thread.
+Workers may call other Jayess functions. The compiler rejects worker call paths that access module state or call external native dependencies. `sleep(milliseconds)` blocks the calling thread for whole nonnegative milliseconds. `hardwareConcurrency()` reports the available parallelism with a fallback of one. `currentId()` returns a string identifying the calling thread.
 
 Workers can share [typed channels](channels.md) for nonblocking message exchange. Run `node custom-test/native-threads/run.js` for two numeric workers, `node custom-test/thread-transfer/run.js` for copied aggregates, or `node custom-test/thread-join-result/run.js` for checked failure handling.
 

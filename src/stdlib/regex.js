@@ -1,6 +1,7 @@
 import { nullable, sequenceType } from "../semantic/value-types.js";
+import { regexDependency } from "../rust/regex-runtime.js";
 
-export const regexDependency = { name: "regex", alias: "jayess_regex", location: { version: "=1.12.2" } };
+export { regexDependency };
 const handle = "regexHandle";
 const strings = sequenceType("string");
 const operation = (name, parameterTypes, returnType) => ({

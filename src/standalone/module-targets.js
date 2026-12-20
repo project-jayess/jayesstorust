@@ -7,7 +7,7 @@ import { nativeModule } from "./native-import-plan.js";
 
 export function targetMembers(project, module, edge) {
   if (startsWith(edge.specifier, "jayess:")) {
-    if (edge.specifier === "jayess:toml" && !project.native.toml) {
+    if (edge.specifier === "jayess:toml" && !project.native.fileProject) {
       edgeError(module, edge.offset, "TOML imports require transpileFile() to emit Cargo dependencies");
     }
     const members = builtinMembers(edge.specifier);

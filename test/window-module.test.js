@@ -5,19 +5,25 @@ import { test } from "node:test";
 import { transpile, transpileFile } from "jayesstorust";
 import { fixture } from "./helpers/fixture.js";
 
-test("emits a window project with the Skia presenter and Cargo dependencies", (t) => {
-  const source = new URL("../custom-test/skia-window-module/src/", import.meta.url);
-  const { entry, output, write } = fixture(t, readFileSync(new URL("smoke.js", source), "utf8"));
-  write("scene.js", readFileSync(new URL("scene.js", source), "utf8"));
+test("emits a renderer-independent window project", (t) => {
+  const { entry, output } = fixture(t, `
+    import * as window from "jayess:window";
+    import { fromArray } from "jayess:bytes";
+    function main() {
+      const view = window.create({ height: 100, title: "Native window", width: 200, frame: true });
+      window.present(view, fromArray([25, 50, 75, 255]), 1, 1);
+      return 42;
+    }
+  `);
   const result = transpileFile(entry, output);
   const rust = readFileSync(result.entryPath, "utf8");
   assert.match(rust, /jayess_window::create\([^\n]*\(fields\.1\.clone\(\), fields\.2, fields\.0, fields\.3,\)/u);
   const manifest = readFileSync(result.manifestPath, "utf8");
-  for (const dependency of ["winit", "softbuffer", "skia-safe"]) {
+  for (const dependency of ["winit", "softbuffer"]) {
     assert.ok(manifest.includes(`package = "${dependency}"`));
   }
-  const runtime = readFileSync(join(output, "src", "jayess_window_frame.rs"), "utf8");
-  assert.match(runtime, /draw_image_rect/u);
+  assert.doesNotMatch(manifest, /skia|sokol|wry/u);
+  assert.match(rust, /jayess_window::present\(/u);
   assert.equal(existsSync(join(output, "target")), false);
 });
 

@@ -32,6 +32,7 @@ import { prepareRustPollArgument } from "./emit-rust-poll.js";
 import { rustInputPayloadEnum } from "../modules/rust-payload-enum.js";
 import { prepareRustPayloadEnumArgument } from "./emit-rust-payload-enum.js";
 import { prepareRustOptionArgument } from "./emit-rust-option.js";
+import { isRustWindow } from "../modules/rust-window-type.js";
 
 // A field of an optional tuple carries the tuple's presence in an outer Option.
 function prepare(type, value, setup, lifted = false) {
@@ -124,6 +125,7 @@ export function emitRustCrateArguments(target, args, actualTypes) {
   const setup = args.map((code, index) => `let ${names[index]} = ${code};`);
   const values = parameters.map((type, index) => {
     const name = names[index];
+    if (isRustWindow(type)) return `crate::jayess_window::native_window(&${name})`;
     const expected = target.parameterTypes[index];
     const adapter = nativeContainerArgument(actualTypes[index], expected);
     const value = adapter ? emitNativeContainerArgument(name, adapter) : name;

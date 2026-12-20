@@ -1,7 +1,7 @@
 import { truthTest } from "./emit-truth-test.js";
 import { storedFields } from "../ast/aggregate-fields.js";
 import { stringLiteral } from "./value-types.js";
-import { emitSceneMarkup, emitSceneListener } from "./emit-scene-markup.js";
+import { emitSceneMarkup } from "./emit-scene-markup.js";
 import { emitTemplateLiteral } from "./emit-template-literal.js";
 import { emitCall } from "./emit-call.js";
 import { emitBoundMethod } from "./emit-callable.js";
@@ -88,8 +88,6 @@ export function emitExpression(expression, grouped = true) {
       return "_jayess_caught";
     case "sceneMarkup":
       return emitSceneMarkup(expression, emitExpression);
-    case "sceneListener":
-      return emitSceneListener(expression, emitExpression);
     case "template":
       return emitTemplateLiteral(expression.parts, emitExpression);
     case "identifier":

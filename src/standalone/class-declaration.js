@@ -69,16 +69,21 @@ function readClassItem(state) {
   return classItem("field", key, offset, classSide, false, parameterList(), initial, computed);
 }
 
-export function readClass(state) {
+export function readClassHead(state) {
   const offset = state.index;
   const identifier = name(state);
   const baseOffset = accept(state, "extends") ? state.index : -1;
   const base = baseOffset < 0 ? "" : baseName(state);
+  return { identifier, offset, base, baseOffset };
+}
+
+export function readClass(state) {
+  const head = readClassHead(state);
   const items = classItems();
   expect(state, "{");
   while (!accept(state, "}")) {
     if (!accept(state, ";")) { push(items, readClassItem(state)); }
   }
   accept(state, ";");
-  return classDeclaration(identifier, offset, base, baseOffset, items);
+  return classDeclaration(head.identifier, head.offset, head.base, head.baseOffset, items);
 }

@@ -39,6 +39,7 @@ fn describe_value(value: V) -> String {
         V::Channel(..) => "channel".into(),
         V::Cancellation(..) => "cancellation token".into(),
         V::Json(..) => "JSON value".into(),
+        V::Native(value) => value.kind.into(),
         _ => scalar(&value),
     }
 }
@@ -52,13 +53,17 @@ pub fn describe_panic(payload: Payload) -> String {
     }
 }
 
-pub fn unhandled(payload: Payload) -> ! {
+pub fn report_unhandled(payload: Payload) -> i32 {
     let value = match caught(payload) {
         Ok(value) => value,
         Err(payload) => std::panic::resume_unwind(payload),
     };
     eprintln!("{}", describe_value(value));
-    std::process::exit(1);
+    1
+}
+
+pub fn unhandled(payload: Payload) -> ! {
+    std::process::exit(report_unhandled(payload));
 }
 `;
 }

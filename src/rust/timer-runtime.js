@@ -1,4 +1,5 @@
 import { exceptionMessage } from "./exception-payload.js";
+import { timerDurationRuntime } from "./timer-duration-runtime.js";
 
 export const timerRuntime = `
 struct JayessTimerJob {
@@ -22,16 +23,8 @@ fn jayess_timer_error(message: &'static str) -> ! {
 }
 
 fn jayess_timer_duration(millis: f64, repeating: bool) -> std::time::Duration {
-    let Ok(duration) = std::time::Duration::try_from_secs_f64(millis / 1000.0) else {
-        jayess_timer_error("timers: expected a finite nonnegative duration");
-    };
-    if millis < 0.0 {
-        jayess_timer_error("timers: expected a finite nonnegative duration");
-    }
-    if repeating && duration.is_zero() {
-        jayess_timer_error("timers.setInterval: expected a positive duration");
-    }
-    duration
+    ${timerDurationRuntime}
+    timer_duration(millis, repeating).unwrap_or_else(|message| jayess_timer_error(message))
 }
 
 fn jayess_timer_schedule_job(duration: std::time::Duration, repeating: bool, invoke: impl Fn() -> bool + 'static) -> JayessTimerToken {

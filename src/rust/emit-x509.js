@@ -1,13 +1,15 @@
 import { certificateFields } from "../stdlib/x509.js";
 import { emitThrow } from "./emit-exceptions.js";
 import { emitAggregate } from "./emit-object.js";
+import { pemChecks } from "./pem-runtime.js";
+import { x509Runtime } from "./x509-runtime.js";
 
 export const x509Fields = [
-  "certificate.as_ref().map(|cert| Rc::<str>::from(cert.subject().to_string()))",
-  "certificate.as_ref().map(|cert| Rc::<str>::from(cert.issuer().to_string()))",
-  "certificate.as_ref().map(|cert| Rc::<str>::from(cert.raw_serial_as_string()))",
-  "window.and_then(|(start, _)| format_time(start))",
-  "window.and_then(|(_, end)| format_time(end))",
+  "metadata.subject.as_deref().map(Rc::<str>::from)",
+  "metadata.issuer.as_deref().map(Rc::<str>::from)",
+  "metadata.serial_number.as_deref().map(Rc::<str>::from)",
+  "metadata.validity_start().map(Rc::<str>::from)",
+  "metadata.validity_end().map(Rc::<str>::from)",
 ];
 
 export function emitX509(operation, [input, timestamp]) {
@@ -21,44 +23,24 @@ export function emitX509(operation, [input, timestamp]) {
 export function emitX509Record(name, input, body, setup = "") {
   return `{
     use std::rc::Rc;
-    use jayess_chrono::{DateTime, SecondsFormat, Utc};
+    ${pemChecks} ${x509Runtime}
     let input = ${input};
     ${setup}
     let input = input.borrow();
     let der = input.4.borrow();
-    if input.0.as_ref() != "certificate" || input.1.as_ref() != "pem" ||
-        input.2.as_ref() != "CERTIFICATE" || der.is_empty() {
+    if !pem_certificate(&input.0, &input.1, &input.2, &der) {
       ${emitThrow(`"crypto.${name}: invalid PEM certificate container"`)}
     }
-    let certificate = jayess_x509::parse_x509_certificate(&der).ok()
-      .and_then(|(remaining, cert)| remaining.is_empty().then_some(cert));
-    let window = certificate.as_ref().map(|cert|
-      (cert.validity().not_before.timestamp(), cert.validity().not_after.timestamp()));
-    let format_time = |seconds| DateTime::<Utc>::from_timestamp(seconds, 0)
-      .map(|time| Rc::<str>::from(time.to_rfc3339_opts(SecondsFormat::Millis, true)));
+    let metadata = x509_info(&der);
     ${body}
   }`;
 }
 
 function validityResult() {
   return `
-    let checked = DateTime::parse_from_rfc3339(&timestamp).unwrap_or_else(|_| {
-      ${emitThrow('"crypto.certificateValidityAt: expected an RFC 3339 timestamp"')}
-    }).with_timezone(&Utc);
-    let checked_at = Rc::<str>::from(checked.to_rfc3339_opts(SecondsFormat::AutoSi, true));
-    let reason = match window {
-      Some((start, end)) if start <= end => {
-        let start = DateTime::<Utc>::from_timestamp(start, 0);
-        let end = DateTime::<Utc>::from_timestamp(end, 0);
-        match (start, end) {
-          (Some(start), _) if checked < start => "not-yet-valid",
-          (_, Some(end)) if checked > end => "expired",
-          (Some(_), Some(_)) => "valid",
-          _ => "unavailable",
-        }
-      }
-      _ => "unavailable",
-    };
-    ${emitAggregate(["reason == \"valid\"", "Rc::<str>::from(reason)", "checked_at", ...x509Fields.slice(3)])}
+    let (reason, checked_at) = x509_validity(&metadata, &timestamp).unwrap_or_else(|message| {
+      ${emitThrow('format!("crypto.certificateValidityAt: {}", message)')}
+    });
+    ${emitAggregate(["reason == \"valid\"", "Rc::<str>::from(reason)", "Rc::<str>::from(checked_at)", ...x509Fields.slice(3)])}
   `;
 }

@@ -5,7 +5,7 @@ import { addShape } from "./shape-plan.js";
 
 export function classScope(environment, offset, classSide, receiverReady = true, callable = "") {
   const module = environment.module;
-  const state = scope(cursor(module.tokens, module.filename, offset), environment.members, emptyTextAliases, environment.analysis);
+  const state = scope(cursor(module.tokens, module.filename, offset, module.path), environment.members, emptyTextAliases, environment.analysis);
   state.classOwner = environment.target.target;
   state.classBase = environment.base.target;
   state.privateNames = environment.privateNames;

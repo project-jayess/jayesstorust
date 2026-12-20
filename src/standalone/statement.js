@@ -14,8 +14,8 @@ import { emitIteration } from "./emit-iteration.js";
 import { readLabels } from "./statement-labels.js";
 import { requireKnownKind } from "./value-kind.js";
 import { addShape, expressionShape, rememberBodyStep } from "./shape-plan.js";
-import { nextBodyBlock, rememberBodyCall, supportedBodyStep } from "./body-shape-steps.js";
-import { conditionExpression } from "./expression-ownership.js";
+import { nextBodyBlock, supportedBodyStep } from "./body-shape-steps.js";
+import { conditionExpression, inProducerCode, retainedExpression } from "./expression-ownership.js";
 
 export function block(state) {
   return scopedBlock(state, false, "");
@@ -101,7 +101,6 @@ function branch(state, readBlock) {
   const mark = state.suspensions;
   const condition = expression(state, 0, readBlock);
   expect(state.syntax, ")");
-  rememberBodyCall(state, condition);
   const consequent = state.bodyChecks ? nextBodyBlock(state.shapes) : -1;
   const alternate = state.bodyChecks ? nextBodyBlock(state.shapes) : -1;
   rememberBodyStep(state, "if", expressionShape(state.shapes, condition), consequent, alternate);
@@ -121,7 +120,7 @@ function forEach(state, identifier, writable, readBlock, patternStart, mode, nam
   const pattern = patternStart >= 0;
   const item = temporary(state);
   const bindings = pattern ? patternBindings(state, patternStart, item, writable, expressionReader(state, readBlock))
-    : initializeLocal(declare(state, identifier, writable, mode === "in" ? "string" : ""), item, writable);
+    : initializeLocal(declare(state, identifier, writable, mode === "in" ? "string" : ""), item, writable, inProducerCode(state));
   const loop = startLoop(state, false, names);
   const body = controlledBody(state, readBlock);
   endTarget(state);
@@ -241,26 +240,32 @@ function simpleControl(state, readBlock) {
   if (accept(syntax, "return")) {
     if (state.returnMode === "static") { fail(syntax, "A static initializer cannot return"); }
     if (accept(syntax, ";")) {
-      rememberBodyStep(state, "exit");
-      if (state.shapeFunction !== "") { push(state.returnShapes, addShape(state.shapes, "value", "null")); }
+      if (state.shapeFunction !== "") {
+        const shape = addShape(state.shapes, "value", "null");
+        rememberBodyStep(state, "return", shape);
+        push(state.returnShapes, shape);
+      }
       return returnStatement(state, "V::Null");
     }
     if (state.returnMode === "constructor") { fail(syntax, "A class constructor cannot return a value"); }
+    const mark = state.suspensions;
     const result = expression(state, 0, readBlock);
     expect(syntax, ";");
-    rememberBodyCall(state, result);
-    rememberBodyStep(state, "exit");
-    if (state.shapeFunction !== "") { push(state.returnShapes, expressionShape(state.shapes, result)); }
-    return returnStatement(state, result.code);
+    if (state.shapeFunction !== "") {
+      const shape = expressionShape(state.shapes, result);
+      rememberBodyStep(state, "return", shape);
+      push(state.returnShapes, shape);
+    }
+    return returnStatement(state, retainedExpression(state, mark, result.code));
   }
   if (at(syntax, "throw")) {
     const keyword = take(syntax);
     if (peek(syntax).line !== keyword.line) { fail(syntax, "Expected the throw value on the same line"); }
+    const mark = state.suspensions;
     const result = expression(state, 0, readBlock);
     expect(syntax, ";");
-    rememberBodyCall(state, result);
-    rememberBodyStep(state, "exit");
-    return join(["runtime::raise(", result.code, ");\n"], "");
+    rememberBodyStep(state, "throw", expressionShape(state.shapes, result));
+    return join(["runtime::raise(", retainedExpression(state, mark, result.code), ");\n"], "");
   }
   if (at(syntax, "break") || at(syntax, "continue")) {
     const keyword = take(syntax);

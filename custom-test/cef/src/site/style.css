@@ -1,0 +1,5 @@
+:root { color: #17283a; background: #eef4fa; font: 16px/1.5 system-ui, sans-serif; }
+main { max-width: 28rem; margin: 2rem auto; padding: 0 1rem; }
+form { display: grid; gap: 0.5rem; }
+input, button { font: inherit; padding: 0.45rem 0.7rem; }
+button { justify-self: start; color: white; background: #20558a; border: 0; border-radius: 6px; }

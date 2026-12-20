@@ -5,10 +5,7 @@ import { readField } from "./emit-object.js";
 import { convertValue, matchUnion } from "./emit-union.js";
 import { emitValueIterator } from "./emit-value-iterator.js";
 
-export const mapInsert = `
-  if let Some(existing) = entries.iter_mut().find(|(item, _)| same_member(item, &key)) { existing.1 = value; }
-  else { entries.push((key, value)); }
-`;
+export const mapInsert = "ordered_set_pair(&mut entries, key, value, same_member);";
 
 export function emitMapBulk(source, type, remove) {
   const plan = iterationPlan("of", type);

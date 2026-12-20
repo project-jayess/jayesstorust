@@ -1,4 +1,7 @@
 use crate::jayess_webview_assets::Assets;
+use crate::jayess_webview_ipc::Bridge;
+use crate::jayess_webview_scripts::ScriptQueue;
+use crate::jayess_window_link::is_http;
 use jayess_wry::{NewWindowResponse, PageLoadEvent, WebView, WebViewBuilder};
 use std::{cell::RefCell, collections::VecDeque, rc::Rc, sync::Arc};
 use winit::window::Window;
@@ -23,18 +26,13 @@ pub(crate) fn drain(queue: &Queue) -> Rc<Vec<Event>> {
     Rc::new(queue.borrow_mut().drain(..).collect())
 }
 
-pub(crate) fn is_http(url: &str) -> bool {
-    url.split_once("://").is_some_and(|(scheme, rest)| {
-        !rest.is_empty()
-            && (scheme.eq_ignore_ascii_case("http") || scheme.eq_ignore_ascii_case("https"))
-    })
-}
-
 pub(crate) fn build(
     window: &Window,
     scheme: String,
     assets: Arc<Assets>,
     queue: Queue,
+    scripts: ScriptQueue,
+    bridge: Option<Rc<Bridge>>,
 ) -> Result<WebView, String> {
     initialize(window)?;
     let navigation = queue.clone();
@@ -43,6 +41,12 @@ pub(crate) fn build(
     let builder = {
         use jayess_wry::WebViewBuilderExtWindows;
         builder.with_https_scheme(true)
+    };
+    let builder = match bridge {
+        Some(bridge) => builder
+            .with_initialization_script(bridge.initialization())
+            .with_ipc_handler(move |request| bridge.receive(request)),
+        None => builder,
     };
     builder
         .with_visible(false)
@@ -69,6 +73,7 @@ pub(crate) fn build(
                     PageLoadEvent::Started => "loadStart",
                     PageLoadEvent::Finished => "load",
                 };
+                scripts.borrow_mut().page_loaded(kind == "load");
                 push(&queue, kind, &url, "");
             }
         })

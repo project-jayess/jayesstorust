@@ -3,13 +3,23 @@
 use gst::prelude::*;
 use std::sync::{Arc, Mutex};
 
-#[derive(Clone, Default)]
+#[derive(Clone)]
 pub(crate) struct Transport {
     pub(crate) playing: bool,
     pub(crate) looping: bool,
     pub(crate) ended: bool,
     pub(crate) error: String,
+    pub(crate) playback_rate: f64,
     revision: u64,
+}
+
+impl Default for Transport {
+    fn default() -> Self {
+        Self {
+            playing: false, looping: false, ended: false, error: String::new(),
+            playback_rate: 1.0, revision: 0,
+        }
+    }
 }
 
 #[derive(Default)]
@@ -25,6 +35,11 @@ impl Control {
         let mut state = self.state.lock().unwrap();
         edit(&mut state);
         state.revision = state.revision.wrapping_add(1);
+    }
+
+    pub(crate) fn configure(&self, edit: impl FnOnce(&mut Transport)) {
+        // An already queued loop reads the latest settings when it restarts.
+        edit(&mut self.state.lock().unwrap());
     }
 
     fn end(&self) -> Option<u64> {
@@ -65,7 +80,7 @@ fn restart(player: &gst::Element, control: &Control, revision: u64) {
     let _operation = control.operations.lock().unwrap();
     let state = control.read();
     if state.revision == revision && state.ended && state.playing && state.looping {
-        match seek(player, gst::ClockTime::ZERO) {
+        match seek(player, gst::ClockTime::ZERO, state.playback_rate) {
             Ok(()) => control.update(|state| state.ended = false),
             Err(error) => control.update(|state| {
                 state.error = format!("GStreamer loop: {error}");
@@ -75,6 +90,13 @@ fn restart(player: &gst::Element, control: &Control, revision: u64) {
     }
 }
 
-pub(crate) fn seek(player: &gst::Element, position: gst::ClockTime) -> Result<(), gst::glib::BoolError> {
-    player.seek_simple(gst::SeekFlags::FLUSH | gst::SeekFlags::ACCURATE, position)
+pub(crate) fn seek(player: &gst::Element, position: gst::ClockTime, rate: f64) -> Result<(), gst::glib::BoolError> {
+    player.seek(
+        rate,
+        gst::SeekFlags::FLUSH | gst::SeekFlags::ACCURATE,
+        gst::SeekType::Set,
+        position,
+        gst::SeekType::None,
+        gst::ClockTime::NONE,
+    )
 }

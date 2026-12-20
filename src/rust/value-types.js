@@ -12,7 +12,7 @@ const fileStreamType = "std::rc::Rc<std::cell::RefCell<Option<std::fs::File>>>";
 const tcpSocketType = "std::rc::Rc<std::cell::RefCell<Option<std::net::TcpStream>>>";
 export const listenerCallbackType = `std::rc::Rc<dyn Fn(${tcpSocketType})>`;
 const httpReplyType = `std::rc::Rc<std::cell::RefCell<(
-  u16, std::collections::BTreeMap<String, String>, Vec<u8>, bool, Option<(crate::JayessHttpSource, usize)>
+  u16, std::collections::BTreeMap<String, String>, Vec<u8>, bool, Option<(crate::JayessHttpSource, usize)>, Vec<(String, String)>
 )>>`;
 const textType = "std::rc::Rc<str>";
 const bytesType = "std::rc::Rc<std::cell::RefCell<Vec<u8>>>";
@@ -43,6 +43,14 @@ const rustTypes = Object.freeze({
   tcpListener: "std::rc::Rc<std::cell::RefCell<Option<std::net::TcpListener>>>",
   tcpCallbackListener: "crate::JayessScheduledListener",
   httpReply: httpReplyType,
+  expressReply: httpReplyType,
+  expressApp: "crate::ExpressAppHandle",
+  expressRouter: "crate::ExpressAppHandle",
+  expressBodyParser: "crate::ExpressBodyParser",
+  expressContext: "crate::ExpressContext",
+  expressMiddleware: "crate::ExpressMiddleware",
+  expressSession: "crate::ExpressSession",
+  expressUploads: "crate::ExpressIngest",
   httpServer: `std::rc::Rc<std::cell::RefCell<Option<(jayess_tiny_http::Server, ${httpDispatchHandlerType}, usize)>>>`,
   bytes: bytesType,
   cancellationToken: cancellationTokenType,
@@ -50,22 +58,10 @@ const rustTypes = Object.freeze({
   subprocessStream: subprocessStreamType,
   fileReadStream: fileStreamType,
   fileWriteStream: fileStreamType,
-  rasterSurface: "crate::jayess_skia_raster::RasterSurface",
-  interactiveMarkup: "std::rc::Rc<crate::jayess_scene_bindings::Markup>",
-  fontHandle: "crate::jayess_bitmap_font::FontHandle",
   nativeWindow: "crate::jayess_window::WindowHandle",
   nativeWebView: "crate::jayess_webview::WebViewHandle",
   nativeMedia: "crate::jayess_media::MediaHandle",
   webAsset: "std::rc::Rc<crate::jayess_webview_assets::Asset>",
-  skiaScene: opaqueHandleType,
-  skiaAnimation: opaqueHandleType,
-  gpuDevice: "crate::jayess_gpu_device::DeviceHandle",
-  gpuSurface: "crate::jayess_gpu_surface::SurfaceHandle",
-  gpuFrame: "crate::jayess_gpu_frame::FrameHandle",
-  gpuBuffer: "crate::jayess_gpu_buffer::BufferHandle",
-  gpuTexture: "crate::jayess_gpu_texture::TextureHandle",
-  gpuShader: "crate::jayess_gpu_shader::ShaderHandle",
-  gpuPipeline: "crate::jayess_gpu_pipeline::PipelineHandle",
 });
 
 export function rustType(type) {

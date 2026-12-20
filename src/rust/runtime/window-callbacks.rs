@@ -3,6 +3,7 @@ use crate::jayess_window_dispatch::coalesce;
 use crate::jayess_window_event::Event;
 pub(crate) use crate::jayess_window_frame_schedule::request_frame;
 use crate::jayess_window_loop::pump;
+use crate::jayess_window_renderer as renderer;
 use std::{
     rc::Rc,
     time::{Duration, Instant},
@@ -58,7 +59,7 @@ pub(crate) fn dispatch_registered(handle: WindowHandle) -> Rc<Vec<Event>> {
 }
 
 pub(crate) fn dispatch_pending(handle: &WindowHandle, force_frames: bool) -> Rc<Vec<Event>> {
-    let (events, listeners, _guard) = {
+    let (events, listeners, frame, _guard) = {
         let mut state = handle.borrow_mut();
         if state.callbacks.dispatching {
             return Rc::new(Vec::new());
@@ -66,16 +67,16 @@ pub(crate) fn dispatch_pending(handle: &WindowHandle, force_frames: bool) -> Rc<
         state.callbacks.dispatching = true;
         let events = state.events.drain(..).collect::<Vec<_>>();
         let now = Instant::now();
-        if !state.closing
-            && state.frames.pending()
-            && (force_frames || state.frame_clock.wait(now).is_zero())
-        {
+        let frame = !state.closing && (state.frames.pending() || renderer::active(&state))
+            && (force_frames || state.frame_clock.wait(now).is_zero());
+        if frame {
             state.frames.stage();
             state.frame_clock.tick(now);
         }
         (
             coalesce(&events),
             state.callbacks.listeners.clone(),
+            frame.then_some(now),
             DispatchGuard(handle),
         )
     };
@@ -87,6 +88,7 @@ pub(crate) fn dispatch_pending(handle: &WindowHandle, force_frames: bool) -> Rc<
             }
         }
     }
+    if let Some(now) = frame { renderer::draw(handle, now); }
     loop {
         let callback = {
             let mut state = handle.borrow_mut();

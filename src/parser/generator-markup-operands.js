@@ -16,6 +16,6 @@ function saveMarkupOperands(parts, component, save) {
   // The operand planner reverses this list to restore source evaluation order.
   for (let index = parts.length - 1; index >= 0; index--) {
     const part = parts[index];
-    if (typeof part !== "string") part.expression = save(part.expression);
+    if (typeof part !== "string" && part.context !== "generatedSceneId") part.expression = save(part.expression);
   }
 }

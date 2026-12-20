@@ -3,7 +3,7 @@
 use crate::jayess_media::{Command, Status};
 use crate::jayess_media_linux_control::{bind, seek, Control, Transport};
 use crate::jayess_media_linux_frame::{next, sink};
-use crate::jayess_skia_raster::RasterSurface;
+use crate::jayess_media_frame::VideoFrame;
 use gst::prelude::*;
 use gst_app::AppSink;
 use std::{path::Path, rc::Rc, sync::Arc};
@@ -31,7 +31,7 @@ impl Playback {
     }
 
     pub(crate) fn status(&self) -> Status {
-        let Transport { ended, playing, looping, mut error, .. } = self.control.read();
+        let Transport { ended, playing, looping, playback_rate, mut error, .. } = self.control.read();
         let initialized = matches!(self.playbin.current_state(), gst::State::Paused | gst::State::Playing);
         let has_audio = self.playbin.property::<i32>("n-audio") > 0;
         let has_video = self.video.is_some() && self.playbin.property::<i32>("n-video") > 0;
@@ -39,17 +39,19 @@ impl Playback {
         if initialized && !requested_track && error.is_empty() {
             error = if self.video.is_some() { "No playable video track" } else { "No playable audio track" }.into();
         }
-        Status { open: true, ready: initialized && requested_track && error.is_empty(), ended, has_audio, has_video,
+        let ready = initialized && requested_track && error.is_empty();
+        Status { open: true, ready, ended, has_audio, has_video,
             error: Rc::from(error), position: seconds(self.playbin.query_position()), duration: seconds(self.playbin.query_duration()),
-            playing: playing && !ended && self.playbin.current_state() == gst::State::Playing,
-            muted: self.playbin.property("mute"), volume: self.playbin.property("volume"), looping }
+            playing: ready && playing && !ended,
+            muted: self.playbin.property("mute"), volume: self.playbin.property("volume"), looping, playback_rate }
     }
 
     pub(crate) fn command(&self, command: Command) -> bool {
         let _operation = self.control.operations.lock().unwrap();
         match command {
             Command::Play => {
-                if self.control.read().ended && seek(&self.playbin, gst::ClockTime::ZERO).is_err() { return false; }
+                let state = self.control.read();
+                if state.ended && seek(&self.playbin, gst::ClockTime::ZERO, state.playback_rate).is_err() { return false; }
                 if self.playbin.set_state(gst::State::Playing).is_err() { return false; }
                 self.control.update(|state| { state.playing = true; state.ended = false; });
             }
@@ -60,18 +62,28 @@ impl Playback {
             Command::Seek(position) if position.is_finite() => {
                 let Some(duration) = self.playbin.query_duration::<gst::ClockTime>() else { return false; };
                 let target = ((position.max(0.0) * 1_000_000_000.0) as u64).min(duration.nseconds());
-                if seek(&self.playbin, gst::ClockTime::from_nseconds(target)).is_err() { return false; }
+                let rate = self.control.read().playback_rate;
+                if seek(&self.playbin, gst::ClockTime::from_nseconds(target), rate).is_err() { return false; }
                 self.control.update(|state| state.ended = false);
             }
             Command::Volume(value) if value.is_finite() => self.playbin.set_property("volume", value.clamp(0.0, 1.0)),
             Command::Mute(value) => self.playbin.set_property("mute", value),
-            Command::Loop(value) => self.control.update(|state| state.looping = value),
+            Command::Loop(value) => self.control.configure(|state| state.looping = value),
+            Command::PlaybackRate(rate) => {
+                let state = self.control.read();
+                if state.playback_rate == rate { return true; }
+                if !state.ended {
+                    let Some(position) = self.playbin.query_position::<gst::ClockTime>() else { return false; };
+                    if seek(&self.playbin, position, rate).is_err() { return false; }
+                }
+                self.control.configure(|state| state.playback_rate = rate);
+            }
             _ => return false,
         }
         true
     }
 
-    pub(crate) fn frame(&mut self) -> Result<Option<RasterSurface>, String> {
+    pub(crate) fn frame(&mut self) -> Result<Option<VideoFrame>, String> {
         let Some(sink) = &self.video else { return Ok(None); };
         next(sink, self.playbin.current_state() == gst::State::Playing)
     }

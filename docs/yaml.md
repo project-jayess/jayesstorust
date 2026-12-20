@@ -7,3 +7,6 @@
 `stringify` takes a Jayess record, dictionary, or parsed configuration object. It emits sorted mapping keys and double-quotes strings. Malformed input raises a catchable exception with a line number. Deeper nesting, block scalars, anchors, aliases, and multiple documents are outside this subset.
 
 Run `node custom-test/yaml/run.js` to compare compiler modes and build the native probe. The executable under `custom-test/yaml/dist/` prints `42` after checking round trips and error handling.
+
+Run `node custom-test/yaml/run-standalone.js` to build the same probe
+through the standalone compiler.

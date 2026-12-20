@@ -9,14 +9,22 @@ export function parsePostfix(cursor, receiver, offset, read, generator) {
       if (cursor.consume("(")) receiver = readCall(cursor, receiver, offset, read, generator);
     } else if (cursor.consume(".")) {
       receiver = namedMember(cursor, receiver, offset, false);
+      if (cursor.consume("(")) receiver = readMemberCall(cursor, receiver, offset, read, generator);
     } else if (cursor.consume("[")) {
       receiver = parseIndexedMember(cursor, receiver, offset, read, generator);
     } else return receiver;
   }
 }
 
+function readMemberCall(cursor, access, offset, read, generator) {
+  const call = { kind: "call", receiver: access.object, callee: access.member, offset };
+  const readArgs = () => parseCallArguments(cursor, read, generator);
+  call.args = generator ? generator.readAfter(readArgs, (save) => { call.receiver = save(call.receiver); }) : readArgs();
+  return call;
+}
+
 function namedMember(cursor, receiver, offset, optional) {
-  const member = cursor.current.kind === "privateName" ? readPrivateUse(cursor, "read") : cursor.identifier();
+  const member = cursor.current.kind === "privateName" ? readPrivateUse(cursor, "read") : cursor.propertyName();
   return memberOf(receiver, member, offset, optional);
 }
 

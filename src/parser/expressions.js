@@ -116,7 +116,7 @@ function atom(cursor, generator) {
     }
     if (cursor.consume(".")) {
       if (cursor.current.kind === "privateName") return parsePrivateAccess(cursor, identifier, firstExpression, generator, offset);
-      identifier.member = cursor.identifier();
+      identifier.member = cursor.propertyName();
       if (!cursor.consume("(")) {
         const member = identifier.member;
         delete identifier.member;

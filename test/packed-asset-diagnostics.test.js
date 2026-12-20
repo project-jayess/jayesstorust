@@ -5,40 +5,38 @@ import { test } from "node:test";
 import { transpile, transpileFile } from "jayesstorust";
 import { fixture } from "./helpers/fixture.js";
 
-test("packed XML is dependency-free and unreachable assets are skipped", (t) => {
+test("packaged web assets are resolved only for reachable functions", (t) => {
   const { entry, output, write } = fixture(t, `
     import { caption } from "./assets.js";
     function main() { const text = caption(); return 42; }
   `);
   write("assets.js", `
-    import { packImage, packXml } from "jayess:canvas";
-    export function caption() { return packXml("caption.XML"); }
-    export function omitted() { return packImage("missing.png"); }
+    import { packAsset } from "jayess:webview";
+    export function caption() { return packAsset("caption.HTML"); }
+    export function omitted() { return packAsset("missing.js"); }
   `);
-  write("caption.XML", "<caption>42</caption>");
+  write("caption.HTML", "<p>42</p>");
   const project = transpileFile(entry, output);
   assert.doesNotMatch(readFileSync(project.manifestPath, "utf8"), /skia|roxmltree/u);
   const assets = readdirSync(dirname(project.entryPath)).filter((name) => name.startsWith("jayess_asset_"));
   assert.equal(assets.length, 1);
-  assert.match(assets[0], /\.xml$/u);
-  assert.throws(() => transpile('import { packXml } from "jayess:canvas"; packXml("caption.XML");'),
+  assert.match(assets[0], /\.html$/u);
+  assert.throws(() => transpile('import { packAsset } from "jayess:webview"; packAsset("caption.HTML");'),
     /requires transpileFile/u);
 });
 
-test("diagnoses invalid packaged asset paths and XML encoding before emitting files", (t) => {
+test("diagnoses invalid packaged web asset paths before emitting files", (t) => {
   for (const [call, message] of [
-    ["packXml(path)", /require a string literal/u],
-    ['packXml("malformed.xml")', /Cannot package XML 'malformed.xml'.*utf-8/iu],
-    ['packImage("missing.png")', /Cannot package image 'missing.png'/u],
-    ['packImage("icon.svg")', /supported raster extension/u],
-    ['packImage("C:icon.bmp")', /require a relative path/u],
+    ["packAsset(path)", /require a string literal/u],
+    ['packAsset("missing.html")', /Cannot package web asset 'missing.html'/u],
+    ['packAsset("data.bin")', /recognized web file extension/u],
+    ['packAsset("C:icon.html")', /require a relative path/u],
   ]) {
-    const { entry, output, write } = fixture(t, `
-      import { packXml, packImage } from "jayess:canvas";
-      const path = "valid.xml";
+    const { entry, output } = fixture(t, `
+      import { packAsset } from "jayess:webview";
+      const path = "valid.html";
       ${call};
     `);
-    write("malformed.xml", Buffer.from([0xff]));
     assert.throws(() => transpileFile(entry, output), message);
     assert.equal(existsSync(output), false);
   }

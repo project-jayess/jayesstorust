@@ -1,4 +1,5 @@
 import { convertValue } from "./emit-union.js";
+import { cefMainWrapper } from "./cef-entry.js";
 import { completion } from "./emit-completion.js";
 import { exceptionPayloadType, taggedException } from "./exception-payload.js";
 import { emitCaughtValue } from "./emit-local-exception.js";
@@ -46,24 +47,28 @@ ${inner}}\n`;
   return `{\n${inner}let completion = ${checked};\n${cleanup}${replay}${indent}}`;
 }
 
-export function emitMain(main, initialize, exitStatus, typedThrows) {
-  const execute = main.returnType === "number" ? `${main.rustName}() as i32` : `${main.rustName}(); 0_i32`;
+export function emitMain(main, initialize, exitStatus, typedThrows, { browser, cef }) {
+  const status = main.returnType === "number" ? `${main.rustName}() as i32` : `${main.rustName}(); 0_i32`;
+  const pump = cef ? "crate::jayess_cef_process::pump" : "|| {}";
+  const shutdown = cef ? "\n        crate::jayess_cef_process::shutdown();" : "";
+  const execute = browser ? `let status = { ${status} };\n        crate::jayess_browser_window::run_pending(${pump});${shutdown}\n        status` : status;
+  const fail = cef ? "1" : "std::process::exit(1)";
   const other = typedThrows ? `match payload.downcast::<crate::JayessTypedThrow>() {
                 Ok(mut value) => {
                     eprintln!("Uncaught Jayess exception: {}", value.describe());
-                    std::process::exit(1);
+                    ${fail}
                 },
                 Err(payload) => std::panic::resume_unwind(payload),
             }` : "std::panic::resume_unwind(payload)";
-  return `fn main() {
+  return `${cef ? `${cefMainWrapper}\nfn jayess_cef_main() -> i32` : "fn main()"} {
     match std::panic::catch_unwind(|| {
 ${initialize ? "        jayess_initialize();\n" : ""}        ${execute}
     }) {
-        Ok(status) => std::process::exit(${exitStatus}),
+        Ok(status) => ${cef ? exitStatus : `std::process::exit(${exitStatus})`},
         Err(payload) => match payload.downcast::<${exceptionPayloadType}>() {
             Ok(message) if ${taggedException("message")} => {
                 eprintln!("Uncaught Jayess exception: {}", message.1);
-                std::process::exit(1);
+                ${fail}
             },
             Ok(payload) => std::panic::resume_unwind(payload),
             Err(payload) => ${other},

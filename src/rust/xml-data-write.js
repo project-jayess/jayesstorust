@@ -6,7 +6,7 @@ export const xmlDataName = `
   }
 `;
 
-export const xmlDataWrite = String.raw`
+export const xmlDataWrite = `
   fn escape(text: &str, attribute: bool, output: &mut String) -> Result<(), &'static str> {
     for ch in text.chars() {
       match ch {
@@ -14,10 +14,10 @@ export const xmlDataWrite = String.raw`
         '<' => output.push_str("&lt;"),
         '>' => output.push_str("&gt;"),
         '"' if attribute => output.push_str("&quot;"),
-        '\t' if attribute => output.push_str("&#9;"),
-        '\n' if attribute => output.push_str("&#10;"),
-        '\r' => output.push_str("&#13;"),
-        '\t' | '\n' | '\u{20}'..='\u{D7FF}' | '\u{E000}'..='\u{FFFD}' | '\u{10000}'..='\u{10FFFF}' => output.push(ch),
+        '\\t' if attribute => output.push_str("&#9;"),
+        '\\n' if attribute => output.push_str("&#10;"),
+        '\\r' => output.push_str("&#13;"),
+        '\\t' | '\\n' | '\\u{20}'..='\\u{D7FF}' | '\\u{E000}'..='\\u{FFFD}' | '\\u{10000}'..='\\u{10FFFF}' => output.push(ch),
         _ => return Err("invalid XML character"),
       }
     }
@@ -44,7 +44,7 @@ export const xmlDataWrite = String.raw`
         if !valid_name(key) || key == "xmlns" { return Err("invalid attribute name"); }
         output.push(' ');
         output.push_str(key);
-        output.push_str("=\"");
+        output.push_str("=\\"");
         escape(value, true, output)?;
         output.push('"');
       }
@@ -62,5 +62,11 @@ export const xmlDataWrite = String.raw`
     }
     output.push_str("/>");
     Ok(())
+  }
+
+  pub(super) fn format(node: &Json) -> Result<String, &'static str> {
+    let mut output = String::new();
+    write(node, &mut output, 0)?;
+    Ok(output)
   }
 `;

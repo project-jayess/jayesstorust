@@ -8,20 +8,19 @@ node custom-test/native-desktop/run.js
 
 | Probe | Verification |
 | --- | --- |
-| [GUI gallery](gui-gallery.md) | Presents at two window sizes and checks input with a packed font. |
+| [Native window](window.md) | Defers RGBA frames while hidden, presents the latest frame when shown, and closes the window. |
+| [Native dialogs](dialog.md) | Verifies option validation and builds a probe with interactive picker and message options. |
 | [WebView](webview.md) | Loads inline and packaged pages, runs a styled form, loads a localhost page, and checks layout, focus, and cleanup. |
 | [Desktop launcher](desktop-application-icons.md) | Launches the generated artifact and verifies that its executable wrote a marker. |
 | [Standalone package](standalone-compiler.md) | Packs the npm source library, builds a consumer, and uses it to build a second compiler that compiles a Rust-linked sample. |
 
-The graphical probes need an active desktop session. The gallery packs a TTF or OTF font. The Linux WebView uses X11 and needs the WebKitGTK development libraries. The Linux launcher uses `gio launch`. The macOS launcher uses `open` to start the bundle and wait for it to exit. [WebView platform requirements](https://docs.rs/wry/0.58.2/wry/#platform-considerations) · [GIO manual](https://man.archlinux.org/man/core/glib2/gio.1.en) · [macOS `open` manual](https://man.freebsd.org/cgi/man.cgi?manpath=macOS+26.7&query=open&sektion=1)
+The window and browser probes require an active desktop session. The Linux WebView uses X11 and needs the WebKitGTK development libraries. The Linux launcher uses `gio launch`. The macOS launcher uses `open` to start the bundle and wait for it to exit. [WebView platform requirements](https://docs.rs/wry/0.58.2/wry/#platform-considerations) · [GIO manual](https://man.archlinux.org/man/core/glib2/gio.1.en) · [macOS `open` manual](https://man.freebsd.org/cgi/man.cgi?manpath=macOS+26.7&query=open&sektion=1)
 
-Run `node custom-test/skia-gui-full-test/run.js` to check native media
-alongside JSX controls, Canvas, raster animation, and WebView.
-[Skia GUI workbench](skia-gui-full-test.md)
+Run `node --test test/native-media.test.js` for native audio playback and RGBA video decoding. [Native media](media.md)
 
 ## Verified platforms
 
-The full probe runner passed on Windows. In an isolated Alpine Linux guest,
+In an isolated Alpine Linux guest,
 GIO launched the generated desktop entry from a path containing spaces, `%`,
 and `=`. The packed Linux consumer emitted the same Rust as the Windows
 consumer and used Linux Cargo to build a second compiler. The second-generation
@@ -48,9 +47,8 @@ generation matched the native-build source for each executable probe.
 [Standalone generators](standalone-generators.md) ·
 [Standalone iterator helpers](standalone-iterators.md)
 
-The gallery and WebView probes also passed in an Ubuntu Linux guest with Xvfb. The gallery presented at two window sizes and accepted scaled input. The native WebKitGTK child followed scene placement, transferred focus, loaded styled and scripted packaged content and a local HTTP page, and released its resources on close.
-
-The Linux Skia workbench built from a fresh Cargo manifest on Rust 1.93.1.
-It verified changing video frames, pause and play, seeking, looping, mute,
-volume, and cleanup. GStreamer used a PulseAudio virtual sink for this
-test. [Media setup](gui-media.md#platform-setup)
+The Windows window and dialog executables were built through the Node.js and
+standalone compilers. The standalone probe compared Rust-only and native
+projects. The Windows WebView probe loaded a packaged page and a local HTTP
+page, checked explicit child bounds and focus, and released its child on
+close. [Focused desktop probes](standalone-desktop.md#focused-executable-probes)

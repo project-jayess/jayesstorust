@@ -1,14 +1,9 @@
 import { consoleBuiltins } from "./console.js";
-import { imageBuiltins } from "./skia.js";
-import { canvasBuiltins } from "./canvas.js";
-import { gpuBuiltins } from "./gpu.js";
 import { windowBuiltins } from "./window.js";
 import { webviewBuiltins } from "./webview.js";
+import { webguiBuiltins } from "./webgui.js";
+import { cefBuiltins } from "./cef.js";
 import { mediaBuiltins } from "./media.js";
-import { sokolBuiltins } from "./sokol.js";
-import { rawSokolBuiltins } from "./sokol-raw.js";
-import { sceneBuiltins } from "./skia-scene.js";
-import { fontBuiltins } from "./font.js";
 import { mathBuiltins, numberBuiltins } from "./numeric.js";
 import { arrayBuiltins } from "./array.js";
 import { objectBuiltins } from "./object.js";
@@ -40,6 +35,7 @@ import { dialogBuiltins } from "./dialog.js";
 import { cookieBuiltins } from "./cookie.js";
 import { netBuiltins } from "./net.js";
 import { httpBuiltins } from "./http.js";
+import { expressBuiltins } from "./express.js";
 import { assertBuiltins } from "./assert.js";
 import { pathBuiltins } from "./path.js";
 import { processBuiltins } from "./process.js";
@@ -105,6 +101,7 @@ const modules = new Map([
   ["jayess:cookie", { exportsByName: cookieBuiltins }],
   ["jayess:net", { exportsByName: netBuiltins }],
   ["jayess:http", { exportsByName: httpBuiltins }],
+  ["jayess:express", { exportsByName: expressBuiltins, fileOnly: true }],
   ["jayess:assert", { exportsByName: assertBuiltins }],
   ["jayess:path", { exportsByName: pathBuiltins }],
   ["jayess:process", { exportsByName: processBuiltins }],
@@ -126,7 +123,6 @@ const modules = new Map([
   ["jayess:crypto", { exportsByName: cryptoBuiltins }],
   ["jayess:hash", { exportsByName: hashBuiltins }],
   ["jayess:form", { exportsByName: formBuiltins }],
-  ["jayess:font", { exportsByName: fontBuiltins, fileOnly: true }],
   ["jayess:iter", { exportsByName: iterBuiltins }],
   ["jayess:os", { exportsByName: osBuiltins }],
   ["jayess:string", { exportsByName: stringBuiltins }],
@@ -139,14 +135,11 @@ const modules = new Map([
   ["jayess:timers", { exportsByName: timerBuiltins }],
   ["jayess:math", { exportsByName: mathBuiltins }],
   ["jayess:number", { exportsByName: numberBuiltins }],
-  ["jayess:image", { exportsByName: imageBuiltins, fileOnly: true }],
-  ["jayess:canvas", { exportsByName: new Map([...canvasBuiltins, ...sceneBuiltins]), fileOnly: true }],
-  ["jayess:gpu", { exportsByName: gpuBuiltins, fileOnly: true }],
   ["jayess:window", { exportsByName: windowBuiltins, fileOnly: true }],
   ["jayess:webview", { exportsByName: webviewBuiltins, fileOnly: true }],
+  ["jayess:webgui", { exportsByName: webguiBuiltins, fileOnly: true }],
+  ["jayess:cef", { exportsByName: cefBuiltins, fileOnly: true }],
   ["jayess:media", { exportsByName: mediaBuiltins, fileOnly: true }],
-  ["jayess:sokol", { exportsByName: sokolBuiltins, fileOnly: true }],
-  ["jayess:sokol/raw", { exportsByName: rawSokolBuiltins, fileOnly: true }],
 ]);
 
 export function resolveBuiltin(edge, fail) {

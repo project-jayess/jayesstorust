@@ -1,8 +1,12 @@
 import { execFile } from "node:child_process";
+import { realpathSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { promisify } from "node:util";
 import { generateProject } from "./transpile-file.js";
 import { copyVersionedArtifact } from "./versioned-artifact.js";
+import { stageCefExecutable } from "./cef-artifact.js";
+import { stageCefMacBundle } from "./cef-macos-artifact.js";
+import { cefBundleBinary } from "../rust/cef-build.js";
 import { writeDesktopArtifact } from "./desktop-artifact.js";
 import { cargoErrorMessage } from "./cargo-error.js";
 import { fetchCargoSource } from "./fetch-cargo-source.js";
@@ -24,24 +28,29 @@ export async function compileFile(entryFilename, targetDirname, options) {
       registrySources.set(key, await fetchCargoSource(targetDirname, missing));
     }
   }
-  const { project, version, appName } = generated;
+  const { project, version, appName, cef } = generated;
   const root = dirname(project.manifestPath);
-  const { buildScriptOutput, ...built } = await buildProject(project, join(root, "target"), project.headerPath !== undefined);
+  const { buildScriptOutput, ...built } = await buildProject(project, join(root, "target"), project.headerPath !== undefined,
+    { cef, version, appName });
   const artifact = built.libraryPath ? "libraryPath" : "executablePath";
-  const path = copyVersionedArtifact(built[artifact], root, version);
-  const desktop = appName === undefined ? {} : writeDesktopArtifact(root, path, buildScriptOutput, appName);
+  const path = built[artifact];
+  const desktop = appName === undefined || built.bundlePath ? {} : writeDesktopArtifact(root, path, buildScriptOutput, appName);
   return { ...built, [artifact]: path, ...desktop };
 }
 
-export async function buildProject(project, targetDirname, sharedLibrary = false) {
+export async function buildProject(project, targetDirname, sharedLibrary = false, { cef = false, version = "", appName } = {}) {
   if (!sharedLibrary && basename(project.entryPath) !== "main.rs") {
     throw new Error("A top-level 'function main()' is required to compile an executable");
   }
   const cwd = dirname(project.manifestPath);
+  const bootstrap = cef && process.platform === "win32";
+  const macBundle = cef && process.platform === "darwin";
   const args = [
     "build", "--manifest-path", project.manifestPath,
     "--target-dir", targetDirname, "--message-format=json-render-diagnostics",
   ];
+  if (cef) args.push(...(bootstrap ? ["--lib"] : ["--bin", "jayess_program"]));
+  if (macBundle) args.push("--bin", cefBundleBinary);
 
   let output;
   try {
@@ -50,18 +59,26 @@ export async function buildProject(project, targetDirname, sharedLibrary = false
     throw new Error(cargoErrorMessage(error), { cause: error });
   }
 
+  const root = realpathSync(targetDirname);
   const buildScripts = new Map();
   for (const line of output.stdout.trim().split(/\r?\n/u)) {
     if (!line.startsWith("{")) continue;
     const message = JSON.parse(line);
     if (message.reason === "build-script-executed") buildScripts.set(message.package_id, message.out_dir);
     if (message.reason !== "compiler-artifact" || message.target.src_path !== project.entryPath) continue;
+    const buildScriptOutput = buildScripts.get(message.package_id);
     if (message.executable) {
-      return { ...project, executablePath: message.executable, buildScriptOutput: buildScripts.get(message.package_id) };
+      if (macBundle) {
+        return { ...project, ...await stageCefMacBundle(cwd, message.executable, buildScriptOutput, version, appName) };
+      }
+      return { ...project, executablePath: copyVersionedArtifact(message.executable, root, version), buildScriptOutput };
     }
-    if (sharedLibrary && message.target.crate_types.includes("cdylib")) {
+    if ((sharedLibrary || bootstrap) && message.target.crate_types.includes("cdylib")) {
       const libraryPath = message.filenames.find((filename) => /\.(?:dll|dylib|so)$/u.test(filename));
-      if (libraryPath) return { ...project, libraryPath };
+      if (libraryPath && bootstrap) {
+        return { ...project, executablePath: stageCefExecutable(libraryPath, buildScriptOutput, targetDirname, version), buildScriptOutput };
+      }
+      if (libraryPath) return { ...project, libraryPath: copyVersionedArtifact(libraryPath, root, version) };
     }
   }
   throw new Error(`Cargo completed without reporting a Jayess ${sharedLibrary ? "shared library" : "executable"}`);

@@ -14,7 +14,10 @@ import { parameterArity, readParameters } from "./parameter-list.js";
 import { moduleMember } from "./module-members.js";
 import { emitCallableBody } from "./emit-callable-body.js";
 import { readTemplate, startsTemplate } from "./template-expression.js";
+import { readSceneMarkup } from "./scene-expression.js";
 import { readArguments } from "./call-expression.js";
+import { readAssetCall } from "./asset-expression.js";
+import { packedAssetKind } from "./asset-plan.js";
 import { readMember } from "./member-expression.js";
 import { classValue, constructExpression, receiverExpression, superExpression } from "./class-expression.js";
 import { aliasTextChoices, logicalTextChoices, mergeTextChoices } from "./text-choices.js";
@@ -26,6 +29,7 @@ import { readWorkerBatch, workerBatchTarget } from "./worker-batch-call.js";
 import { readYield, readReceive, emitCompletionCall, completionTarget, receiveTarget } from "./generator-expression.js";
 import { addShape, closureShapeTarget } from "./shape-plan.js";
 import { booleanShape } from "./shape-predicates.js";
+import { observeExpressionEffect, retainExpressionEffects } from "./expression-effects.js";
 import { callExpressionShape, choiceExpressionShape, invokedExpressionShape, joinExpressionShapes, nullComparisonShape,
   projectExpressionShape, tracksCallShape } from "./shape-expression.js";
 
@@ -52,6 +56,7 @@ export function expressionReader(state, readBlock) {
 
 function parseExpression(context, minimum) {
   const state = context.state;
+  const effects = state.expressionEffects;
   if (minimum === 0) {
     const asynchronous = startsAsyncArrow(state.syntax);
     if (asynchronous || startsArrow(state.syntax)) {
@@ -72,10 +77,11 @@ function parseExpression(context, minimum) {
     const result = value(binary(op, left.code, right.code), binaryKind(state.syntax, op, left.valueKind, right.valueKind),
       false, false, -1, logicalTextChoices(op, left, right));
     left = op === "??" || op === "&&" || op === "||"
-      ? joinExpressionShapes(state, result, left, right, op === "??") : nullComparisonShape(state, result, left, right, op);
+      ? joinExpressionShapes(state, result, left, right, op) : nullComparisonShape(state, result, left, right, op);
     next = peek(state.syntax);
     level = priority(next.text);
   }
+  left = retainExpressionEffects(state, effects, left);
   if (minimum === 0 && accept(state.syntax, "?")) {
     const yes = parseExpression(context, 0);
     expect(state.syntax, ":");
@@ -108,6 +114,7 @@ function prefix(context) {
     if (!state.asynchronous) { fail(syntax, "await requires an async function body"); }
     take(syntax);
     suspendExpression(state);
+    observeExpressionEffect(state);
     const operand = prefix(context);
     requireKnownKind(syntax, operand.valueKind, "task", "await");
     const result = value(join(["runtime::await_task(", operand.code, ", \"await\").await"], ""), "", true);
@@ -120,16 +127,18 @@ function prefix(context) {
     const result = value(unary(op, operand.code), op === "!" ? "boolean" : "number", true);
     return op === "!" ? projectExpressionShape(state, result, operand, "not") : result;
   }
-  var item = primary(context);
+  const effects = state.expressionEffects;
+  var item = retainExpressionEffects(state, effects, primary(context));
   while (at(syntax, ".") || at(syntax, "[") || at(syntax, "?.") || at(syntax, "(")) {
     const optional = accept(syntax, "?.");
     if (accept(syntax, "(")) {
+      observeExpressionEffect(state);
       if (!optional || item.valueKind !== "null") {
         requireKnownKind(syntax, item.valueKind, "function", "Call");
       }
       const args = readArguments(syntax, moduleMember(), expressionReader(state, context.readBlock), false, item.shape >= 0);
       const result = value(valueCall(item.code, args.code, optional), "", false, item.optionalPath || optional);
-      item = invokedExpressionShape(state, result, item, args, optional);
+      item = retainExpressionEffects(state, effects, invokedExpressionShape(state, result, item, args, optional));
     } else {
       item = readMember(state, item, optional, expressionReader(state, context.readBlock));
     }
@@ -153,6 +162,7 @@ function bound(context, name, direct = false) {
   if (declared.kind === "class") { return classValue(state.syntax, declared); }
   if (declared.kind === "function") {
     if (direct && accept(state.syntax, "(")) { return call(context, declared); }
+    if (packedAssetKind(declared.target) !== "") { fail(state.syntax, "Packaged asset functions require a direct call"); }
     if (isWorkerSpawn(declared.target) || declared.target === workerBatchTarget) {
       fail(state.syntax, "Worker spawn requires a direct call");
     }
@@ -169,7 +179,10 @@ function bound(context, name, direct = false) {
 
 function call(context, target) {
   const state = context.state;
+  observeExpressionEffect(state);
   const read = expressionReader(state, context.readBlock);
+  const asset = packedAssetKind(target.target);
+  if (asset !== "") { return readAssetCall(state, target, read, asset); }
   if (target.target === receiveTarget) { return readReceive(state, read); }
   if (isWorkerSpawn(target.target)) { return readWorkerCall(state, target, read); }
   if (target.target === workerBatchTarget) { return readWorkerBatch(state, read); }
@@ -225,6 +238,10 @@ function primary(context) {
     return closure(context, parameters, asynchronous, false, generating);
   }
   const item = peek(syntax);
+  if (item.kind === "markupOpen") {
+    const environment = context;
+    return readSceneMarkup(syntax, expressionReader(state, context.readBlock), (tag = "") => bound(environment, tag));
+  }
   if (item.kind === "number") {
     const number = parseFloat(item.text);
     if (number === null) { fail(syntax, "Expected a finite numeric literal"); }

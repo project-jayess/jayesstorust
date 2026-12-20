@@ -1,4 +1,5 @@
 import { emitDotenv } from "./emit-dotenv.js";
+import { configFormatRuntime } from "./config-format.js";
 import { emitThrow } from "./emit-exceptions.js";
 import { emitFilesystem } from "./emit-filesystem.js";
 import { emitIniParse } from "./emit-ini-parse.js";
@@ -39,22 +40,18 @@ function emitLoad(name, input) {
     Dotenv: asJson(emitDotenv("dotenv.parse", "text"), stringDictionary),
   };
   const format = name.slice(4, -4);
-  const select = `match format.as_str() {
+  const select = `match format {
     "json" => ${parsers.Json}, "toml" => ${parsers.Toml},
     "ini" => ${parsers.Ini}, "env" => ${parsers.Dotenv},
     _ => unreachable!(),
   }`;
   return `{
     let path = ${input};
-    ${format ? "" : `let file = std::path::Path::new(path.as_ref());
-      let format = if file.file_name().and_then(|name| name.to_str()).is_some_and(|name| name.eq_ignore_ascii_case(".env")) {
-        "env".to_string()
-      } else {
-        file.extension().and_then(|ext| ext.to_str()).unwrap_or("").to_ascii_lowercase()
-      };
-      if !matches!(format.as_str(), "json" | "toml" | "ini" | "env") {
+    ${format ? "" : `${configFormatRuntime}
+      let Some(format) = config_file_format(&path) else {
         ${emitThrow('format!("config.load: unsupported extension for {}", path)')}
-      }`}
+      };
+    `}
     let text = ${emitFilesystem("fs.readTextSync", ["path"], `config.${name}`)};
     let config = ${format ? parsers[format] : select};
     if !matches!(config.as_ref(), crate::JayessJson::Object(_)) {

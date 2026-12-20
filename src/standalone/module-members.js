@@ -12,8 +12,8 @@ export function callTypes(parameters = emptyKinds(), result = "", rest = "", sub
 }
 
 export function moduleMember(name = "", kind = "", target = "", minimum = 0, maximum = -1, writable = false,
-  types = callTypes(), runtimeCrate = "") {
-  return { name, kind, target, minimum, maximum, writable, types, runtimeCrate };
+  types = callTypes(), runtimeCrates = emptyKinds()) {
+  return { name, kind, target, minimum, maximum, writable, types, runtimeCrates };
 }
 
 export function memberList() {
@@ -30,7 +30,7 @@ export function findMember(members, name) {
 }
 
 export function aliasMember(member, name) {
-  return moduleMember(name, member.kind, member.target, member.minimum, member.maximum, false, member.types, member.runtimeCrate);
+  return moduleMember(name, member.kind, member.target, member.minimum, member.maximum, false, member.types, member.runtimeCrates);
 }
 
 export function addMember(members, member, module, offset, context) {

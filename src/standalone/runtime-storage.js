@@ -10,7 +10,7 @@ macro_rules! owners {
 
         impl Owner {
             fn id(&self) -> usize {
-                match self { $(Self::$kind(value) => value.as_ptr() as usize),+ }
+                match self { $(Self::$kind(value) => value.as_ptr() as *const () as usize),+ }
             }
 
             fn alive(&self) -> bool {
@@ -31,6 +31,7 @@ owners! {
     Slot(RefCell<V>),
     Task(RefCell<Option<DeferredTask>>),
     Cursor(CursorState),
+    Native(dyn NativeOwner),
 }
 
 impl V {
@@ -41,15 +42,22 @@ impl V {
             Self::Array(value, _) => Owner::Array(Rc::downgrade(value)),
             Self::Sequence(value) => Owner::Sequence(Rc::downgrade(value)),
             Self::Instance(value) => Owner::Instance(Rc::downgrade(value)),
-            Self::Callable(value) => match &value.body {
-                CallableBody::Named(..) => return None,
-                CallableBody::Closure(value) => Owner::Closure(Rc::downgrade(value)),
-                CallableBody::Method(value) => Owner::Method(Rc::downgrade(value)),
-            },
+            Self::Callable(value) => return value.owner(),
             Self::Task(value) => Owner::Task(Rc::downgrade(&value.0)),
             Self::Cursor(value) => Owner::Cursor(Rc::downgrade(&value.0)),
+            Self::Native(value) => return value.owner(),
             _ => return None,
         })
+    }
+}
+
+impl Callable {
+    fn owner(&self) -> Option<Owner> {
+        match &self.body {
+            CallableBody::Named(..) => None,
+            CallableBody::Closure(value) => Some(Owner::Closure(Rc::downgrade(value))),
+            CallableBody::Method(value) => Some(Owner::Method(Rc::downgrade(value))),
+        }
     }
 }
 
@@ -95,6 +103,9 @@ impl Owner {
                 }
             },
             Self::Cursor(value) => if let Some(value) = value.upgrade() {
+                value.enqueue_owners(pending);
+            },
+            Self::Native(value) => if let Some(value) = value.upgrade() {
                 value.enqueue_owners(pending);
             },
         }

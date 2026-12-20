@@ -2,49 +2,35 @@
 
 ## Pending work
 
-### Standalone compiler parity
-
-- [ ] Track caller-dependent shapes through mutable fields and task composition. Extend dispatch and control-flow checking as stable information becomes available. [Caller-dependent field checks](docs/standalone-caller-shapes.md)
-- [ ] Refine ownership across suspending expressions, shared mutable bindings, and producer local scope exits. [Ownership checks](docs/standalone-ownership.md)
-- [ ] Port remaining standard-library modules and compiler options to the standalone library. [Standalone coverage](docs/standalone-compiler.md#current-language-coverage)
-
 ### Deferred macOS work
 
-Resume native media support and run the WebView, GUI gallery, app-bundle
-launch, and packed compiler probes when macOS hardware is available.
+Resume native media support and run the window, dialog, WebView, app-bundle,
+and packed compiler probes when macOS hardware is available.
 [Native desktop verification](docs/native-desktop-verification.md)
+
+- [ ] Run the packaged CEF app on macOS and verify renderer startup, a native request from the bundled page, and clean shutdown. [macOS CEF probe](docs/cef-macos.md)
 
 ## Completed compiler work
 
-### Reusable Skia controls
+### Native desktop and JSX
 
-[Jayess GUI controls and runnable probes](docs/gui-controls.md)
-
-- [x] Add a reusable `Button` with hover, pressed, focus, and disabled states. Route pointer and keyboard activation through the scene and skip disabled controls during Tab traversal.
-- [x] Add a labeled `Checkbox` with initial checked and disabled props. Click the label or press Space while focused to toggle it and report the boolean change once.
-- [x] Compose controls in a JSX `ScrollArea` with independent overflow axes. Reuse hit testing, scrollbars, and editor caret follow.
-- [x] Add `TextInput` and `TextArea` with placeholders, value callbacks, single-line submission, multiline input, selection, undo, and clipboard shortcuts through the shared editor.
-- [x] Mask `TextInput type="password"` one glyph per grapheme. Share caret, selection, and scroll geometry with the editor and supply the underlying value to change and submit callbacks.
-- [x] Animate Button and Checkbox hover and press styles through scheduled scene frames. Retarget an interrupted transition from its current color and cancel pending updates on scene replacement.
-- [x] Add `Slider` for horizontal and vertical ranges. Share stepping and bounds between pointer clicks, captured drags, and keyboard input. [Slider controls](docs/gui-controls.md#sliders)
-- [x] Add a JSX `Clock` that updates at second boundaries in the system or a specified IANA time zone. Support 12- and 24-hour display, optional dates, theme settings, and refresh cancellation. [Live clocks](docs/gui-clock.md)
-- [x] Apply signed years and days in the clock's display zone and then add elapsed hours, minutes, and seconds. Verify daylight-saving and leap-day shifts.
-- [x] Share local date projection and calendar arithmetic between clocks and the date-only model. Verify ISO date parsing and year, month, and week shifts. [Date-only calendar values](docs/calendar-dates.md)
-- [x] Add a shared theme with per-control overrides for existing controls, including slider parts and select styles. Verify hit testing and editing at two scene sizes with registered and packed fonts. [GUI control themes](docs/gui-theme.md)
-- [x] Add `Select` with labeled `Option` children, selected values, disabled choices, and `onChange`. Support pointer and keyboard selection, dismissal, scrolled anchoring, and automatic reveal of the highlighted row. [Select controls](docs/gui-select.md)
-- [x] Add opt-in autocomplete for `TextInput` and `Select`. Share filtering and scrollable menus, preserve undo for text suggestions, and commit valid option values for selects. [Field autocomplete](docs/gui-autocomplete.md)
-- [x] Add inline and popover calendars for single dates, ranges, weeks, months, and years. Support one- and two-month range views and month and year navigation. [Date pickers](docs/gui-calendar.md)
-- [x] Share selectable bounds and disabled dates across typed, keyboard, and pointer calendar input. Support localized labels and week starts and theme the focus, today, range, and unavailable cells.
-- [x] Add palette, spectrum, wheel, and channel views for an RGBA selection, inline or in a swatch popover. [Color pickers](docs/gui-color.md)
-- [x] Synchronize hex, RGBA, and HSL with the visual color selection and preview. Support optional alpha, keyboard input, theme overrides, and draft Apply and Cancel.
-- [x] Verify calendar and color modes across leap-day ranges, locale changes, color and alpha retention, focus, and popover commits. [Calendar tests](test/gui-calendar.test.js) · [Color tests](test/gui-color.test.js)
-- [x] Combine the controls and picker variants in an interactive JSX gallery. Check themed input at two native Windows window sizes with a packed font. [GUI gallery](docs/gui-gallery.md)
-- [x] Add an opt-in JSX `WebView` for inline HTML, packaged pages with relative assets, and HTTP(S) URLs. Expose navigation events and page-load events. [JSX WebView](docs/webview.md)
-- [x] Integrate browser bounds, scaling, focus, and cleanup with the native window adapter. Verify styled, script-driven form interaction and localhost navigation in the Windows probe. [WebView probe](custom-test/webview/run.js)
-- [x] Build and run the native GUI gallery and WebView probes under Linux X11. Verify themed input at two window sizes and browser placement, focus, navigation, and cleanup. [Native desktop verification](docs/native-desktop-verification.md)
-- [x] Build the Windows Skia GUI full test with JSX tabs for reusable controls, Canvas drawing and fonts, image codecs, native WebP/GIF playback, and WebView2. Verify matching Rust across build modes, scaled input, and browser navigation. [Skia GUI full test](docs/skia-gui-full-test.md)
-- [x] Add native JSX video and audio players and use them in the Windows Skia full test. Verify changing Skia frames, playback, keyboard seeking, loop, mute, volume, and executable asset loading. [Media players](docs/gui-media.md)
-- [x] Add Linux native video and audio playback. Build from a fresh Cargo manifest and verify the full Skia workbench under Xvfb. [Linux media setup](docs/gui-media.md#platform-setup)
+- [x] Attach native GPU renderers beside HTML panels in WebGUI and CEF. Verify renderer output, browser controls, and cleanup on Windows through both compiler paths. [Native GPU rendering](docs/browser-gpu.md)
+- [x] Add optional `jayess:cef` with shared browser windows, site packaging, and native messaging. Verify source-only generation and native Windows apps with both compiler paths. [CEF](docs/cef.md)
+- [x] Package Windows CEF applications with Chromium's subprocess sandbox. Verify browser requests, shutdown, and renderer integrity with both compilers. [Windows CEF packaging](docs/cef-windows.md)
+- [x] Run the native CEF demo on Linux X11. Verify a bundled page request and clean browser and window shutdown on Xvfb. [CEF](docs/cef.md)
+- [x] Assemble macOS CEF app bundles through both compiler paths. Stage the supplied framework, sandbox library, helper apps, and optional app icon. [macOS CEF packaging](docs/cef-macos.md)
+- [x] Verify macOS bundle assembly against the official Apple Silicon CEF distribution. Compare every framework file and check all five helper app layouts. [macOS packaging verification](docs/cef-macos.md)
+- [x] Share positioning, opacity, always-on-top, resizing, and title-bar options across all WebGUI launch calls. Verify native settings and custom title-bar buttons with both Windows compiler paths. [WebGUI window options](docs/webgui-window-options.md)
+- [x] Provide a runnable `loadDir` demo with bundled HTML, CSS, and JavaScript. Verify the form receives native greetings and displays the request count updated by `window.run`. [WebGUI demo](docs/webgui.md#pack-local-pages)
+- [x] Route WebGUI page requests to a native Jayess handler and return a promise reply. Verify event-driven scripts, origin scoping, and requests on both Windows compiler paths. [WebGUI requests](docs/webgui-requests.md)
+- [x] Return WebGUI window handles that queue scripts, package explicit file lists and whole directories, and show an error page for a missing index. Verify native timer dispatch and both Windows compiler paths. [WebGUI](docs/webgui.md)
+- [x] Add single-call WebGUI launch for URLs, inline HTML, and packaged pages. Verify source-only and native builds in both compilers and run the Windows demo. [WebGUI](docs/webgui.md)
+- [x] Build and present raw RGBA window frames through both compiler paths. Verify deferred presentation, window closure, and frame callbacks. [Native windows](docs/window.md)
+- [x] Preserve OS dialogs and independent WebView children. Verify dialog option validation with both compilers and packaged pages, placement, focus, and cleanup on Windows. [Native desktop verification](docs/native-desktop-verification.md)
+- [x] Emit native video frames as RGBA byte buffers through the platform decoder. [Native media](docs/media.md)
+- [x] Compile JSX markup with escaped scalar values, typed component props, and child collections. Preserve interpolation order when generators suspend. [JSX markup](docs/scene-markup.md)
+- [x] Drain native events into repeatable batches and dispatch coalesced events to typed callbacks. Track the target frame rate and measured presentations separately. [Window callbacks](docs/window-callbacks.md)
+- [x] Add a development runner that rebuilds on project source changes and restarts the app after a successful build. [Development mode](docs/dev-mode.md)
 
 ### Project package settings
 
@@ -54,6 +40,7 @@ launch, and packed compiler probes when macOS hardware is available.
 - [x] Use compiler defaults and direct API options when the project manifest is absent.
 - [x] Read compiler settings from the `jayess` object, preserve string source entries, and use manifest settings to build a shared library.
 - [x] Include the package version in executable and shared-library artifact names by default and honor `jayess.versionedArtifacts` when disabled.
+- [x] Honor `jayess.console` and direct file API overrides. Verify the Windows subsystem in executables built by both compiler implementations. [Windows console setting](docs/project-settings.md#windows-console)
 - [x] Stage the selected image in the generated project and embed ICO or converted raster frames in Windows MSVC executables.
 - [x] Emit a target-specific resource object for Windows GNU executable icons. Verify the icon in the PE linked in GNU mode.
 - [x] Generate PNG and ICNS resources for Linux and macOS. Assemble icon-bearing desktop launchers and app bundles through the Node.js build API and verify their generated contents. [Desktop launcher and bundle outputs](docs/desktop-application-icons.md)
@@ -120,6 +107,36 @@ launch, and packed compiler probes when macOS hardware is available.
 - [x] Release temporary ownership observations during non-suspending producer expressions while preserving retained results, shared local storage, and exceptions. [Ownership checks](docs/standalone-ownership.md)
 - [x] Port standalone temporary paths and UUID helpers. Request the pinned Cargo dependency when a program references a helper that needs it. [Temporary paths](docs/filesystem-temp.md) · [UUIDs](docs/uuid.md)
 - [x] Share URL parsing, formatting, path joining, and raw query operations between the Node.js and standalone compilers. [URL helpers](docs/url.md)
+- [x] Honor standalone diagnostic filenames and direct Rust crate and artifact-version overrides in the public compiler APIs. Keep source resolution tied to real paths. [Standalone compiler options](docs/standalone-project-options.md)
+- [x] Keep separate ownership edges for overlapping suspended evaluations and release them on completion or cancellation. Track local binding lifetimes, including shared slots, assignment operands, and destructuring inputs. [Ownership checks](docs/standalone-ownership.md)
+- [x] Check guaranteed task consumption in fresh batches, immutable task snapshots, and deferred cleanup callbacks. [Caller-dependent field checks](docs/standalone-caller-shapes.md)
+- [x] Share dependency-free Dotenv and INI parsing and formatting between both compilers. [Dotenv](docs/dotenv.md) · [INI](docs/ini.md)
+- [x] Track caller-dependent field contents across fixed record and class aliases. Resolve known writes, bound callbacks, and pending tasks in evaluation order. [Mutable field analysis](docs/standalone-field-flow.md)
+- [x] Keep one-shot task evidence when dispatching through fields and aliases. Check singleton selections and ordered batches through known successful inputs. [Caller-dependent field checks](docs/standalone-caller-shapes.md)
+- [x] Port standalone configuration loading and key operations. Share format detection and register TOML only when referenced by the program. [Configuration loading](docs/config.md)
+- [x] Share CSV parsing, glob matching, and URL-encoded form handling with the standalone compiler. [CSV](docs/csv.md) · [Globs](docs/glob.md) · [Forms](docs/form.md)
+- [x] Run assertions and synchronous and asynchronous test cases through the standalone compiler. [Assertions](docs/assertions.md) · [Test runner](docs/native-test-runner.md)
+- [x] Share YAML and XML data parsing and formatting, preserving JSON trees and selecting the XML parser crate when needed. [YAML](docs/yaml.md) · [XML data](docs/xml.md)
+- [x] Own compiled regex and validation schema handles in standalone programs. Preserve identity, regex replacements, and ordered validation results. [Native values](docs/standalone-native-data.md)
+- [x] Share MIME lookup, charset parsing, and Cookie and Set-Cookie text codecs with the standalone compiler. [MIME](docs/mime.md) · [Cookie headers](docs/cookie.md)
+- [x] Lower standalone JSX elements and components. Escape XML values and preserve child order. [Standalone JSX](docs/standalone-jsx.md)
+- [x] Build standalone windowed applications with packaged assets, native input, clipboard, and dialogs. Verify window listeners and frame callbacks, clipboard reads, and dialog option handling. [Standalone desktop applications](docs/standalone-desktop.md)
+- [x] Integrate WebView, audio, and video into standalone applications. [Standalone desktop APIs](docs/standalone-desktop.md)
+- [x] Share standalone color parsing and blending and rectangle layout, intersection, and grids with the Node.js compiler. [Colors](docs/color.md) · [Layout](docs/layout.md)
+- [x] Port CLI argument parsing, the monotonic clock, and scheduled sleep to the standalone library. [CLI](docs/cli.md) · [Time](docs/time.md)
+- [x] Run standalone TCP bind, connect, accept, and byte exchange. Check timeout options, peer addresses, EOF, and closing through handle aliases. [TCP](docs/tcp.md)
+- [x] Run standalone TCP connection controls, cancellable byte I/O, and explicit and scheduled listener callbacks. [Standalone network APIs](docs/standalone-network.md)
+- [x] Port standalone HTTP and HTTPS clients and servers, routes, static files, cookies, and cooperative response streaming. Verify TLS trust, async producers, and subprocess stream bodies. [Standalone network APIs](docs/standalone-network.md)
+- [x] Port standalone file and subprocess streams, bounded reads, incremental iteration and hashing, cancellable transfers, and batched piping. [Standalone host I/O](docs/standalone-host-io.md)
+- [x] Port standalone subprocess launch and capture, live readers, timeout and cancellation, and bounded pipelines. [Standalone host I/O](docs/standalone-host-io.md)
+- [x] Run standalone timer callbacks during local task and native worker waits. Preserve argument snapshots, cancellation, and callback outcomes. [Standalone timers](docs/standalone-host-io.md#timers)
+- [x] Share HTML and Markdown rendering, terminal codes, and logging with the standalone compiler. [Utilities](docs/standalone-utilities.md)
+- [x] Preserve map and set identity, ordered snapshots, and set algebra. Check collection storage and event subscriptions for owner cycles. [Utilities](docs/standalone-utilities.md)
+- [x] Share compression, tar entries, and directory packing and extraction. Check extraction rollback and select Cargo dependencies by operation. [Archives](docs/archive.md)
+- [x] Port filesystem watchers and JSON key/value stores with ordered changes and deferred store operations. [Utilities](docs/standalone-utilities.md)
+- [x] Port UTC timestamps, calendar dates and periods, and time-zone clock offsets. [Dates](docs/date.md)
+- [x] Port file, text, and byte digests, incremental hash handles, HMAC, HKDF-SHA256, and random bytes. [Hashing](docs/hash.md)
+- [x] Port standalone PEM containers, trust-anchor lookup, and X.509 metadata. Emit parser and digest dependencies for the operations that use them. [Utilities](docs/standalone-utilities.md)
 - [x] Suspend standalone functions, closures, and methods through sync and async generator cursors. Support delegation, sent values, typed cleanup, and cycle-checked storage. [Standalone generators](docs/standalone-generators.md)
 - [x] Lower labeled transfers, single-statement control bodies, ordered key snapshots, and async iterator loops. [Standalone loops](docs/standalone-loops.md)
 - [x] Run standalone iterator helpers and import owned Rust ranges with lazy per-item conversion. [Standalone iterator helpers](docs/standalone-iterators.md)
@@ -132,40 +149,6 @@ launch, and packed compiler probes when macOS hardware is available.
 - [x] Compile and run a separate Jayess application that imports the public compiler library APIs.
 - [x] Verify deterministic Rust generation without Node.js or Cargo, and build a sample through the library using the executable path reported by Cargo.
 - [x] Install the npm tarball in a separate Windows project and run a consumer that builds a sample without Node.js on `PATH`. Check the generated consumer and sample Rust for `x86_64-unknown-linux-gnu`.
-
-### XML scene interaction
-
-Build on the existing scene model and event loop. [Scene input](docs/scene-input.md) · [Scene scrolling](docs/scene-scrolling.md) · [Renderer metrics](docs/scene-rendering-metrics.md) · [Window callbacks](docs/window-callbacks.md)
-
-- [x] Pass [nested JSX children](docs/scene-markup.md) as typed component props. Compose conditional and repeated child markup in source order and preserve element IDs, including when a generator suspends during child evaluation.
-- [x] Bind [typed JSX handler props](docs/scene-input.md#jsx-handler-props) to scene element IDs. Activate a click on a matching left press and release. Redrawing a surface replaces its declarative registrations, and events reach the current scene once.
-- [x] Forward normalized window events to scene dispatch. Keep window listeners, scene listeners, and element state explicit, and send scene mutations through incremental repaint and deferred window presentation.
-- [x] Insert committed `textInput` text and use `keyDown` for navigation, deletion, and shortcuts. Preserve host layout, dead keys, modifiers, and Unicode input.
-- [x] Add caret movement and temporary pointer selection to focused editable elements. Keep persistent XML selection independent, select all with Ctrl+A or Meta+A on selectable focused elements, and emit selection changes for clipboard actions.
-- [x] Share measured line geometry between painting, point-to-index hit testing, vertical navigation, and caret scrolling. Preserve visual-line affinity at wrap boundaries, the desired horizontal position across short lines, and original offsets across repeated lines.
-- [x] Preserve spaces during wrapping and normalize committed newline input.
-- [x] Group undo history by editing session and define redo behavior.
-- [x] Drive caret blink with a monotonic frame clock and repaint when the visible state changes.
-- [x] Keep overflow axes independent. Allow offsets on `auto` and `scroll` axes and keep `hidden` and `visible` axes at the origin. Share range and clamping rules across track clicks, thumb drags, wheel input, and caret-follow.
-- [x] Use horizontal wheel deltas when available and allow vertical deltas on horizontal-only panes. A nested pane consumes a wheel event when its offset changes.
-- [x] Scroll the caret into view on enabled axes, accounting for visible width and height. Queue repaint for changed content and verify host input, wrapped caret movement, scrolling, redraw, and presentation in an interactive probe.
-- [x] Add renderer counters for full redraws, dirty-region redraws, scroll copies, and cached presents in performance probes.
-- [x] Plan frame controls such as `setFps`, `currentFps`, `cancelFrame`, and `runFrame` around the window dispatch loop and one-shot callback ownership. Track target FPS and measured throughput separately and support cancellation for pending frame work.
-
-### Optional GPU rendering
-
-Use the existing canvas and window ownership rules. [GPU frames](docs/gpu-frames.md) · [GPU resources](docs/gpu-resources.md) · [Managed Sokol bindings](docs/sokol.md) · [Raw Sokol SDK](docs/sokol-raw.md)
-
-- [x] Add a deterministic validation backend for command and resource tests. Report host capabilities explicitly.
-- [x] Add `createDevice(options)` and `createSurface(window)`. Report the capabilities of the selected device and the window-backed surface using the existing backend selection rules.
-- [x] Add one native presentation adapter through an existing window handle. Verify clear and presentation before adding shader, resource, and draw support, with native handles managed by Jayess.
-- [x] Add `createBuffer(device, { size, usage })` with positive byte sizes and vertex, index, uniform, or storage usage. Validate uploaded bytes and capacity in `uploadBuffer` and zero-fill the unused portion after short uploads.
-- [x] Add `rgba8unorm` textures and `uploadImage(texture, image)` for copying pixels from a same-sized Jayess image.
-- [x] Add vertex and fragment shaders through `createShader(device, { stage, source })` and build pipelines from shader pairs with triangle or line primitives. Use the selected backend's shader format and target rules.
-- [x] Enforce one open-to-ended frame lifecycle across `beginFrame`, `clear`, `draw`, and `endFrame`. Present the frame when it ends.
-- [x] Validate `vertexBuffers: [{ slot, buffer }]` and `textures: [{ slot, texture }]` against frame ownership and backend capabilities. Require vertex usage for bound buffers and uploaded pixels for bound textures. Default omitted slots to descriptor positions.
-- [x] Extend the managed Sokol facade as window-backed GPU resources become available.
-- [x] Integrate the raw Sokol graphics SDK with a headless backend, version metadata, and the original license.
 
 ### Earlier implementation work
 
@@ -347,7 +330,6 @@ Use the existing canvas and window ownership rules. [GPU frames](docs/gpu-frames
 - [x] Resume [delegation inside expressions](docs/generator-delegated-values.md) with default completion values after the selected delegate finishes.
 - [x] Infer [shaped delegated completions](docs/generator-shaped-delegation.md) through direct calls, immutable aliases, and delegated returns while retaining shared identity.
 - [x] Carry [cursor completion types into direct call parameters](docs/generator-cursor-parameters.md) and unreassigned local bindings, with an opaque fallback when recursion changes the evidence.
-- [x] Preserve [Skia raster surface and scene identity](docs/iterator-next.md) in generator completion values.
 - [x] Preserve [native channel and thread handle identity](docs/iterator-next.md) in generator completion values.
 - [x] Preserve [callback-based TCP listener identity and scheduled dispatch](docs/iterator-next.md) in generator completion values.
 - [x] Preserve [HTTP server identity and request dispatch](docs/iterator-next.md) in generator completion values.
@@ -381,6 +363,7 @@ Use the existing canvas and window ownership rules. [GPU frames](docs/gpu-frames
 - [x] Route [labeled generator transfers](docs/generator-yields.md) to enclosing loops and switches across yielding cleanup.
 - [x] Support [single-statement generator branches and loops](docs/generator-yields.md), including nested conditionals and empty bodies.
 - [x] Support [named classes with public instance fields, constructors, and direct instance methods](docs/classes.md), preserving instance identity across calls, closures, and yielding arguments.
+- [x] Assemble [partial classes](docs/partial-classes.md) across nested source directories selected by `jayess.dirs` or API options. Verify Rust-only generation and native execution with both compiler paths.
 - [x] Support [instance field initializers that read earlier fields](docs/class-field-initializers.md), preserving evaluation order, module scope, and shared value identity.
 - [x] Call [instance methods during field initialization](docs/class-initializer-methods.md), with inherited dispatch, private access, and checks for pending fields and receiver ownership.
 - [x] Support [public class static fields, methods, and initialization blocks](docs/class-statics.md), including source-ordered initialization and writes across Jayess imports.
@@ -407,19 +390,7 @@ Use the existing canvas and window ownership rules. [GPU frames](docs/gpu-frames
 - [x] Propagate [typed throws from synchronous array and iterator callbacks](docs/callback-throws.md) to their callers, preserving the original value and iterator position.
 - [x] Infer [escaping typed throws and rejections across recursive call cycles](docs/recursive-throws.md).
 - [x] Port the archived numeric operations and strict number helpers in [jayess:math](docs/math.md) and [jayess:number](docs/number.md).
-- [x] Register the modules in the [standard-library inventory](docs/standard-library-matrix.md), including the [managed Sokol facade](docs/sokol.md) over the verified window and off-screen canvas APIs.
-- [x] Port [custom bitmap font construction, metrics, and drawing](docs/bitmap-font.md) through Skia.
-- [x] Bundle a [deterministic default bitmap font and named registry](docs/font-registry.md) with runtime default selection.
-- [x] Draw [aligned multiline bitmap text](docs/bitmap-font-alignment.md) with per-line horizontal alignment and clipping.
-- [x] Load and register [validated JSON bitmap font assets](docs/bitmap-font-files.md) at runtime.
-- [x] Embed [JSON bitmap font assets](docs/bitmap-font-files.md#pack-a-font-into-the-project) from source-relative literals in generated Rust.
-- [x] Measure [individual bitmap glyphs](docs/bitmap-font.md), including fallback glyphs and newline metrics.
-- [x] Load, measure, and render [TTF and OTF font files](docs/vector-font-files.md) through Skia at runtime.
-- [x] Embed [TTF and OTF font assets](docs/vector-font-files.md) into native builds with content-based deduplication.
-- [x] Discover and register [host system fonts](docs/system-fonts.md) with a deterministic bundled bitmap fallback.
-- [x] Measure and draw [canvas text and wrapped text boxes](docs/canvas-text.md) with registered or explicit fonts.
-- [x] Report [wrapped text-box lines and dimensions](docs/canvas-text.md) using the same layout as canvas drawing.
-- [x] Render [XML scene text and labels](docs/skia-scene-fonts.md) with registered fonts, sizing, and default fallback.
+- [x] Register the modules in the [standard-library inventory](docs/standard-library-matrix.md).
 - [x] Port [runtime schema validation](docs/validate.md) for JSON-compatible values, including strict configuration schemas and path diagnostics.
 - [x] Port [synchronous event emitters](docs/events.md) with cycle-safe zero-argument listeners and identity-based removal.
 - [x] Forward typed event payloads to Jayess listeners using a fixed payload signature per emitter.
@@ -447,13 +418,6 @@ Use the existing canvas and window ownership rules. [GPU frames](docs/gpu-frames
 - [x] Port [native worker batches](docs/workqueue.md) with typed jobs and ordered joins.
 - [x] Port [native clipboard text operations](docs/clipboard.md) through an isolated platform adapter.
 - [x] Port [native dialogs](docs/dialog.md) for Windows and macOS with typed options and deferred tasks.
-- [x] Port [Skia raster pixel access, metadata, copying, and alpha fills](docs/skia-image-pixels.md).
-- [x] Port [Skia image transforms and region transfers](docs/skia-image-transforms.md), including overlap-safe copies.
-- [x] Port [Skia static image codecs](docs/skia-image-codecs.md) for byte and file decoding, PNG encoding, and header metadata.
-- [x] Port [ASCII PPM and PGM](docs/skia-image-netpbm.md) encoding, decoding, file helpers, and metadata.
-- [x] Port [24-bit BMP and TGA file output and TGA loading](docs/skia-image-bitmap-files.md).
-- [x] Port [lossless static WebP](docs/skia-image-webp.md) encoding, decoding, and metadata with alpha preservation.
-- [x] Port [animated WebP frame decoding and lossless encoding](docs/skia-webp-animation.md) through the image API.
 - [x] Add the [Linux XDG Desktop Portal dialog adapter](docs/dialog.md) and cross-check the generated dialog project for the Linux target.
 - [x] Support [byte-buffer map keys and values](docs/collections-map.md) with identity-based key equality.
 - [x] Extend map keys and values to [dictionaries and snapshots of shared data](docs/collection-data-containers.md).
@@ -469,8 +433,6 @@ Use the existing canvas and window ownership rules. [GPU frames](docs/gpu-frames
 - [x] Preserve [UTC date identity](docs/collection-handle-identity.md#utc-dates) in maps and sets without adding Chrono to collection-only builds.
 - [x] Preserve [regular expression and incremental hash identity](docs/collection-handle-identity.md#regular-expressions-and-incremental-hashes) in maps and sets while keeping native dependencies local to operations.
 - [x] Preserve [key-value store handle identity and directory access](docs/collection-handle-identity.md#key-value-stores) through map and set operations.
-- [x] Preserve [Skia animation handle identity and playback](docs/collection-handle-identity.md#skia-animations) through map and set operations.
-- [x] Preserve [parsed Skia scene identity and rendering](docs/collection-handle-identity.md#parsed-skia-scenes) through map and set operations.
 - [x] Preserve [mutable string dictionary and resizable numeric array identity](docs/collections-mutable-values.md) through map and set operations.
 - [x] Preserve [mutable numeric and boolean dictionary identity](docs/collections-mutable-values.md) and narrow retrieved values using typed examples.
 - [x] Preserve [byte-buffer dictionaries and dictionaries with nullable entries](docs/collections-mutable-values.md) in maps and sets.
@@ -525,6 +487,17 @@ Use the existing canvas and window ownership rules. [GPU frames](docs/gpu-frames
 - [x] Port [plain HTTP client requests and response body helpers](docs/http-client.md).
 - [x] Port [HTTP client request timeouts and cancellation](docs/http-client-controls.md).
 - [x] Port [plain HTTP server dispatch and buffered responses](docs/http-server.md).
+- [x] Add [Express-style HTTP servers](docs/express.md) with route methods, middleware, response helpers, and automatic dispatch. Verify Rust-only output and native loopback behavior with both compilers.
+- [x] Mount [Express routers](docs/express-routing.md) from separate modules and match optional and wildcard path segments.
+- [x] Add [scoped Express middleware](docs/express-middleware.md), handler chains, custom error handling, and JSON and form body parsing.
+- [x] Serve static directories, send files, and redirect with the Express response API.
+- [x] Run concurrent async Express requests with a configurable limit. Verify a multi-module app through both compiler paths.
+- [x] Bound Express async handler execution and graceful shutdown. Stop pending response producers when the transport worker exits. [Express deadlines](docs/express-lifecycle.md)
+- [x] Share typed request-local data across Express middleware, routes, and error handlers. [Native Express middleware](docs/express-native-middleware.md)
+- [x] Stream Express responses and bounded multipart uploads with request-scoped file cleanup. [Express uploads and streams](docs/express-streams.md)
+- [x] Add native Express CORS, request logging, sessions with ID rotation, and per-peer rate limiting. [Native Express middleware](docs/express-native-middleware.md)
+- [x] Add `req.query`, `req.get()`, and fluent Express response status and header setters. [Express-style HTTP servers](docs/express.md)
+- [x] Enforce absolute header and body receive deadlines and cancel pending Express handlers on client disconnect. Verify HTTP, HTTPS, multipart cleanup, and cancellation through both compiler paths. [Express lifecycle](docs/express-lifecycle.md)
 - [x] Port [HTTP server request metadata, queries, and body helpers](docs/http-request-fields.md).
 - [x] Port [buffered HTTP response helpers](docs/http-send.md) for text, bytes, and JSON.
 - [x] Port [HTTP file responses, redirects, and 404 shortcuts](docs/http-response-shortcuts.md).
@@ -764,46 +737,3 @@ Use the existing canvas and window ownership rules. [GPU frames](docs/gpu-frames
 - [x] Generate [whole-result release functions](docs/native-export-release.md) for owned aggregate and status returns.
 - [x] Add [opt-in status returns for shared-library exports](docs/native-export-status.md), with owned error messages and failed-initialization handling.
 - [x] Expose [fixed-width C integer parameters and returns](docs/native-export-integers.md), including nullable values and recoverable range errors.
-
-## Skia GUI and rendering
-
-- [x] Add a development runner that rebuilds on project source changes and restarts the native app after a successful build.
-
-- [x] Verify a Jayess-generated executable can render off-screen through `skia-safe` and write a PNG.
-- [x] Present the same Skia scene in a native Winit window through Softbuffer and verify first-frame presentation in smoke mode.
-- [x] Expose Skia raster surfaces, clear and fill operations, and PNG output through `jayess:image` and `jayess:canvas`. Verify deterministic off-screen output and dependency selection.
-- [x] Add [immediate-mode Skia canvas strokes](docs/canvas-drawing.md), pixel access, snapshot copying, and image compositing.
-- [x] Support [saved canvas state, transforms, and clip intersections](docs/canvas-state.md), scoped to immediate-mode drawing.
-- [x] Complete [nested canvas clipping](docs/canvas-state.md#clip-stack) with push, pop, and bounds inspection across drawing-state saves.
-- [x] Port [polyline, polygon, and triangle drawing](docs/canvas-paths.md) with native projections for arrays and sequences of point records.
-- [x] Port [quadratic and cubic Bézier curves and capsules](docs/canvas-curves.md) through the shared Skia drawing state.
-- [x] Expose desktop `jayess:window` lifecycle, physical size and DPI, a single-event input queue, and Skia frame presentation. Verify first-frame and close lifecycle through the packaged API.
-- [x] Render XML scene roots, groups, rectangles, and ellipses through Skia, with explicit redraw and presentation.
-- [x] Compile JSX-style scene markup with nested and self-closing elements and escaped scalar expressions.
-- [x] Compose typed scene children and reusable self-closing function components with props.
-- [x] Drain native window events into typed, repeatable `for...of` batches.
-- [x] Dispatch coalesced native event batches to contextually typed inline callbacks.
-- [x] Schedule deferred Skia presentation with latest-request coalescing.
-- [x] Add [persistent window listener registration and callback frame scheduling](docs/window-callbacks.md).
-- [x] Update Skia XML scene attributes by stable ID, with atomic batches and independent canvas state.
-- [x] Render Skia XML capsules, triangles, and polygons with fill and outline, including stroke coverage in dirty redraws.
-- [x] Accept quoted object-literal keys, including hyphenated scene attributes in batch updates.
-- [x] Render Skia XML lines, polylines, semiellipses, and pixels with stable-ID updates.
-- [x] Support XML coordinate and size aliases plus repeated box anchors with stable-ID redraws.
-- [x] Support rounded XML rectangles and independent outline opacity in Skia.
-- [x] Render offset, blurred, and spread shadows for closed Skia XML shapes with correct redraws.
-- [x] Add nested XML row and column flow with padding, gaps, explicit placement, and stable-ID reflow.
-- [x] Resolve percentage XML box dimensions and min/max constraints against parent or viewport sizes, including stable-ID reflow.
-- [x] Add XML cross-axis alignment and main-axis space distribution with stable-ID reflow.
-- [x] Add XML flex basis, growth, shrinkage, and stretch alignment with min/max constraints and nested reflow.
-- [x] Add standalone Skia XML text boxes with native fonts, alignment, clipping, and stable-ID updates.
-- [x] Add XML images through named Skia snapshots with stable-ID source changes.
-- [x] Decode file-backed XML images at runtime with per-scene caching and explicit-handle precedence.
-- [x] Add embedded labels on closed XML shapes and shared text wrapping for labels and text boxes.
-- [x] Play file-backed XML animations with an explicit clock, loop limits, and independent surface state.
-- [x] Support XML animation frame and time ranges with proportional duration overrides.
-- [x] Load reusable animated image handles and accept them alongside raster handles in scene image maps.
-- [x] Clip Skia XML scene updates to changed bounds and fall back to a full redraw after immediate-mode drawing.
-- [x] Add optional [GPU-backed Skia canvases](docs/skia-gpu-canvas.md) and verify software fallback for automatic backend selection.
-- [x] Query [XML scene elements by ID and hit test](docs/skia-scene-query.md) using the attached surface's layout, paint order, and Skia geometry.
-- [x] Embed [XML and raster assets](docs/skia-packed-assets.md) through the common project packing pipeline and render scenes without the original files at runtime.

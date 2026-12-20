@@ -29,7 +29,7 @@ struct CursorState {
     pulling: Cell<bool>,
     phase: RefCell<CursorPhase>,
     exchange: Rc<RefCell<GeneratorExchange>>,
-    owners: RefCell<BTreeMap<usize, Owner>>,
+    owners: RefCell<OwnerRoots>,
 }
 
 #[derive(Clone)]
@@ -39,7 +39,7 @@ impl CursorState {
     fn enqueue_owners(&self, pending: &mut Vec<Owner>) {
         match &*self.phase.borrow() {
             CursorPhase::Done(value) => pending.extend(value.owner()),
-            _ => pending.extend(self.owners.borrow().values().cloned()),
+            _ => self.owners.borrow().enqueue(pending),
         }
     }
 }
@@ -49,7 +49,8 @@ pub fn generator<F: std::future::Future<Output = V> + 'static>(
 ) -> V {
     let exchange = Rc::new(RefCell::new(GeneratorExchange::default()));
     let producer = Producer { body: Box::pin(body(GeneratorPort(exchange.clone()))), waiting_input: false };
-    let owners = captures.iter().filter_map(Capture::owner).map(|owner| (owner.id(), owner)).collect();
+    let mut owners = OwnerRoots::default();
+    for owner in captures.iter().filter_map(Capture::owner) { owners.add(owner, true); }
     V::Cursor(Cursor(Rc::new(CursorState {
         asynchronous,
         pulling: Cell::new(false),
@@ -120,7 +121,7 @@ impl Cursor {
                 let yielded = self.0.exchange.borrow_mut().yielded.take();
                 producer.waiting_input = yielded.is_some();
                 self.0.phase.replace(CursorPhase::Suspended(producer));
-                self.0.owners.borrow_mut().retain(|_, owner| owner.alive());
+                self.0.owners.borrow_mut().prune();
                 yielded.map_or(Poll::Pending, |value| {
                     observe_value(&value);
                     Poll::Ready(Some(value))

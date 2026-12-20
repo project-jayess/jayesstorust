@@ -8,9 +8,9 @@ function appendSegment(state, tokens, first, line, column) {
     const char = current(state);
     if (char === "") { lexError(state, "Unterminated template literal"); }
     if (char === "$" && ahead(state, 1) === "{") {
-      push(tokens, { kind: first ? "templateHead" : "templateMiddle", text: join(parts, ""), line, column });
+      push(tokens, { kind: first ? "templateHead" : "templateMiddle", text: join(parts, ""), line, column, filename: state.filename });
       advance(state);
-      push(tokens, { kind: "symbol", text: "{", line: state.line, column: state.column });
+      push(tokens, { kind: "symbol", text: "{", line: state.line, column: state.column, filename: state.filename });
       advance(state);
       return true;
     }
@@ -22,7 +22,7 @@ function appendSegment(state, tokens, first, line, column) {
     } else { push(parts, char); }
   }
   advance(state);
-  push(tokens, { kind: first ? "templateLiteral" : "templateTail", text: join(parts, ""), line, column });
+  push(tokens, { kind: first ? "templateLiteral" : "templateTail", text: join(parts, ""), line, column, filename: state.filename });
   return false;
 }
 

@@ -13,6 +13,7 @@ import { emitSuperDispatch } from "./emit-super-dispatch.js";
 import { emitMissingClassKey, readClassKey, requireClassKey } from "./emit-class-key.js";
 import { nullable } from "../semantic/value-types.js";
 import { emitRuntimeClassCall } from "./emit-runtime-class-call.js";
+import { emitWebguiBundle } from "./emit-webgui-bundle.js";
 
 export function emitCall(call, emit, readBinding) {
   if (call.runtimeClassCall) return emitRuntimeClassCall(call, emit, readBinding);
@@ -27,7 +28,10 @@ export function emitCall(call, emit, readBinding) {
 
   function invoke(emitArgument, callee, receiver) {
     if (call.callableType) return `${callee}(${emitCallableArguments(call.args, call.callableType, emitArgument)})`;
-    const args = call.args.map((arg, index) => {
+    const args = call.args.flatMap((arg, index) => {
+      if (call.embeddedBundle && index < call.embeddedBundle.inputs) {
+        return index === 0 ? [emitWebguiBundle(call.embeddedBundle)] : [];
+      }
       const asset = call.embeddedAsset;
       if (asset?.index === index) {
         const name = quotedString(asset.name);
@@ -36,22 +40,27 @@ export function emitCall(call, emit, readBinding) {
       return emitNativeArgument(arg, call.argumentProjections?.[index], emitArgument);
     });
     if (target?.rustSignature) return emitRustCrateCall(target, args, call.args.map(({ type }) => type));
-    if (target?.intrinsic) return emitIntrinsic(target.intrinsic, args, call.args.map(({ type }) => type), call.type);
+    if (target?.intrinsic) {
+      const types = call.args.map(({ type }) => type);
+      return emitIntrinsic(target.intrinsic, call.nativeMethod ? [receiver, ...args] : args,
+        call.nativeMethod ? [call.nativeMethod, ...types] : types, call.type);
+    }
     return `${callee}(${(receiver ? [receiver, ...args] : args).join(", ")})`;
   }
 
   if (target?.rustPath || target?.intrinsic || target?.rustSignature) {
     const resolved = (emitArgument, receiver) => requireClassKey(call.classKey, invoke(emitArgument, target.rustPath, receiver));
     const snapshot = Boolean(call.classKey);
-    if (call.methodReceiver) {
-      const receiver = readBinding(call.callee);
+    if (call.methodReceiver || call.nativeMethod) {
+      const receiver = call.receiver ? emit(call.receiver, false) : readBinding(call.callee);
       const body = emitCallArguments(call, emit, (emitArgument) => resolved(emitArgument, "_jayess_receiver"), snapshot);
       return `{ let _jayess_receiver = ${receiver}; ${body} }`;
     }
     return emitCallArguments(call, emit, resolved, snapshot);
   }
-  const { member } = call.callee;
+  const member = call.receiver ? call.callee : call.callee.member;
   const callee = call.staticCallee ? readStatic(call.staticCallee)
+    : call.receiver ? readField(emit(call.receiver, false), member)
     : member ? readField(readBinding(call.callee), member) : readBinding(call.callee);
   if (call.classKey) {
     const { classKey, callableType } = call;

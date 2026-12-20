@@ -3,8 +3,8 @@ import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-export function runStandalone(executable, args, status, env) {
-  const result = spawnSync(executable, args, { encoding: "utf8", timeout: 120000, env });
+export function runStandalone(executable, args, status, env, cwd) {
+  const result = spawnSync(executable, args, { encoding: "utf8", timeout: 120000, env, cwd });
   assert.ifError(result.error);
   assert.equal(result.status, status, result.stderr);
   return (status === 1 ? result.stderr : result.stdout).trim();

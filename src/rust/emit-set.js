@@ -1,6 +1,7 @@
 import { collectionMember } from "../semantic/collection-member.js";
 import { iterationPlan } from "../semantic/check-iteration.js";
 import { emitAggregate } from "./emit-object.js";
+import { orderedCollectionRuntime } from "./ordered-collection-runtime.js";
 import { convertValue } from "./emit-union.js";
 import { emitValueIterator } from "./emit-value-iterator.js";
 import { rustType } from "./value-types.js";
@@ -8,11 +9,11 @@ import { rustType } from "./value-types.js";
 const handle = (values) => `std::rc::Rc::new(std::cell::RefCell::new(${values}))`;
 const empty = () => `Vec::<${rustType(collectionMember)}>::new()`;
 const contains = (target, value) => `${target}.iter().any(|item| same_member(item, ${value}))`;
-const add = (target, value) => `if !${contains(target, `&${value}`)} { ${target}.push(${value}); }`;
+const add = (target, value) => `ordered_add_value(&mut ${target}, ${value}, same_member);`;
 
 export function emitSet(operation, [input, second], types) {
   const name = operation.slice("set.".length);
-  const compare = "use crate::jayess_same_member as same_member;";
+  const compare = `use crate::jayess_same_member as same_member; ${orderedCollectionRuntime}`;
   if (name === "create") return handle(empty());
   if (name === "fromValues") {
     const plan = iterationPlan("of", types[0]);

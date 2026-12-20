@@ -2,30 +2,47 @@ import { get, join, length, mutable, pop, push } from "jayess:array";
 import { nodeFor } from "./shape-plan.js";
 import { quote } from "./rust-text.js";
 
-export function shapeSignature(plan, id, depth) {
-  if (id === -2) { return "!"; }
-  if (id < 1) { return "?"; }
-  const node = nodeFor(plan, id);
-  if (depth >= 16 || ((node.tag === "callable" || node.tag === "task") && node.index >= 0)) { return ""; }
-  if (node.tag === "value" || node.tag === "record-layout") {
-    if (node.tag === "value" && (node.kind !== "string" || length(node.keys) === 0)) {
-      return join([node.kind, ":", node.target], "");
-    }
-    const names = mutable([node.kind, ":"]);
-    for (const key of node.keys) { push(names, quote(key)); }
-    return join(names, "");
+function valueSignature(node) {
+  if (node.tag === "value" && (node.kind !== "string" || length(node.keys) === 0)) {
+    return join([node.kind, ":", node.target], "");
   }
-  const parts = mutable([""]);
-  pop(parts);
-  var index = 0;
-  for (const id of node.children) {
-    const shape = shapeSignature(plan, id, depth + 1);
-    if (shape === "") { return ""; }
+  const names = mutable([node.kind, ":"]);
+  for (const key of node.keys) { push(names, quote(key)); }
+  return join(names, "");
+}
+
+function pushSignatureChildren(pending, node, depth) {
+  push(pending, { id: -1, depth: -1, text: "]" });
+  for (var index = length(node.children) - 1; index >= 0; index = index - 1) {
+    push(pending, { id: get(node.children, index) ?? -1, depth, text: "" });
     const key = get(node.keys, index);
-    push(parts, key === null ? shape : join([quote(key), ":", shape], ""));
-    index = index + 1;
+    if (key !== null) { push(pending, { id: -1, depth: -1, text: join([quote(key), ":"], "") }); }
+    if (index > 0) { push(pending, { id: -1, depth: -1, text: "," }); }
   }
-  return join([node.tag, ":", node.kind, ":", node.target, "[", join(parts, ","), "]"], "");
+}
+
+export function shapeSignature(plan, id, depth) {
+  const pending = mutable([{ id, depth, text: "" }]);
+  const parts = mutable([""]);
+  while (length(pending) > 0) {
+    const entry = pop(pending);
+    if (entry === null) { break; }
+    if (entry.depth < 0) { push(parts, entry.text); continue; }
+    if (entry.id < 1) { push(parts, entry.id === -2 ? "!" : "?"); continue; }
+    const node = nodeFor(plan, entry.id);
+    if (node.tag === "reference") {
+      push(parts, join(["ref:", entry.id], ""));
+      continue;
+    }
+    if (entry.depth >= 16 || ((node.tag === "callable" || node.tag === "task") && node.index >= 0)) { return ""; }
+    if (node.tag === "value" || node.tag === "record-layout") {
+      push(parts, valueSignature(node));
+    } else {
+      push(parts, join([node.tag, ":", node.kind, ":", node.target, "["], ""));
+      pushSignatureChildren(pending, node, entry.depth + 1);
+    }
+  }
+  return join(parts, "");
 }
 
 export function callShapeSignature(plan, target, inputs, receiver) {

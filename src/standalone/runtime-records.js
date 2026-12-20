@@ -39,6 +39,14 @@ fn ordered_record_entries(value: &V) -> Vec<(String, V)> {
     }
 }
 
+fn empty_options(value: Option<&V>, operation: &str) {
+    match value {
+        None | Some(V::Null) => (),
+        Some(V::Record(fields)) if fields.keys.is_empty() => (),
+        _ => fault(&format!("{operation} options must be null or an empty object")),
+    }
+}
+
 pub fn iteration_keys(value: V) -> V {
     let keys = match value {
         V::Array(items, _) => (0..items.borrow().len()).map(|index| V::text(index.to_string())).collect(),

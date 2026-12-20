@@ -44,6 +44,7 @@ the receiver alive. If an argument suspends in a generator, the
 already selected receiver is retained across the yield.
 
 Named classes can be exported and imported by other Jayess modules.
+Use [partial classes](partial-classes.md) to split one class across declarations.
 Constructors are synchronous. Methods with simple names can also return
 [generator cursors and async tasks](class-method-suspension.md). Field
 initializers use module bindings and can [read earlier fields](class-field-initializers.md).

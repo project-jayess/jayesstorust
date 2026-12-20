@@ -1,8 +1,7 @@
 import { emitThrow } from "./emit-exceptions.js";
+import { chunkSizeRuntime } from "./stream-limits-runtime.js";
 
 export function emitReadChunkSize(size, operation = "stream.readChunkSync") {
-  return `let size = ${size};
-    if !(size > 0.0 && size < usize::MAX as f64 && size.fract() == 0.0) {
-      ${emitThrow(`"${operation}: expected a positive whole chunk size"`)}
-    }`;
+  return `${chunkSizeRuntime} let size = ${size};
+    if checked_chunk_size(size).is_none() { ${emitThrow(`"${operation}: expected a positive whole chunk size"`)} }`;
 }

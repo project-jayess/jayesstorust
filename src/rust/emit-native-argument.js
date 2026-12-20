@@ -1,6 +1,7 @@
 import { isSharedType } from "../semantic/value-types.js";
 import { quotedString } from "./value-types.js";
 import { convertValue, matchUnion } from "./emit-union.js";
+import { emitAggregate } from "./emit-object.js";
 
 export function emitNativeArgument(arg, projection, emitExpression) {
   return emitProjection(emitExpression(arg, false), arg.type, projection, emitExpression);
@@ -8,11 +9,7 @@ export function emitNativeArgument(arg, projection, emitExpression) {
 
 function emitProjection(code, type, projection, emitExpression) {
   if (!projection) return code;
-  if (projection.kind === "sceneMarkup") {
-    const wrap = (value, member) => member === "interactiveMarkup" ? value
-      : `crate::jayess_scene_bindings::Markup::plain(${value})`;
-    return type.kind === "union" ? matchUnion(code, type, "markup", wrap) : wrap(code, type);
-  }
+  if (projection.kind === "wrappedEntry") return `${projection.wrapper}(${code})`;
   if (projection.kind === "convert") return convertValue(code, type, projection.target);
   if (projection.kind === "defaults") {
     const fields = projection.fields.map((field) => `${emitFallback(field, emitExpression)},`);
@@ -39,19 +36,20 @@ function emitProjection(code, type, projection, emitExpression) {
       emitProjection(field(index), type.fields[index][1], item, emitExpression));
     return `{ let source = ${code}; let fields = source.borrow(); vec![${items.join(", ")}] }`;
   }
-  const projected = projection.kind === "entries"
-    ? `vec![${projection.fields.map(({ key, position, wrapper, projection: entryProjection }) => {
+  if (projection.kind === "entries") {
+    const entries = projection.fields.map(({ key, position, projection: entryProjection }) => {
       const value = emitProjection(field(position), type.fields[position][1], entryProjection, emitExpression);
-      return `(${quotedString(key)}, ${wrapper ? `${wrapper}(${value})` : value})`;
-    }).join(", ")}]`
-    : `(${projection.fields.map((entry) => {
-      const { position, projection } = entry;
-      const value = position === undefined
-        ? emitFallback(entry, emitExpression)
-        : emitProjection(field(position), type.fields[position][1], projection, emitExpression);
-      return `${value},`;
-    }).join(" ")})`;
-  return `{ let record = ${code}; let fields = record.borrow(); ${projected} }`;
+      return `(${quotedString(key)}, ${value})`;
+    });
+    return `{ let record = ${code}; let fields = record.borrow(); vec![${entries.join(", ")}] }`;
+  }
+  const values = projection.fields.map((entry) => {
+    const { position, projection } = entry;
+    return position === undefined ? emitFallback(entry, emitExpression)
+      : emitProjection(field(position), type.fields[position][1], projection, emitExpression);
+  });
+  const result = projection.kind === "record" ? emitAggregate(values) : `(${values.map((value) => `${value},`).join(" ")})`;
+  return `{ let record = ${code}; let fields = record.borrow(); ${result} }`;
 }
 
 function emitFallback({ fallback, projection }, emitExpression) {

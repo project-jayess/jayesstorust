@@ -17,9 +17,12 @@ Run each probe from the repository root:
 | --- | --- | --- |
 | Arithmetic | `node custom-test/arithmetic/run.js` | Numeric operators and precedence |
 | Console | `node custom-test/console/run.js` | Direct terminal output through `console.print()` |
+| Express | `node custom-test/express/run.js` | Build a multi-module HTTP server with native middleware, multipart uploads, streamed replies, and bounded shutdown |
+| Browser GPU | `node custom-test/browser-gpu/run.js` | Display a native GPU triangle beside HTML controls. Add `--cef` to run the same interface with Chromium. |
 | Numeric modules | `node custom-test/numeric-modules/run.js` | Math, numeric predicates, and strict parsing. The executable in `custom-test/numeric-modules/dist/` prints the argument evaluation order and `42`. |
 | Bindings | `node custom-test/bindings/run.js` | Nested lexical scope, shadowing, and outer assignment |
 | Functions | `node custom-test/functions/run.js` | Forward calls, numeric parameters, and parameter reassignment |
+| Partial classes | `node custom-test/partial-classes/run.js` | Merge a class across nested source directories and print `42` from the native executable |
 | Callable values | `node custom-test/callable-values/run.js` | Named function identity, arrows, callbacks, and nullable results |
 | Callable destructuring | `node custom-test/callable-destructuring/run.js` | Nested patterns in named values, arrows, and escaping closures. The executable in `custom-test/callable-destructuring/dist/` prints `42`. |
 | Optional chaining | `node custom-test/optional-chaining/run.js` | Optional calls and member reads with lazy keys and arguments |
@@ -47,10 +50,6 @@ Run each probe from the repository root:
 | Module initialization | `node custom-test/module-initialization/run.js` | Live values and dependency initialization order |
 | Rust crates | `node custom-test/rust-crates/run.js` | A generated executable calling an explicit local Rust crate |
 | Shared library | `node custom-test/shared-library/run.js` | A native host loads the generated library and calls its export |
-| Skia raster | `node custom-test/skia-raster/run.js` | Off-screen Skia rendering to a PNG beside the executable. The first build may fetch native dependencies. |
-| Skia canvas | `node custom-test/skia-canvas/run.js` | Packaged image and canvas APIs, surface aliases, and deterministic PNG output |
-| Skia window | `node custom-test/skia-window/run.js` | Native presentation of the Skia scene. The runner closes after one frame. Open the copied executable directly for the interactive window. |
-| Skia window module | `node custom-test/skia-window-module/run.js` | Packaged window lifecycle and XML scene presentation. Run the copied executable directly to resize the window or click to redraw. |
 | Window event batches | `node custom-test/window-event-batch/run.js` | Native queue draining and repeatable iteration over normalized event records |
 | Window event dispatch | `node custom-test/window-event-dispatch/run.js` | Contextually typed callbacks, captured state, and window API calls during dispatch |
 | Recursive returns | `node custom-test/recursive-return/run.js` | Base-case inference for recursive functions returning strings and records |
@@ -67,28 +66,14 @@ Run each probe from the repository root:
 | Language exceptions | `node custom-test/language-exceptions/run.js` | Catch string exceptions and exercise worker rethrows and checked joins |
 | Language cleanup | `node custom-test/language-finally/run.js` | Run cleanup after normal completion, return, and throw |
 | Protected loop control | `node custom-test/language-protected-loops/run.js` | Run nested cleanup before loop and switch transfers |
-| Deferred window rendering | `node custom-test/window-render-queue/run.js` | Schedule Skia canvases and verify that a hidden window presents after it is shown |
-| Skia XML scene | `node custom-test/skia-xml-scene/run.js` | Byte-identical PNGs from automatic rendering and explicit redraw |
-| Scene markup | `node custom-test/scene-markup/run.js` | JSX-style source emits escaped XML and renders it through Skia |
-| Scene components | `node custom-test/scene-components/run.js` | Reusable markup functions, props, and typed child composition |
-| Skia scene mutation | `node custom-test/skia-scene-mutation/run.js` | Native executable and PNGs demonstrating updates, rollback, and independent canvases under `custom-test/skia-scene-mutation/dist/` |
-| Skia scene damage | `node custom-test/skia-scene-damage/run.js` | Native executable and paired PNGs for partial and full redraws under `custom-test/skia-scene-damage/dist/` |
-| Skia scene shapes | `node custom-test/skia-scene-shapes/run.js` | Native executable and PNGs for capsules, triangles, polygons, and outlined updates under `custom-test/skia-scene-shapes/dist/` |
-| Skia scene open shapes | `node custom-test/skia-scene-open-shapes/run.js` | Native executable and PNGs for lines, polylines, semiellipses, and pixels under `custom-test/skia-scene-open-shapes/dist/` |
-| Skia scene geometry | `node custom-test/skia-scene-geometry/run.js` | Native executable and PNG comparisons for aliases and repeated anchors under `custom-test/skia-scene-geometry/dist/` |
-| Skia scene styling | `node custom-test/skia-scene-style/run.js` | Native executable and PNGs for rounded corners, opacity, and update rollback under `custom-test/skia-scene-style/dist/` |
-| Skia scene shadows | `node custom-test/skia-scene-shadow/run.js` | Native executable and PNGs for shadow movement and removal under `custom-test/skia-scene-shadow/dist/` |
-| Skia scene layout | `node custom-test/skia-scene-layout/run.js` | Native executable and PNGs comparing nested flow and reflow against explicit placement under `custom-test/skia-scene-layout/dist/` |
-| Skia responsive layout | `node custom-test/skia-scene-responsive/run.js` | Native executable and PNG comparisons for percentage sizes and constraints under `custom-test/skia-scene-responsive/dist/` |
-| Skia layout alignment | `node custom-test/skia-scene-alignment/run.js` | Native executable and PNG comparisons for alignment and space distribution under `custom-test/skia-scene-alignment/dist/` |
-| Skia flex layout | `node custom-test/skia-scene-flex/run.js` | Native executable and PNGs comparing growth, shrinkage, stretch, and nested reflow under `custom-test/skia-scene-flex/dist/` |
-| Skia XML text | `node custom-test/skia-scene-text/run.js` | Native executable and PNG comparisons for text rendering and stable-ID updates under `custom-test/skia-scene-text/dist/` |
-| Skia XML labels | `node custom-test/skia-scene-label/run.js` | Native executable and PNG comparisons for label wrapping and removal under `custom-test/skia-scene-label/dist/` |
-| Skia XML images | `node custom-test/skia-scene-image/run.js` | Native executable and PNG comparisons for snapshot isolation and source changes under `custom-test/skia-scene-image/dist/` |
-| Skia XML image files | `node custom-test/skia-scene-image-file/run.js` | Native executable and PNG comparisons for local decoding, cache stability, and handle precedence under `custom-test/skia-scene-image-file/dist/` |
-| Skia XML animation | `node custom-test/skia-scene-animation/run.js` | Native executable and PNG comparisons for frame timing and independent playback under `custom-test/skia-scene-animation/dist/` |
-| Skia XML playback ranges | `node custom-test/skia-scene-playback/run.js` | Native executable and PNG comparisons for range selection and scaled timing under `custom-test/skia-scene-playback/dist/` |
-| Skia animation handles | `node custom-test/skia-animation-handle/run.js` | Native executable and PNG comparisons for independent playback from shared decoded frames |
+| Deferred window rendering | `node custom-test/window-render-queue/run.js` | Queue RGBA frames and verify that a hidden window presents the latest frame after it is shown |
+| Window callbacks | `node custom-test/window-frame-control/run.js` | Verify frame scheduling, cancellation, and presentation measurements |
+| Native dialogs | `node custom-test/dialog/run.js` | Validate dialog options and build the executable for interactive picker and message checks |
+| Native WebView | `node custom-test/webview/run.js` | Verify child bounds, focus, packaged pages, localhost navigation, and cleanup |
+| WebGUI | `node custom-test/webgui/run.js` | Bundle a site with `loadDir`, submit a name, and see a greeting and request count from compiled Jayess |
+| WebGUI window options | `node custom-test/webgui-window-options/run.js` | Open a positioned, translucent, always-on-top window with an editable HTML title bar and native buttons |
+| CEF | `node custom-test/cef/run.js` | Bundle a site with Chromium and verify the page can request a greeting from native Jayess |
+| Standalone JSX | `node custom-test/standalone-jsx/run.js` | Verify markup composition, component props, and escaping through the standalone compiler |
 | Filesystem text | `node custom-test/filesystem-text/run.js` | Read, replace, and append UTF-8 files in a scratch directory |
 | Filesystem directory | `node custom-test/filesystem-directory/run.js` | Create directories, list sorted entries, rename paths, and remove files in a scratch directory |
 | Filesystem metadata | `node custom-test/filesystem-metadata/run.js` | Inspect files and directories and verify copies in a scratch directory |

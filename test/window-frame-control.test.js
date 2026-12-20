@@ -13,5 +13,6 @@ test("emits frame pacing and cancellable callbacks without building", (t) => {
   assert.match(rust, /jayess_window_frame_schedule::cancel_frame/u);
   assert.match(rust, /jayess_window_pacing::set_fps/u);
   assert.match(rust, /jayess_window_render_queue::stats/u);
+  assert.ok(existsSync(join(output, "src", "jayess_window_pixels.rs")));
   assert.equal(existsSync(join(output, "target")), false);
 });

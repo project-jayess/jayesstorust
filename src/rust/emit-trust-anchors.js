@@ -1,10 +1,11 @@
 import { pemContainer } from "../stdlib/pem.js";
 import { iterationPlan } from "../semantic/check-iteration.js";
 import { emitBytesValue } from "./emit-byte-ranges.js";
-import { digestAlgorithms } from "./emit-digests.js";
+import { digestAlgorithms } from "./ring-digest-runtime.js";
 import { emitEncoding } from "./emit-encoding.js";
 import { emitThrow } from "./emit-exceptions.js";
 import { normalizePem } from "./emit-pem-normalize.js";
+import { pemChecks } from "./pem-runtime.js";
 import { emitValueIterator } from "./emit-value-iterator.js";
 import { rustType } from "./value-types.js";
 
@@ -30,7 +31,7 @@ export function emitTrustAnchors(name, [input, fingerprint, algorithm], type) {
   return `{
     let anchors = ${input};
     let items = anchors.clone();
-    ${normalizePem}
+    ${normalizePem} ${pemChecks}
     ${lookup ? `let fingerprint = ${fingerprint};
       let algorithm = ${algorithm};
       let algorithm = ${emitCertificateAlgorithm(name)};
@@ -38,8 +39,7 @@ export function emitTrustAnchors(name, [input, fingerprint, algorithm], type) {
     for (index, anchor) in (${items}).enumerate() {
       let value = anchor.borrow();
       let der = value.4.borrow();
-      if value.0.as_ref() != "certificate" || value.1.as_ref() != "pem" ||
-          value.2.as_ref() != "CERTIFICATE" || der.is_empty() ||
+      if !pem_certificate(&value.0, &value.1, &value.2, &der) ||
           value.3.as_ref() != normalize_pem("CERTIFICATE", &der) { ${invalid} }
       ${lookup ? `
       if matched.is_none() && ${emitCertificateHex("&der")}.eq_ignore_ascii_case(&fingerprint) {

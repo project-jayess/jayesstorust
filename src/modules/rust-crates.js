@@ -1,6 +1,8 @@
 import { resolve } from "node:path";
 import { jayessRustReturnType, jayessRustType } from "./rust-abi-types.js";
 import { rustConstFunctionTarget } from "./rust-const-function.js";
+import { isRustWindow } from "./rust-window-type.js";
+import { windowDependencies } from "../stdlib/window.js";
 
 const crateName = /^[A-Za-z_][A-Za-z0-9_-]*$/u;
 const symbolName = /^[A-Za-z_][A-Za-z0-9_]*$/u;
@@ -40,6 +42,7 @@ export function loadRustCrate(name, definition, fail, edge, dependencies) {
     const target = {
       rustPath: `::${dependency.alias}::r#${symbol}`,
       dependency,
+      ...(signatures && value.parameters.some(isRustWindow) && { dependencies: [dependency, ...windowDependencies] }),
     };
     if (signatures && value.constants?.length) {
       exportsByName.set(symbol, rustConstFunctionTarget(value, target));

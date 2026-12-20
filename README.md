@@ -16,17 +16,42 @@ The compiler supports top-level functions, lexical bindings, conditional control
 
 Use a new or empty output directory for file generation. You can build a previously generated project with `cargo build --manifest-path <output>/Cargo.toml`.
 
+## HTTP servers
+
+Build a native HTTP server with `jayess:express`.
+
+```js
+import express from "jayess:express";
+
+function main() {
+  const app = express();
+  app.get("/", (req, res) => res.json({ ok: true }));
+  return app.listen(3000);
+}
+```
+
+Build the demo with `node custom-test/express/run.js`. [Routes, middleware, and options](docs/express.md)
+
 ## Project settings
 
 Put file-based compiler settings in the `jayess` object in your project's
-`package.json`. For example, an executable can specify an icon.
+`package.json`. A Windows desktop app can specify an icon and launch without a
+console window.
+
+Build desktop applications with native windows and OS dialogs. Supply your
+own RGBA frames and handle input through the window API. [Native windows](docs/window.md) · [Native dialogs](docs/dialog.md)
+
+Open a desktop browser window with `jayess:webgui`. The page can request
+native work and await a reply from compiled Jayess. [WebGUI](docs/webgui.md) · [Requests and replies](docs/webgui-requests.md)
 
 ```json
 {
   "name": "viewer",
   "version": "1.2.3",
   "jayess": {
-    "icon": "assets/viewer.png"
+    "icon": "assets/viewer.png",
+    "console": false,
+    "dirs": ["src", "lib"]
   }
 }
 ```
@@ -34,6 +59,10 @@ Put file-based compiler settings in the `jayess` object in your project's
 The file APIs discover the nearest manifest above the entry file. You can
 also select one explicitly. If the manifest is absent, the APIs use their
 defaults and any options you pass directly.
+
+`jayess.dirs` searches the listed directories and their subdirectories for
+`partial(class Name { ... });` declarations. Pass `{ dirs: ["src", "lib"] }`
+to override the directories for a compiler call. [Partial classes](docs/partial-classes.md)
 
 ```js
 import { compileFile, transpileFile } from "jayesstorust";
@@ -44,6 +73,8 @@ await compileFile("src/main.js", "temp/viewer-build", options);
 ```
 
 Windows builds embed the icon. The Node.js compiler also returns a desktop launcher on Linux or an app bundle on macOS when an icon is configured. [Project settings and supported icon formats](docs/project-settings.md) · [Desktop icon outputs](docs/desktop-application-icons.md)
+
+`console` defaults to `true` for Windows executables. [Windows console setting](docs/project-settings.md#windows-console)
 
 The package version is appended to built artifact names by default,
 as in `jayess_program-1.2.3.exe`. Set `"versionedArtifacts": false` inside

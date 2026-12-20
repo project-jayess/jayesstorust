@@ -1,11 +1,23 @@
 export const markdownTokens = `
-  enum Token { Heading(usize, String), Paragraph(String), Item(String), Code(String, String) }
-  fn tokenize(input: &str) -> Result<Vec<Token>, &'static str> {
+  enum MarkdownToken { Heading(usize, String), Paragraph(String), Item(String), Code(String, String) }
+
+  impl MarkdownToken {
+    fn fields(self) -> (&'static str, Option<f64>, Option<String>, String) {
+      match self {
+        Self::Heading(level, text) => ("heading", Some(level as f64), None, text),
+        Self::Paragraph(text) => ("paragraph", None, None, text),
+        Self::Item(text) => ("listItem", None, None, text),
+        Self::Code(language, text) => ("code", None, Some(language), text),
+      }
+    }
+  }
+
+  fn markdown_parse_tokens(input: &str) -> Result<Vec<MarkdownToken>, &'static str> {
     let mut lines = input.lines();
     let mut tokens = Vec::new();
     let mut paragraph = Vec::new();
-    let flush = |tokens: &mut Vec<Token>, paragraph: &mut Vec<&str>| {
-      if !paragraph.is_empty() { tokens.push(Token::Paragraph(paragraph.join(" "))); paragraph.clear(); }
+    let flush = |tokens: &mut Vec<MarkdownToken>, paragraph: &mut Vec<&str>| {
+      if !paragraph.is_empty() { tokens.push(MarkdownToken::Paragraph(paragraph.join(" "))); paragraph.clear(); }
     };
     while let Some(line) = lines.next() {
       let trimmed = line.trim();
@@ -20,11 +32,11 @@ export const markdownTokens = `
             None => return Err("unclosed code fence"),
           }
         }
-        Token::Code(language.trim().to_owned(), body.join("\\n"))
+        MarkdownToken::Code(language.trim().to_owned(), body.join("\\n"))
       } else if (1..=6).contains(&heading) && trimmed.as_bytes().get(heading) == Some(&b' ') {
-        Token::Heading(heading, trimmed[heading..].trim().to_owned())
+        MarkdownToken::Heading(heading, trimmed[heading..].trim().to_owned())
       } else if let Some(item) = trimmed.strip_prefix("- ") {
-        Token::Item(item.to_owned())
+        MarkdownToken::Item(item.to_owned())
       } else {
         if trimmed.is_empty() { flush(&mut tokens, &mut paragraph); }
         else { paragraph.push(trimmed); }

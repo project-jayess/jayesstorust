@@ -20,6 +20,20 @@ pub fn array_snapshot(args: Vec<V>) -> V {
     V::sequence(with_items(&arg(&args, 0), <[V]>::to_vec))
 }
 
+pub fn array_isArray(args: Vec<V>) -> V { V::Bool(matches!(&args[0], V::Array(..))) }
+
+pub fn array_slice(args: Vec<V>) -> V {
+    let bound = |value: &V| {
+        let value = number(value);
+        if value.fract() != 0.0 { fault("array.slice: expected a finite whole number"); }
+        value.max(0.0) as usize
+    };
+    let start = bound(&args[1]);
+    let end = args.get(2).map_or(usize::MAX, bound);
+    V::sequence(with_items(&args[0], |items| items.iter().skip(start)
+        .take(end.saturating_sub(start)).cloned().collect()))
+}
+
 pub fn array_push(args: Vec<V>) -> V {
     let items = arg(&args, 0);
     let value = arg(&args, 1);

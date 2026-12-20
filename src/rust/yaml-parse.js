@@ -1,13 +1,10 @@
-export const yamlParse = String.raw`
-  use crate::{JayessJson as Json, JsonValue};
-  use std::{collections::BTreeMap, rc::Rc};
-
+export const yamlParse = `
   fn separators(text: &str, delimiter: char) -> impl Iterator<Item = usize> + '_ {
     let mut quoted = false;
     let mut escaped = false;
     text.char_indices().filter_map(move |(index, ch)| {
       if escaped { escaped = false; }
-      else if quoted && ch == '\\' { escaped = true; }
+      else if quoted && ch == '\\\\' { escaped = true; }
       else if ch == '"' { quoted = !quoted; }
       else if !quoted && ch == delimiter { return Some(index); }
       None
@@ -15,7 +12,7 @@ export const yamlParse = String.raw`
   }
 
   fn quoted(text: &str) -> Result<Rc<str>, &'static str> {
-    match crate::_jayess_read_json(text, true) {
+    match _jayess_read_json(text, true) {
       Ok(Json::Text(value)) => Ok(value),
       _ => Err("invalid quoted string"),
     }
@@ -51,7 +48,7 @@ export const yamlParse = String.raw`
     Ok(Rc::new(Json::Array(items)))
   }
 
-  fn parse(text: &str) -> Result<JsonValue, (usize, &'static str)> {
+  pub(super) fn parse(text: &str) -> Result<JsonValue, (usize, &'static str)> {
     let mut root = BTreeMap::new();
     let mut section = None::<(String, BTreeMap<String, JsonValue>)>;
     for (index, line) in text.lines().enumerate() {
@@ -60,7 +57,7 @@ export const yamlParse = String.raw`
       if line.is_empty() { continue; }
       let content = line.trim_start_matches(' ');
       let indent = line.len() - content.len();
-      if !matches!(indent, 0 | 2) || content.starts_with('\t') { return Err(error("invalid indentation")); }
+      if !matches!(indent, 0 | 2) || content.starts_with('\\t') { return Err(error("invalid indentation")); }
       let colon = separators(content, ':').next().ok_or_else(|| error("expected a mapping"))?;
       let key = content[..colon].trim();
       let key = if key.starts_with('"') { quoted(key).map_err(error)?.to_string() } else { key.to_owned() };

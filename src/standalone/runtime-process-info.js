@@ -54,10 +54,14 @@ static EXIT_STATUS: std::sync::Mutex<Option<i32>> = std::sync::Mutex::new(None);
 
 pub fn system_exitCode(args: Vec<V>) -> V ${status}
 
-pub fn finish_process(value: V) {
+pub fn finish_status(value: V) -> Option<i32> {
     let configured = *EXIT_STATUS.lock().expect("process exit status");
     let fallback = if let V::Number(code) = value { Some(code as i32) } else { None };
-    if let Some(code) = configured.or(fallback) { std::process::exit(code); }
+    configured.or(fallback)
+}
+
+pub fn finish_process(value: V) {
+    if let Some(code) = finish_status(value) { std::process::exit(code); }
 }
 `;
 }

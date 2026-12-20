@@ -1,7 +1,8 @@
 import { length, mutable, push, pop, join } from "jayess:array";
 import { iconImageDependency } from "../rust/application-icon-format.js";
-import { tomlVersion } from "../rust/toml-values.js";
 import { quote } from "./rust-text.js";
+import { hasCef } from "./webgui-members.js";
+import { cefClientManifest } from "../rust/cef-build.js";
 
 function decoderDependency() {
   const decoder = iconImageDependency();
@@ -27,19 +28,37 @@ function cargoDependency(crate) {
   return join([crate.alias, " = { ", join(fields, ", "), " }\n"], "");
 }
 
+function hasTarget(targets, candidate) {
+  for (const target of targets) { if (target === candidate) { return true; } }
+  return false;
+}
+
+function dependencyTables(crates) {
+  const targets = mutable([""]);
+  pop(targets);
+  const lines = mutable([""]);
+  for (const crate of crates) {
+    if (!hasTarget(targets, crate.target)) { push(targets, crate.target); }
+  }
+  for (const target of targets) {
+    push(lines, target === "" ? "\n[dependencies]\n" : join(["\n[target.", quote(target), ".dependencies]\n"], ""));
+    for (const crate of crates) {
+      if (crate.target === target) { push(lines, cargoDependency(crate)); }
+    }
+  }
+  return join(lines, "");
+}
+
 export function projectManifest(extension, native, library) {
   const packageSection = "[package]\nname = \"jayess_program\"\nversion = \"0.0.0\"\nedition = \"2021\"\n";
   const parts = mutable([packageSection]);
-  if (extension !== "") { push(parts, "build = \"src/jayess_native_build.rs\"\n"); }
+  if (extension !== "" || hasCef(native)) { push(parts, "build = \"src/jayess_native_build.rs\"\n"); }
+  if (hasCef(native)) { push(parts, "default-run = \"jayess_program\"\n"); }
   push(parts, "\n[workspace]\n");
-  if (library) { push(parts, "\n[lib]\ncrate-type = [\"cdylib\"]\n"); }
-  if (length(native.crates) > 0 || native.toml) {
-    push(parts, "\n[dependencies]\n");
-    if (native.toml) { push(parts, join(["jayess_toml = { package = \"toml\", version = ", quote(tomlVersion), " }\n"], "")); }
-    for (const crate of native.crates) {
-      push(parts, cargoDependency(crate));
-    }
-  }
+  if (native.rustAwareResolver) { push(parts, "resolver = \"3\"\n"); }
+  if (hasCef(native)) { push(parts, join(["\n", cefClientManifest, "\n"], "")); }
+  else if (library) { push(parts, "\n[lib]\ncrate-type = [\"cdylib\"]\n"); }
+  push(parts, dependencyTables(native.crates));
   if (extension !== "") {
     push(parts, "\n");
     push(parts, decoderDependency());

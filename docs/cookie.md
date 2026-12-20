@@ -8,6 +8,9 @@ Serialization checks cookie names and rejects control characters and semicolons 
 
 Run `node custom-test/cookie/run.js` to verify both compiler modes and build the native probe. It prints `42` and saves the executable in `custom-test/cookie/dist/`.
 
+Run `node custom-test/cookie/run-standalone.js` to build and verify
+`parse` and `serialize` through the standalone compiler.
+
 ## Using cookies in HTTP handlers
 
 `get(request, name)` reads the Cookie header from a [server request](http-server.md) and returns the last matching value or `null`. `set(response, name, value, options)` serializes a cookie and sets the response's Set-Cookie header. It follows `setHeader` semantics, so a later call replaces that header.

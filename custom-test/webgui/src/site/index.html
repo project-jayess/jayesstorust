@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jayess WebGUI</title>
+<link rel="stylesheet" href="style.css">
+<script src="app.js" defer></script>
+<main>
+  <h1>Jayess WebGUI</h1>
+  <form id="greeting">
+    <label for="name">Your name</label>
+    <input id="name" name="name" value="Victor" required>
+    <button type="submit">Send native request</button>
+    <output id="reply" for="name" aria-live="polite"></output>
+  </form>
+  <p id="activity">Waiting for the native app…</p>
+</main>
+</html>

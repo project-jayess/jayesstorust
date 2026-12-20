@@ -8,9 +8,10 @@ export const defaultCompletionType = joinTypes(["null", "boolean", "number", "st
 // These handles cannot gain a reference to the iterator retaining them.
 const closedHandles = new Set([
   "mapHandle", "setHandle",
-  "rasterSurface", "fontHandle", "nativeMedia",
+  "nativeMedia",
   // Stored listeners, handlers, and body producers require cycle-safe captures.
-  "tcpCallbackListener", "httpServer", "httpReply", "nativeWindow",
+  "tcpCallbackListener", "httpServer", "httpReply", "nativeWindow", "expressApp", "expressRouter", "expressReply", "expressBodyParser",
+  "expressContext", "expressMiddleware", "expressSession",
 ]);
 
 export function isShapedCompletion(type) {

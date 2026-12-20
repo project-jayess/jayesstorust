@@ -1,5 +1,4 @@
 import * as browser from "jayess:webview";
-import * as canvas from "jayess:canvas";
 import * as window from "jayess:window";
 import { includes } from "jayess:string";
 import { print } from "jayess:console";
@@ -17,32 +16,28 @@ function waitFor({ window: host, web, expected }) {
   throw `WebView did not finish loading ${expected}`;
 }
 
-function checkLayout({ window: host, web, surface }) {
+function checkLayout({ window: host, web }) {
   const width = window.width(host);
   const bounds = browser.bounds(web);
-  if (bounds.x < width * 0.028 || bounds.x > width * 0.033
-      || bounds.width < width * 0.93 || bounds.width > width * 0.95) {
-    throw "WebView bounds did not follow the scaled scene";
+  if (bounds.x !== 0 || bounds.width !== width) {
+    throw "WebView did not fill the host window";
   }
   if (!browser.focus(web) || !browser.focusParent(web)) { throw "WebView focus transfer failed"; }
-  canvas.setAttribute(surface, "page", "visible", "false");
-  window.requestRender(host, surface);
+  window.hide(host);
   window.pollEvents(host);
   if (browser.bounds(web).width !== 0 || browser.focus(web)) { throw "Hidden WebView kept its bounds or focus"; }
-  canvas.setAttribute(surface, "page", "visible", "true");
-  window.requestRender(host, surface);
+  window.show(host);
   window.pollEvents(host);
   if (browser.bounds(web).width === 0) { throw "WebView did not reappear"; }
-  canvas.setAttribute(surface, "page", "x", "30");
-  window.requestRender(host, surface);
+  if (!browser.setBounds(web, 24, 48, width - 48, window.height(host) - 72)) { throw "WebView bounds were rejected"; }
   window.pollEvents(host);
-  if (browser.bounds(web).x <= bounds.x) { throw "WebView did not follow the scene update"; }
+  if (browser.bounds(web).x !== 24 || browser.bounds(web).width !== width - 48) { throw "WebView did not apply its bounds"; }
 }
 
-export function smoke({ window: host, web, surface, url }) {
+export function smoke({ window: host, web, url }) {
   browser.loadHtml(web, '<a id="open" href="home/index.html">Open the packaged page</a>');
   waitFor({ window: host, web, expected: "__jayess_inline__.html" });
-  checkLayout({ window: host, web, surface });
+  checkLayout({ window: host, web });
   browser.evaluateScript(web, "document.querySelector('#open').click()");
   waitFor({ window: host, web, expected: "/home/index.html" });
   browser.evaluateScript(web, "document.querySelector('#name').value = 'Jayess'; document.querySelector('button').click()");
@@ -56,5 +51,5 @@ export function smoke({ window: host, web, surface, url }) {
   if (browser.loadHtml(extra, "<p>Closed</p>")) { throw "Explicit WebView close retained the browser"; }
   window.close(host);
   if (browser.loadUrl(web, url)) { throw "A closed window retained its WebView"; }
-  print("WebView loaded inline HTML, a styled packaged form, and a localhost URL.");
+  print("WebView loaded inline HTML, a styled packaged form, and a URL in a native window.");
 }

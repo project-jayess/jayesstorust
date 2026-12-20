@@ -1,3 +1,5 @@
+import { startInputWriter } from "./subprocess-input-runtime.js";
+
 export function emitSubprocessInput(optionsType) {
   const position = optionsType?.fields.findIndex(([name]) => name === "stdin" || name === "stdinBytes") ?? -1;
   if (position < 0) return undefined;
@@ -5,13 +7,6 @@ export function emitSubprocessInput(optionsType) {
   return optionsType.fields[position][0] === "stdin"
     ? `${field}.as_bytes().to_vec()` : `${field}.borrow().clone()`;
 }
-
-export const startInputWriter = `std::thread::Builder::new().spawn(move || {
-  match std::io::Write::write_all(&mut stdin, &input) {
-    Err(error) if error.kind() == std::io::ErrorKind::BrokenPipe => Ok(()),
-    result => result,
-  }
-})`;
 
 export function emitSubprocessOutput(input, complete) {
   if (input === undefined) return complete("command.output()");

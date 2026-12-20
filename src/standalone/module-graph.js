@@ -2,10 +2,10 @@ import { get, join, mutable, push, pop } from "jayess:array";
 import { cursor, fail } from "./cursor.js";
 import { externalModule } from "./module-specifier.js";
 
-export function moduleIndex(modules, filename) {
+export function moduleIndex(modules, path) {
   var index = 0;
   for (const module of modules) {
-    if (module.filename === filename) { return index; }
+    if (module.path === path) { return index; }
     index = index + 1;
   }
   return -1;

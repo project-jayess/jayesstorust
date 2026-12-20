@@ -1,20 +1,38 @@
-use crate::jayess_skia_raster::{create_canvas, RasterSurface};
-use skia_safe::{AlphaType, ColorType, ImageInfo};
+use std::{cell::RefCell, rc::Rc};
+
+pub(crate) type VideoFrame = Rc<RefCell<(f64, f64, Rc<RefCell<Vec<u8>>>)>>;
 
 pub(crate) fn frame_size(width: u32, height: u32) -> Result<usize, &'static str> {
     let pixels = u64::from(width) * u64::from(height);
-    if pixels == 0 || pixels > 16_777_216 { return Err("invalid video frame dimensions"); }
+    if pixels == 0 || pixels > 16_777_216 {
+        return Err("invalid video frame dimensions");
+    }
     Ok(pixels as usize * 4)
 }
 
-pub(crate) fn bgra_frame(width: u32, height: u32, stride: usize, bytes: &[u8]) -> Result<RasterSurface, &'static str> {
-    frame_size(width, height)?;
-    if stride < width as usize * 4 { return Err("invalid video frame stride"); }
-    let dimensions = (width as i32, height as i32);
-    let info = ImageInfo::new(dimensions, ColorType::BGRA8888, AlphaType::Opaque, None);
-    let frame = create_canvas(width.into(), height.into());
-    if !frame.borrow_mut().canvas().write_pixels(&info, bytes, stride, (0, 0)) {
-        return Err("could not copy video pixels to Skia");
+pub(crate) fn bgra_frame(
+    width: u32,
+    height: u32,
+    stride: usize,
+    bytes: &[u8],
+) -> Result<VideoFrame, &'static str> {
+    let length = frame_size(width, height)?;
+    let row_width = width as usize * 4;
+    let required = stride
+        .checked_mul(height as usize - 1)
+        .and_then(|start| start.checked_add(row_width));
+    if stride < row_width || !required.is_some_and(|required| bytes.len() >= required) {
+        return Err("invalid video frame stride or data length");
     }
-    Ok(frame)
+    let mut rgba = Vec::with_capacity(length);
+    for row in bytes.chunks(stride).take(height as usize) {
+        for pixel in row[..row_width].chunks_exact(4) {
+            rgba.extend_from_slice(&[pixel[2], pixel[1], pixel[0], 255]);
+        }
+    }
+    Ok(Rc::new(RefCell::new((
+        width.into(),
+        height.into(),
+        Rc::new(RefCell::new(rgba)),
+    ))))
 }

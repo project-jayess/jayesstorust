@@ -11,6 +11,7 @@ pub enum V {
     Text(Rc<str>),
     Bytes(Rc<RefCell<Vec<u8>>>),
     Json(JsonValue),
+    Native(NativeValue),
     Array(Rc<RefCell<Vec<V>>>, bool),
     Sequence(Rc<Vec<V>>),
     Record(Rc<Record>),
@@ -50,12 +51,17 @@ pub fn scalar(value: &V) -> String {
         V::Bool(value) => value.to_string(),
         V::Number(value) => value.to_string(),
         V::Text(value) => value.to_string(),
+        V::Native(value) if value.kind == "markup" => plain_scene_markup(value).expect("scene markup payload").to_owned(),
         _ => fault("Expected a scalar value"),
     }
 }
 
 pub fn text(value: &V) -> &str {
-    match value { V::Text(value) => value, _ => fault("Expected a string") }
+    match value {
+        V::Text(value) => value,
+        V::Native(value) => plain_scene_markup(value).unwrap_or_else(|| fault("Expected a string")),
+        _ => fault("Expected a string"),
+    }
 }
 
 pub fn number(value: &V) -> f64 {
@@ -70,6 +76,7 @@ fn value_kind(value: &V) -> &'static str {
         V::Text(_) => "string",
         V::Bytes(_) => "bytes",
         V::Json(_) => "json",
+        V::Native(value) => value.kind,
         V::Array(..) => "array",
         V::Sequence(_) => "sequence",
         V::Record(_) | V::Instance(_) => "record",
@@ -92,6 +99,7 @@ pub fn truthy(value: &V) -> bool {
         V::Text(value) => !value.is_empty(),
         V::Bytes(_) => !borrow_bytes(value).is_empty(),
         V::Json(_) => true,
+        V::Native(value) => value.truthy(),
         V::Array(values, _) => !values.borrow().is_empty(),
         V::Sequence(values) => !values.is_empty(),
         V::Record(record) => !record.keys.is_empty(),
@@ -107,8 +115,11 @@ pub fn equals(left: &V, right: &V) -> bool {
         (V::Bool(a), V::Bool(b)) => a == b,
         (V::Number(a), V::Number(b)) => a == b,
         (V::Text(a), V::Text(b)) => a == b,
+        (V::Text(a), V::Native(b)) | (V::Native(b), V::Text(a)) => plain_scene_markup(b) == Some(a.as_ref()),
         (V::Bytes(a), V::Bytes(b)) => Rc::ptr_eq(a, b),
         (V::Json(a), V::Json(b)) => a == b,
+        (V::Native(a), V::Native(b)) if a.kind == "markup" => plain_scene_markup(a) == plain_scene_markup(b),
+        (V::Native(a), V::Native(b)) => Rc::ptr_eq(&a.payload, &b.payload),
         (V::Array(a, _), V::Array(b, _)) => Rc::ptr_eq(a, b),
         (V::Sequence(a), V::Sequence(b)) => Rc::ptr_eq(a, b),
         (V::Record(a), V::Record(b)) => Rc::ptr_eq(a, b),

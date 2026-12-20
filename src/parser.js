@@ -11,9 +11,10 @@ import { parseCallableBody } from "./parser/callable-body.js";
 import { parseCatchBinding } from "./parser/catch-binding.js";
 import { parseClassDeclaration } from "./parser/class-declaration.js";
 import { classKeyAliases } from "./parser/class-key-aliases.js";
+import { collectPartialClass, startsPartialClass } from "./parser/partial-class.js";
 
-export function parseModule(source, filename, moduleId = 0) {
-  const cursor = createCursor(source, filename);
+export function parseModule(source, filename, moduleId = 0, { failAt, onPartial } = {}) {
+  const cursor = createCursor(source, filename, failAt);
   cursor.functionBody = block;
   cursor.closure = () => {
     const asynchronous = startsAsyncFunction(cursor);
@@ -41,6 +42,7 @@ export function parseModule(source, filename, moduleId = 0) {
   const classKeys = classKeyAliases(initializers);
   const classes = [];
   while (cursor.current.kind !== "end") {
+    const offset = cursor.current.offset;
     if (cursor.consume("import")) {
       imports.push(parseImport(cursor));
       continue;
@@ -51,6 +53,11 @@ export function parseModule(source, filename, moduleId = 0) {
       continue;
     }
     const defaultExport = exported && cursor.consume("default");
+    if (onPartial && startsPartialClass(cursor)) {
+      const fragment = collectPartialClass(cursor, parseExpression, moduleId, classKeys, offset);
+      onPartial(fragment, exported ? (defaultExport ? "default" : fragment.name) : "");
+      continue;
+    }
     if (cursor.consume("class")) {
       const declaration = parseClassDeclaration(cursor, parseExpression, moduleId, classKeys);
       classes.push(declaration);

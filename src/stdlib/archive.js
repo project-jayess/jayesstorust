@@ -3,8 +3,8 @@ import { nullable, recordType, sequenceType, valueAlternatives } from "../semant
 import { deferredBuiltins } from "./deferred-builtins.js";
 import { typedIntrinsic } from "./typed-intrinsic.js";
 import { capStdDependency } from "./cap-std-dependency.js";
+import { tarDependency as dependency } from "./tar-dependency.js";
 
-const dependency = { name: "tar", alias: "jayess_tar", location: { version: "=0.4.46", "default-features": false } };
 const entries = sequenceType(recordType([
   ["path", "string"], ["mode", "number"], ["size", "number"], ["bytes", "bytes"],
   ["text", nullable("string")], ["type", "string"], ["mtime", "number"],

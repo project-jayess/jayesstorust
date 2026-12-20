@@ -46,11 +46,12 @@ export function watchProject(entry, root) {
     try {
       console.log("[jayess] Building");
       const output = mkdtempSync(join(session, "revision-"));
-      const { project, version } = generateProject(entry, output);
-      const { executablePath } = await buildProject(project, target);
+      const { project, version, cef, appName } = generateProject(entry, output);
+      const { executablePath } = await buildProject(project, cef ? join(output, "target") : target, false,
+        { cef, version: cef ? version : "", appName });
       if (pending || stopped) return;
-      const executable = join(output, artifactFilename(executablePath, version));
-      copyFileSync(executablePath, executable);
+      const executable = cef ? executablePath : join(output, artifactFilename(executablePath, version));
+      if (!cef) copyFileSync(executablePath, executable);
       await stopProgram();
       if (stopped) return;
       child = spawn(executable, [], { cwd: root, stdio: "inherit" });

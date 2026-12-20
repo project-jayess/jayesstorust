@@ -35,10 +35,10 @@ diagnostic. An ordinary local keeps initializer evidence while its binding
 has no reassignments. A reassignment through a closure also invalidates that
 evidence.
 
-Recursive calls combine return alternatives for each known argument and
-receiver shape until the evidence stabilizes. Values that depend on unknown
-dispatch targets, shared aggregate fields, or recursive layouts that keep
-growing use runtime checks. [Generator examples](standalone-shape-flow.md#generator-examples)
+Recursive calls combine return alternatives for known arguments and
+receiver shapes until the evidence stabilizes. Unknown dispatch,
+unresolved field effects, and growing recursive layouts use runtime
+checks. [Generator examples](standalone-shape-flow.md#generator-examples)
 
 Known argument and selector shapes also inform checks of unconditional
 field writes in a callable's entry statements. [Caller-dependent field checks](standalone-caller-shapes.md)

@@ -11,7 +11,6 @@ This inventory links to the available `jayess:*` modules and their documented Ru
 | [`jayess:buffer`](buffer.md) | Zero-filled buffers, shared byte handles, checked reads and writes, and concatenation |
 | [`jayess:bytes`](filesystem-binary.md) | Byte handles, UTF-8 conversion, indexed mutation, and [range and comparison helpers](byte-operations.md) |
 | [`jayess:channel`](channels.md) | Typed nonblocking channels shared across native threads |
-| [`jayess:canvas`](canvas-drawing.md) | Skia raster drawing, pixel snapshots and compositing, [registered-font text](canvas-text.md), [XML scene rendering](skia-xml-scene.md), and [element queries](skia-scene-query.md) |
 | [`jayess:clipboard`](clipboard.md) | Native clipboard text reads, writes, and clearing |
 | [`jayess:compress`](compress.md) | Stored DEFLATE and minimal gzip helpers with checksum validation |
 | [`jayess:cli`](cli.md) | Explicit and native argument parsing, flags, options, and positionals |
@@ -26,16 +25,14 @@ This inventory links to the available `jayess:*` modules and their documented Ru
 | [`jayess:dotenv`](dotenv.md) | Dotenv parsing and deterministic string-valued object formatting |
 | [`jayess:encoding`](encoding.md) | Base64, hex, ASCII, UTF-16LE, and URI percent encoding |
 | [`jayess:events`](events.md) | Synchronous named events with typed payloads, persistent and one-shot listeners, and identity-based removal |
-| [`jayess:font`](bitmap-font.md) | Custom bitmap fonts, [JSON loading](bitmap-font-files.md), [TTF and OTF loading](vector-font-files.md), [system font selection](system-fonts.md), [named registration](font-registry.md), and [aligned Skia drawing](bitmap-font-alignment.md) |
+| [`jayess:express`](express.md) | Mountable routers, native middleware, request-local state, streamed uploads and replies, and bounded shutdown |
 | [`jayess:form`](form.md) | URL-encoded form parsing, formatting, and field mutation |
 | [`jayess:fs`](filesystem-text.md) | Synchronous text and [binary I/O](filesystem-binary.md), [directory operations](filesystem-directory.md), [file metadata and copies](filesystem-metadata.md), and [recursive copy and removal](filesystem-tree.md). |
 | [`jayess:fs/background`](background-filesystem.md) | Task-returning filesystem operations that start on native workers |
 | [`jayess:glob`](glob.md) | Path wildcard matching and sorted recursive filesystem results |
-| [`jayess:gpu`](skia-gpu-canvas.md) | Off-screen Direct3D 12 canvases, GPU devices, window-backed drawing, validation, and software fallback. [GPU device API](gpu-frames.md) |
 | [`jayess:hash`](hash.md) | Hex digests for bytes, UTF-8 text, files, and readable streams |
 | [`jayess:html`](html.md) | HTML escaping, string construction, and [subset sanitization](html-sanitize.md) |
 | [`jayess:http`](http-client.md) | HTTP and [HTTPS client requests](https-client.md), response body helpers, [explicit server dispatch](http-server.md), and [signed cookies](http-signed-cookies.md) |
-| [`jayess:image`](skia-image-pixels.md) | Skia software pixels, transforms, compositing, static image decoding, PNG encoding, and animation loading |
 | [`jayess:ini`](ini.md) | Sectioned INI parsing, serialization, and typed lookup |
 | [`jayess:iter`](iter.md) | Iterator consumption, callbacks, concatenation, and numeric ranges |
 | [`jayess:iterator`](iterator-next.md) | Shared cursor pulls, typed generator completion, and [resumption inputs](generator-input.md) |
@@ -45,7 +42,7 @@ This inventory links to the available `jayess:*` modules and their documented Ru
 | [`jayess:log`](json-log.md) | Level-based console output and JSON log formatting |
 | [`jayess:markdown`](markdown.md) | Markdown tokenization, escaped HTML rendering, and subset sanitization |
 | [`jayess:math`](math.md) | Available. Numeric operations, including variadic minimum and maximum |
-| [`jayess:media`](gui-media.md) | Local native video and audio playback, seek, volume, and Skia frame access on Windows |
+| [`jayess:media`](media.md) | Native audio and video playback, seeking, volume, and RGBA video frames on Windows and Linux |
 | [`jayess:mime`](mime.md) | MIME lookup, preferred extensions, text detection, and charset extraction |
 | [`jayess:net`](tcp.md) | TCP sockets, explicit accepts, [listener callbacks](tcp-listener.md), [connection timeout and cancellation](tcp-connect-control.md), and [cancellable byte I/O](tcp-cancellation.md) |
 | [`jayess:number`](number.md) | Available. Numeric predicates and strict decimal parsing |
@@ -55,7 +52,6 @@ This inventory links to the available `jayess:*` modules and their documented Ru
 | [`jayess:process`](process.md) | Arguments, working directory, environment inspection, and explicit exit |
 | [`jayess:querystring`](querystring.md) | Query-string parsing, serialization, and mutation |
 | [`jayess:regex`](regex.md) | Pattern compilation, captures, splitting, and replacement |
-| [`jayess:sokol`](sokol.md) | Managed window compatibility bindings and off-screen Skia backend selection. [Native SDK and GPU resource tasks](../checklist.md#optional-gpu-rendering) |
 | [`jayess:stream`](file-streams.md) | Synchronous and [task-returning](async-streams.md) file stream operations, subprocess output reads, [UTF-8 writing and piping](stream-text.md), [chunk iterators](stream-chunks.md), [tee and batch piping](stream-pipe-batch.md), [complete or bounded collection](stream-collection.md), and [bounded text and line reads](stream-read-text.md) |
 | [`jayess:string`](string.md) | Plain-text search, slicing, splitting, replacement, padding, repetition, and ASCII case conversion |
 | [`jayess:subprocess`](subprocess.md) | Synchronous execution, child handles, timeouts, and [captured text, bytes, and JSON](subprocess-stdout.md) |
@@ -70,7 +66,8 @@ This inventory links to the available `jayess:*` modules and their documented Ru
 | [`jayess:validate`](validate.md) | Runtime schemas, strict configuration validation, and path-specific diagnostics |
 | [`jayess:uuid`](uuid.md) | Random version 4 UUIDs and UUID text shape checking |
 | [`jayess:watch`](watch.md) | Deterministic polling for files and immediate directory entries |
-| `jayess:window` | native windows, events, and canvas presentation |
+| [`jayess:window`](window.md) | Native windows, events, and RGBA frame presentation |
+| [`jayess:webgui`](webgui.md) | Open a full-window browser for a URL, inline HTML, or a packaged page |
 | [`jayess:webview`](webview.md) | native browser children, packaged page assets, navigation, and load events |
 | [`jayess:workqueue`](workqueue.md) | Named worker spawning, typed batches, and ordered joins |
 | [`jayess:xml`](xml.md) | XML element trees, mixed content, and escaped formatting |

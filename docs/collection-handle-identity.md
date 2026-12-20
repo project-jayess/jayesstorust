@@ -61,15 +61,3 @@ Run `node custom-test/collections-opaque-handles/run.js` to verify both compiler
 Use an opened `jayess:kv` store as a map key, a map value, or a set member. Use `kv.isStore(value)` to narrow a retrieved value. The retrieved handle keeps the original directory open and supports both synchronous and deferred operations. Reopening the same path creates a distinct handle, even though both handles access the same persisted data.
 
 Run `node custom-test/collections-kv/run.js` to compare both compiler modes and exercise the store in a scratch directory under `temp/`. The executable prints `42` and is saved under `custom-test/collections-kv/dist/`.
-
-## Skia animations
-
-Use a clip from `image.loadAnimation` as a map key, map value, or set member. Separate loads of the same file have distinct identities. Narrow a retrieved value with `image.isAnimation(value)` and use it in a scene's `images` options. The scene keeps its own playback position when it uses a shared clip.
-
-Run `node custom-test/collections-animation/run.js` to verify both compiler modes and play a two-frame GIF from a stored handle. The probe writes the GIF under `temp/` and saves an executable that prints `42` under `custom-test/collections-animation/dist/`.
-
-## Parsed Skia scenes
-
-Use a scene from `canvas.parseScene` as a map key, map value, or set member. Separate parses of the same markup produce distinct identities. `canvas.isScene(value)` narrows a retrieved scene for use with `canvas.drawScene`. Collection-only builds remain independent of Skia and its XML parser.
-
-Run `node custom-test/collections-scene/run.js` to verify both compiler modes and check a pixel drawn from a retrieved scene. The executable prints `42` and is saved under `custom-test/collections-scene/dist/`.

@@ -14,8 +14,6 @@ for (const [probe, description] of [
   ["generator-handle-completion", "preserves map, set, and JSON handle identity"],
   ["generator-callable-completion", "preserves safe callable identity and captures"],
   ["generator-native-completion", "retains cycle-safe native handles and nested handle fields"],
-  ["generator-skia-completion", "preserves raster surface and scene identity through yielding cleanup"],
-  ["generator-font-completion", "preserves font handle identity through yielding cleanup"],
   ["generator-worker-completion", "preserves channel and worker handle identity through yielding cleanup"],
   ["generator-listener-completion", "preserves scheduled TCP listener identity and dispatch through yielding cleanup"],
   ["generator-http-completion", "preserves HTTP server identity and dispatch through yielding cleanup"],

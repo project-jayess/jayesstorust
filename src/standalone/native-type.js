@@ -6,6 +6,7 @@ import { nativePointer } from "./native-pointer.js";
 import { unsizedText } from "./native-unsized.js";
 import { byteCollection, byteReference } from "./native-byte-types.js";
 import { nativeIterator } from "./native-iterator-type.js";
+import { isRustWindow } from "../modules/rust-window-type.js";
 
 function scalarKind(type) {
   if (type === "bool") { return "boolean"; }
@@ -145,6 +146,7 @@ function validate(shape, result, collection, source, edge, slots) {
 }
 
 export function nativeKind(type, result, source, edge) {
+  if (!result && isRustWindow(type)) { return "nativeWindow"; }
   if (result) {
     const iterator = nativeIterator(type);
     if (iterator.item !== "") { return iterator.optional ? "" : "iterator"; }

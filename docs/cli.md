@@ -21,3 +21,6 @@ function main() {
 - `flag(args, name)` checks for a flag. `option(args, name, fallback)` and `positional(args, index, fallback)` return strings. Positional indices start at zero.
 
 Run `node custom-test/cli/run.js` to build the probe. The executable is saved under `custom-test/cli/dist/` and prints `42` on success.
+
+Run `node custom-test/cli/run-standalone.js` for the standalone build.
+Pass `--probe 42` to verify process argument parsing.

@@ -2,19 +2,18 @@ export function runtime_cursor_ownership() {
   return `
 std::thread_local! {
     static ACTIVE_CURSOR: RefCell<Option<Weak<CursorState>>> = const { RefCell::new(None) };
-    static ACTIVE_CALL_OWNERS: RefCell<Option<Vec<usize>>> = const { RefCell::new(None) };
 }
 
 struct CursorScope {
     outer_cursor: Option<Weak<CursorState>>,
-    outer_call: Option<Vec<usize>>,
+    outer_owners: Option<Rc<ObservationScope>>,
 }
 
 impl CursorScope {
     fn enter(cursor: &Cursor) -> Self {
         Self {
             outer_cursor: ACTIVE_CURSOR.replace(Some(Rc::downgrade(&cursor.0))),
-            outer_call: ACTIVE_CALL_OWNERS.take(),
+            outer_owners: ACTIVE_OWNERS.take(),
         }
     }
 }
@@ -22,7 +21,7 @@ impl CursorScope {
 impl Drop for CursorScope {
     fn drop(&mut self) {
         ACTIVE_CURSOR.replace(self.outer_cursor.take());
-        ACTIVE_CALL_OWNERS.replace(self.outer_call.take());
+        ACTIVE_OWNERS.replace(self.outer_owners.take());
     }
 }
 
@@ -32,22 +31,16 @@ fn active_cursor() -> Option<Rc<CursorState>> {
 
 fn observe_owner(cursor: &Rc<CursorState>, owner: Option<Owner>) {
     let Some(owner) = owner else { return; };
-    let id = owner.id();
-    if cursor.owners.borrow().contains_key(&id) { return; }
-    let temporary = ACTIVE_CALL_OWNERS.with_borrow_mut(|active| {
-        active.as_mut().is_some_and(|owners| {
-            owners.push(id);
-            true
-        })
-    });
-    if !temporary {
+    if let Some(scope) = ACTIVE_OWNERS.with_borrow(|scope| scope.clone()) {
+        scope.observe(cursor, owner);
+    } else if !cursor.owners.borrow().persistent(owner.id()) {
         check_owner(Rc::as_ptr(cursor) as usize, Some(owner.clone()), "Cyclic generator storage");
+        cursor.owners.borrow_mut().add(owner, true);
     }
-    cursor.owners.borrow_mut().insert(id, owner);
 }
 
 fn producer_slot() -> Option<Weak<CursorState>> {
-    if ACTIVE_CALL_OWNERS.with_borrow(Option::is_some) { return None; }
+    if !observations_may_suspend() { return None; }
     active_cursor().map(|cursor| Rc::downgrade(&cursor))
 }
 
@@ -55,6 +48,16 @@ fn check_producer_capture(producer: &Option<Weak<CursorState>>, value: &V) -> Op
     let cursor = producer.as_ref().and_then(Weak::upgrade)?;
     check_owner(Rc::as_ptr(&cursor) as usize, value.owner(), "Cyclic generator storage");
     Some(cursor)
+}
+
+fn producer_value(producer: &Option<Weak<CursorState>>, value: &V) -> Option<OwnerLease> {
+    let owner = value.owner()?;
+    let cursor = check_producer_capture(producer, value)?;
+    Some(OwnerLease::new(&cursor, owner))
+}
+
+pub fn local_owner(value: &V) -> Option<OwnerLease> {
+    producer_value(&producer_slot(), value)
 }
 
 fn observe_value(value: &V) {
@@ -82,6 +85,7 @@ impl Clone for V {
             Self::Text(value) => Self::Text(value.clone()),
             Self::Bytes(value) => Self::Bytes(value.clone()),
             Self::Json(value) => Self::Json(value.clone()),
+            Self::Native(value) => Self::Native(value.clone()),
             Self::Array(value, mutable) => Self::Array(value.clone(), *mutable),
             Self::Sequence(value) => Self::Sequence(value.clone()),
             Self::Record(value) => Self::Record(value.clone()),

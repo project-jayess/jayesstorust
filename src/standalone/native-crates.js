@@ -11,6 +11,9 @@ import { readNativeSignature } from "./native-signature.js";
 import { cargoCatalog } from "./cargo-catalog.js";
 import { selectCrateLocation } from "./crate-location.js";
 import { cargoDependency } from "./cargo-dependencies.js";
+import { cursor } from "./cursor.js";
+import { requireRuntimeCrate } from "./runtime-crates.js";
+import { windowCrates } from "./window-members.js";
 
 function dependency(plan, crate, source, edge) {
   const alias = cargoDependency(plan, crate);
@@ -39,6 +42,12 @@ function addWrapper(plan, module, source, edge) {
   const target = join(["jayess_native_call_", length(plan.wrappers)], "");
   if (module.typed) {
     const signature = readNativeSignature(declared, source, edge);
+    for (const kind of signature.kinds) {
+      if (kind === "nativeWindow") {
+        requireRuntimeCrate(plan, { name: edge.imported, runtimeCrates: windowCrates() }, cursor(source.tokens, source.filename, edge.offset));
+        break;
+      }
+    }
     const arity = length(signature.types);
     push(module.exports, moduleMember(edge.imported, "function", target, arity, arity, false,
       callTypes(signature.kinds, signature.resultKind, "", "Rust argument")));
@@ -58,7 +67,6 @@ export function nativeImports(modules, entry, settings, buildDirectory) {
   const cargo = cargoCatalog(entry, settings.cargoManifest, buildDirectory);
   for (const source of modules) {
     for (const edge of source.edges) {
-      if (edge.specifier === "jayess:toml") { plan.toml = true; }
       if (startsWith(edge.specifier, "rust:")) {
         if (edge.kind !== "import" || edge.imported === "*" || edge.imported === "default") {
           edgeError(source, edge.offset, "Rust crate imports require an explicit named import list");

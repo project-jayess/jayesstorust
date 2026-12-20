@@ -9,6 +9,7 @@ export function checkArgumentKind(syntax, target, position, actual) {
   const optional = endsWith(expected, "?");
   if (optional && actual === "null") { return; }
   const required = optional ? slice(expected, 0, indexOf(expected, "?")) : expected;
-  for (const kind of split(required, "|")) { if (actual === kind) { return; } }
+  const known = endsWith(actual, "?") ? slice(actual, 0, indexOf(actual, "?")) : actual;
+  for (const kind of split(required, "|")) { if (known === kind) { return; } }
   requireKnownKind(syntax, actual, required, types.subject);
 }

@@ -5,6 +5,7 @@ import { emitNetAddress, emitTcpConnect } from "./emit-net-connect.js";
 import { emitCancellableSocket } from "./emit-net-cancellation.js";
 import { emitTcpConnectTask } from "./emit-net-connect-task.js";
 import { emitNetListen, socketHandle as handle } from "./emit-net-listener.js";
+import { tcpReadRuntime } from "./tcp-runtime.js";
 
 export function emitNet(operation, args, types) {
   if (operation.startsWith("deferred.")) {
@@ -36,13 +37,8 @@ function emitSocketOperation(name, args, types) {
   if (name === "readWithCancellation" || name === "writeWithCancellation") {
     return emitCancellableSocket(name, open, second, third, checked, fail);
   }
-  if (name === "read") return `{ ${open}
-    let mut bytes = vec![0_u8; 8192];
-    let count = ${checked("std::io::Read::read(socket, &mut bytes)")};
-    if count == 0 { None } else {
-      bytes.truncate(count);
-      Some(${emitBytesValue("bytes")})
-    }
+  if (name === "read") return `{ ${tcpReadRuntime} ${open}
+    ${checked("tcp_read(socket)")}.map(|bytes| ${emitBytesValue("bytes")})
   }`;
   if (name === "write") return `{ ${open} let bytes = ${second};
     ${checked("std::io::Write::write_all(socket, &bytes.borrow())")}; }`;

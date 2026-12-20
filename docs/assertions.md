@@ -13,3 +13,6 @@ Import `jayess:assert` to check expectations in a native Jayess program. Each fu
 Failed assertions throw catchable Jayess strings. Successful `ok`, `equal`, and `notEqual` calls return `null`. The module works in transpile-only and native builds and uses the existing exception handling.
 
 Run `node custom-test/assertions/run.js` to build and run the native probe. It prints `42` and exits with status `42`.
+
+Run `node custom-test/assertions/run-standalone.js` to build the same probe
+through the standalone compiler.
