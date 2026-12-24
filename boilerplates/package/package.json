@@ -1,0 +1,13 @@
+{
+  "name": "jayess-package",
+  "version": "0.0.1",
+  "description": "A Jayess source library for use in native applications",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": {
+      "jayess": "./src/index.js"
+    }
+  },
+  "files": ["src/"]
+}

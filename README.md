@@ -16,6 +16,8 @@ The compiler supports top-level functions, lexical bindings, conditional control
 
 Use a new or empty output directory for file generation. You can build a previously generated project with `cargo build --manifest-path <output>/Cargo.toml`.
 
+Copy a [starter project](docs/boilerplates.md) to build an Express-style server, a WebGUI or Chromium desktop app, or a Jayess npm package.
+
 ## HTTP servers
 
 Build a native HTTP server with `jayess:express`.

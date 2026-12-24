@@ -30,7 +30,8 @@ and packed compiler probes when macOS hardware is available.
 - [x] Emit native video frames as RGBA byte buffers through the platform decoder. [Native media](docs/media.md)
 - [x] Compile JSX markup with escaped scalar values, typed component props, and child collections. Preserve interpolation order when generators suspend. [JSX markup](docs/scene-markup.md)
 - [x] Drain native events into repeatable batches and dispatch coalesced events to typed callbacks. Track the target frame rate and measured presentations separately. [Window callbacks](docs/window-callbacks.md)
-- [x] Add a development runner that rebuilds on project source changes and restarts the app after a successful build. [Development mode](docs/dev-mode.md)
+- [x] Add a development runner that rebuilds when project files change, including bundled assets, and restarts the app after a successful build. [Development mode](docs/dev-mode.md)
+- [x] Configure dev watch directories and excluded subtrees through `jayess.watch` or CLI flags. Verify rebuilds for included edits and per-list CLI overrides. [Watch directories](docs/dev-mode.md#watch-directories)
 
 ### Project package settings
 
@@ -46,6 +47,10 @@ and packed compiler probes when macOS hardware is available.
 - [x] Generate PNG and ICNS resources for Linux and macOS. Assemble icon-bearing desktop launchers and app bundles through the Node.js build API and verify their generated contents. [Desktop launcher and bundle outputs](docs/desktop-application-icons.md)
 - [x] Assemble the desktop launcher and app bundle through the standalone compiler library. Verify metadata, resource copies, and exclusive output creation. [Standalone artifact test](test/standalone-desktop-icon.test.js)
 - [x] Launch a generated desktop entry with GIO on Linux and verify execution from a path containing spaces, `%`, and `=`. [Native desktop verification](docs/native-desktop-verification.md)
+
+### Starter projects
+
+- [x] Add copyable Express, WebGUI, CEF, and npm package starters. Verify Rust-only and native builds, HTTP routes, both desktop request bridges, and an app that imports the packaged library on Windows. [Starter projects](docs/boilerplates.md)
 
 ### Standalone compiler
 

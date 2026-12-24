@@ -1,0 +1,53 @@
+:root {
+  color-scheme: light dark;
+  font: 16px/1.5 system-ui, sans-serif;
+  color: CanvasText;
+  background: Canvas;
+}
+
+body {
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+  margin: 0;
+}
+
+main {
+  box-sizing: border-box;
+  width: min(30rem, 100%);
+  padding: 1.5rem;
+}
+
+h1 {
+  margin: 0 0 1.25rem;
+  font-size: 1.75rem;
+}
+
+form {
+  display: grid;
+  gap: 0.5rem;
+}
+
+input,
+button {
+  box-sizing: border-box;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid GrayText;
+  border-radius: 0.5rem;
+  font: inherit;
+}
+
+button {
+  justify-self: start;
+  margin-top: 0.5rem;
+  border-color: transparent;
+  color: #fff;
+  background: #2955a3;
+  cursor: pointer;
+}
+
+#reply {
+  min-height: 1.5em;
+  overflow-wrap: anywhere;
+}

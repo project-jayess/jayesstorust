@@ -24,6 +24,8 @@ resolve from the selected manifest's directory.
 `dirs` recursively discovers `.js` declarations used to merge partial classes.
 It accepts multiple directories and can be overridden per call. [Partial classes](partial-classes.md)
 
+Set `jayess.watch.include` and `jayess.watch.exclude` to select which directories trigger dev-mode rebuilds. [Dev mode watch settings](dev-mode.md#watch-directories)
+
 If discovery finds no `package.json` or the selected file is missing,
 both APIs use compiler defaults and any options passed directly. Builds
 use the unversioned Cargo artifact name when no package version is available.

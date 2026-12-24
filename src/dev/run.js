@@ -6,15 +6,17 @@ import { buildProject } from "../api/compile-file.js";
 import { generateProject } from "../api/transpile-file.js";
 import { artifactFilename } from "../api/versioned-artifact.js";
 import { projectSnapshot } from "./project-changes.js";
+import { resolveWatchOptions } from "./watch-options.js";
 
-export function watchProject(entry, root) {
+export function watchProject(entry, root, { watch } = {}) {
   root = resolve(root);
   entry = resolve(entry);
+  const watchOptions = resolveWatchOptions(entry, root, watch);
   const scratch = resolve("temp");
   mkdirSync(scratch, { recursive: true });
   const session = mkdtempSync(join(scratch, "dev-"));
   const target = join(session, "target");
-  let snapshot = projectSnapshot(root);
+  let snapshot = projectSnapshot(root, watchOptions);
   let pending = true;
   let building = false;
   let stopped = false;
@@ -22,7 +24,7 @@ export function watchProject(entry, root) {
 
   const timer = setInterval(() => {
     try {
-      const current = projectSnapshot(root);
+      const current = projectSnapshot(root, watchOptions);
       if (current !== snapshot) {
         snapshot = current;
         pending = true;

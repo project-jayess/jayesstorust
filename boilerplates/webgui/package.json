@@ -1,0 +1,11 @@
+{
+  "name": "jayess-webgui",
+  "version": "0.0.1",
+  "description": "A desktop app built with jayess:webgui",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "jayess": {
+    "console": false
+  }
+}

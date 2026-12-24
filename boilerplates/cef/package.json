@@ -1,0 +1,11 @@
+{
+  "name": "jayess-cef",
+  "version": "0.0.1",
+  "description": "A Chromium desktop app built with jayess:cef",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "jayess": {
+    "console": false
+  }
+}
